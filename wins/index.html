@@ -18,13 +18,13 @@ h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#4b7f93;mar
 </style></head><body>
 <header><h1>Wins</h1><div id="count"></div></header>
 <h2>Collages, every 10 wins</h2><div class="cols" id="cols"></div>
-<h2>All wins, oldest first</h2><div class="grid" id="g"></div>
+<h2>All wins, oldest first &nbsp; <a href="spacecore/" style="color:#46c8e6">Space Core wins</a></h2><div class="grid" id="g"></div>
 <div id="lb"><img alt=""></div>
 <script>
 fetch("wins.json").then(r=>r.json()).then(w=>{
 document.getElementById("count").textContent=w.length+" wins";
 const g=document.getElementById("g");
-w.forEach(x=>{const a=document.createElement("a");a.className="c";a.href=x.img;a.innerHTML='<img loading="lazy" src="'+x.img+'" alt="win '+x.n+'"><span>#'+x.n+'  '+x.t+'</span>';
+w.forEach(x=>{const a=document.createElement("a");a.className="c";a.href=x.img;a.innerHTML='<img loading="lazy" src="'+x.img+'" alt="win '+x.n+'"><span>#'+x.n+'  '+x.t+(x.tag?'  '+x.tag:'')+'</span>';
 a.onclick=e=>{e.preventDefault();const lb=document.getElementById("lb");lb.firstElementChild.src=x.img;lb.style.display="flex"};g.appendChild(a)});
 const cols=document.getElementById("cols");
 for(let i=1;i<=Math.floor(w.length/10);i++){const d=document.createElement("div");d.className="col";d.innerHTML='<img src="collage/collage-'+String(i).padStart(2,"0")+'.jpg" alt="wins '+((i-1)*10+1)+' to '+i*10+'">';cols.appendChild(d)}
