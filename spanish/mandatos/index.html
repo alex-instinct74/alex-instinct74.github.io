@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mandatos — study page</title>
+<style>
+:root{--paper:#efe7d4;--ink:#17140f;--red:#d8432a;--blue:#2b4bd8;--line:#17140f;--good:#1d7a3a}
+*{box-sizing:border-box}
+html{background:#d9cfb8}
+body{margin:0;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(rgba(23,20,15,.07) 1px,transparent 1px);background-size:5px 5px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 70px}
+.top{display:flex;justify-content:space-between;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;border-bottom:3px solid var(--line);padding-bottom:10px}
+.top a{color:var(--ink);text-decoration:none}
+h1{font-size:clamp(2.6rem,11vw,5rem);line-height:.9;margin:26px 0 14px;letter-spacing:-.03em;font-weight:900}
+h1 em{font-style:normal;background:var(--red);color:var(--paper);padding:0 .12em;display:inline-block;transform:rotate(-2deg)}
+.lead{font-size:1.15rem;max-width:36em;margin:0 0 8px}
+.stamp{display:inline-block;margin:10px 0 0;border:2px solid var(--red);color:var(--red);font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;transform:rotate(-3deg)}
+h2{font:700 13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;margin:44px 0 0;padding:8px 0;border-top:3px solid var(--line);border-bottom:1px solid var(--line)}
+.card{margin:0;padding:16px 0;border-bottom:1px solid var(--line)}
+.card h3{margin:0 0 6px;font-size:1.25rem}
+.card p{margin:.3em 0;font-size:1rem}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-size:.98rem}
+th{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;text-align:left;border-bottom:3px solid var(--line);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}
+td.verb{font-weight:700}
+.aff{color:var(--good);font-weight:700}
+.neg{color:var(--red);font-weight:700}
+.note{font-size:.92rem;font-style:italic}
+ol.steps{margin:8px 0 12px;padding-left:1.4rem}ol.steps li{margin:4px 0}.card h3{margin-top:14px}
+.rule{display:grid;grid-template-columns:2.4rem 1fr;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.rule .no{font:900 2rem/1 Georgia,serif;color:var(--red)}
+.rule p{margin:2px 0}
+.ex{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;background:rgba(23,20,15,.06);padding:2px 6px;border-radius:3px}
+.q{padding:16px 0;border-bottom:1px solid var(--line)}
+.q p{margin:0 0 8px;font-weight:700}
+.opts{display:flex;flex-direction:column;gap:8px}
+button.opt{text-align:left;font:1rem Georgia,serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;box-shadow:3px 3px 0 rgba(23,20,15,.25)}
+button.opt:hover{transform:translate(1px,1px);box-shadow:2px 2px 0 rgba(23,20,15,.25)}
+button.opt.right{background:var(--good);color:#fff;border-color:var(--good)}
+button.opt.wrong{background:var(--red);color:#fff;border-color:var(--red)}
+.fb{font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin-top:6px;min-height:1.2em}
+#score{margin-top:16px;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+.foot{margin-top:44px;font:12px ui-monospace,Menlo,monospace;border-top:3px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot a{color:var(--blue);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="/">← the fan page</a><span>spanish study</span></div>
+<h1>Mandatos<em> , </em>all of them</h1>
+<p class="lead">Commands for tú, usted, nosotros and ustedes, affirmative and negative. Step-by-step recipes first, irregulars second, quiz at the bottom.</p>
+<span class="stamp">study mode</span> <a class="stamp" style="text-decoration:none;color:var(--blue);border-color:var(--blue)" href="/spanish/mandatos-test/">take the test →</a>
+
+<h2>Start here: the quick map</h2>
+<div class="card">
+<p>There are only two recipes. No grammar terms needed.</p>
+<p><b>Recipe A</b> is for <b>tú affirmative</b> (telling a friend to do something). <b>Recipe B</b> is for <b>everything else</b>: tú negative, usted, nosotros, ustedes.</p>
+<p class="note">Recipe B always starts from the <b>yo form</b> of the verb (hablo, como, escribo) and swaps the vowel. Learn it once and you have four commands.</p>
+</div>
+
+<h2>Recipe A: tú affirmative</h2>
+<div class="card">
+<ol class="steps">
+<li>Start with the infinitive: <span class="ex">hablar</span>, <span class="ex">comer</span>, <span class="ex">escribir</span>.</li>
+<li>Drop the ending (-ar, -er or -ir).</li>
+<li>Add <b>-a</b> if it was -ar. Add <b>-e</b> if it was -er or -ir.</li>
+</ol>
+<table>
+<tr><th>verb</th><th>step 2</th><th>step 3</th></tr>
+<tr><td class="verb">hablar</td><td>habl-</td><td class="aff">habla</td></tr>
+<tr><td class="verb">comer</td><td>com-</td><td class="aff">come</td></tr>
+<tr><td class="verb">escribir</td><td>escrib-</td><td class="aff">escribe</td></tr>
+</table>
+<p class="note">Shortcut: it is the same as the él/ella present form (él habla, él come, él escribe). Eight verbs break this, see the irregular table below.</p>
+</div>
+
+<h2>Recipe B: the vowel swap</h2>
+<div class="card">
+<p>Use this for tú negative, usted, nosotros and ustedes. First get the stem:</p>
+<ol class="steps">
+<li>Take the <b>yo form</b> of the verb: <span class="ex">hablo</span>, <span class="ex">como</span>, <span class="ex">escribo</span>.</li>
+<li>Drop the <b>-o</b>: <span class="ex">habl-</span>, <span class="ex">com-</span>, <span class="ex">escrib-</span>.</li>
+<li>Pick the <b>opposite vowel</b>: verbs that end in -ar get <b>e</b>. Verbs that end in -er or -ir get <b>a</b>.</li>
+<li>Add the person's ending (below).</li>
+</ol>
+<table>
+<tr><th>who</th><th>ending after the vowel</th><th>hablar (e)</th><th>comer (a)</th><th>escribir (a)</th></tr>
+<tr><td class="verb">tú, negative</td><td>-s, and put <b>no</b> first</td><td>no <span class="neg">hables</span></td><td>no <span class="neg">comas</span></td><td>no <span class="neg">escribas</span></td></tr>
+<tr><td class="verb">usted</td><td>nothing extra</td><td class="aff">hable</td><td class="aff">coma</td><td class="aff">escriba</td></tr>
+<tr><td class="verb">nosotros</td><td>-mos</td><td class="aff">hablemos</td><td class="aff">comamos</td><td class="aff">escribamos</td></tr>
+<tr><td class="verb">ustedes</td><td>-n</td><td class="aff">hablen</td><td class="aff">coman</td><td class="aff">escriban</td></tr>
+</table>
+<p class="note">Make it negative by putting <b>no</b> in front: no hable, no comamos, no escriban. Tú negative always has the no.</p>
+</div>
+
+<h2>Worked examples, step by step</h2>
+<div class="card">
+<h3>1. "Don't talk!" (tú negative, hablar)</h3>
+<p>yo form: hablo, drop -o: habl-, -ar so use e: hable, tú ending -s: hables, add no: <b class="neg">no hables</b></p>
+<h3>2. "Eat, Mr. Ruiz" (usted, comer)</h3>
+<p>yo form: como, drop -o: com-, -er so use a: coma, no extra ending: <b class="aff">coma</b></p>
+<h3>3. "Let's write!" (nosotros, escribir)</h3>
+<p>yo form: escribo, drop -o: escrib-, -ir so use a: escriba, add -mos: <b class="aff">escribamos</b></p>
+<h3>4. "Guys, don't eat that" (ustedes negative, comer)</h3>
+<p>yo form: como, drop -o: com-, -er so use a: coma, add -n: coman, add no: <b class="neg">no coman</b></p>
+<h3>5. "Write it" (tú affirmative, escribir)</h3>
+<p>infinitive: escribir, drop -ir: escrib-, add e: <b class="aff">escribe</b></p>
+<h3>Odd yo form? Start from it anyway</h3>
+<p>The recipe always starts from the yo form, so it carries over: tengo → teng- → <span class="ex">no tengas, tenga, tengamos, tengan</span>. Same for hago → no hagas, salgo → no salgas, digo → no digas.</p>
+</div>
+
+<h2>The 8 irregular affirmative tú commands</h2>
+<div class="card">
+<p>Vin Diesel has ten weapons, eh: <span class="ex">ven, di, sal, haz, ten, ve, pon, sé</span></p>
+<table>
+<tr><th>verb</th><th>affirmative tú</th><th>negative tú</th></tr>
+<tr><td class="verb">venir</td><td class="aff">ven</td><td>no <span class="neg">vengas</span></td></tr>
+<tr><td class="verb">decir</td><td class="aff">di</td><td>no <span class="neg">digas</span></td></tr>
+<tr><td class="verb">salir</td><td class="aff">sal</td><td>no <span class="neg">salgas</span></td></tr>
+<tr><td class="verb">hacer</td><td class="aff">haz</td><td>no <span class="neg">hagas</span></td></tr>
+<tr><td class="verb">tener</td><td class="aff">ten</td><td>no <span class="neg">tengas</span></td></tr>
+<tr><td class="verb">ir</td><td class="aff">ve</td><td>no <span class="neg">vayas</span></td></tr>
+<tr><td class="verb">poner</td><td class="aff">pon</td><td>no <span class="neg">pongas</span></td></tr>
+<tr><td class="verb">ser</td><td class="aff">sé</td><td>no <span class="neg">seas</span></td></tr>
+</table>
+</div>
+
+<h2>Irregular verbs for usted, ustedes and negatives</h2>
+<div class="card">
+<p>These skip Recipe B (the yo form does not work for them). Use these for usted, ustedes, nosotros and every negative:</p>
+<table>
+<tr><th>verb</th><th>usted</th><th>ustedes</th><th>nosotros</th></tr>
+<tr><td class="verb">dar</td><td class="aff">dé</td><td class="aff">den</td><td class="aff">demos</td></tr>
+<tr><td class="verb">estar</td><td class="aff">esté</td><td class="aff">estén</td><td class="aff">estemos</td></tr>
+<tr><td class="verb">ir</td><td class="aff">vaya</td><td class="aff">vayan</td><td class="aff">vayamos <span class="note">(affirmative also vamos)</span></td></tr>
+<tr><td class="verb">saber</td><td class="aff">sepa</td><td class="aff">sepan</td><td class="aff">sepamos</td></tr>
+<tr><td class="verb">ser</td><td class="aff">sea</td><td class="aff">sean</td><td class="aff">seamos</td></tr>
+<tr><td class="verb">haber</td><td class="aff">haya</td><td class="aff">hayan</td><td class="aff">hayamos</td></tr>
+</table>
+</div>
+
+<h2>Rules worth remembering</h2>
+<div class="rule"><div class="no">1</div><div><p><b>Stem changes survive.</b> Affirmative tú keeps the boot: <span class="ex">piensa, duerme, pide, vuelve</span>. Recipe B forms keep the change too, from the yo form: <span class="ex">no pienses, durmamos, no pidan</span>.</p></div></div>
+<div class="rule"><div class="no">2</div><div><p><b>Spelling changes.</b> -car → <span class="ex">saques</span>, -gar → <span class="ex">pagues</span>, -zar → <span class="ex">empiece</span>, -ger → <span class="ex">recojas</span>. Recipe B forms (usted, nosotros, ustedes, negatives) keep these.</p></div></div>
+<div class="rule"><div class="no">3</div><div><p><b>Pronouns attach to affirmative commands.</b> <span class="ex">Hazlo. Dímelo. Levantémonos.</span> Add an accent to keep the stress (habla → háblame; decir → dímelo).</p></div></div>
+<div class="rule"><div class="no">4</div><div><p><b>Pronouns go before negative commands.</b> <span class="ex">No lo hagas. No me lo digas. No se levanten.</span></p></div></div>
+<div class="rule"><div class="no">5</div><div><p><b>Reflexive nosotros drops the s.</b> <span class="ex">sentemos + nos → sentémonos</span>. Irse is the rebel: <span class="ex">vámonos</span>.</p></div></div>
+
+<h2>Quick quiz</h2>
+<p class="note">Want the full thing? <a href="/spanish/mandatos-test/"><b>Take the full mandatos test</b></a> (every irregular, every form).</p>
+<div id="quiz"></div>
+<div id="score"></div>
+
+<div class="foot"><span>mandatos, done</span><a href="/">back to the fan page</a></div>
+</div>
+<script>
+const QUIZ=[
+ {q:"Affirmative tú command of <i>pensar</i>:",a:["piensa","pienses","pensá","pensar"],c:0,w:"Affirmative tú = él form, keeps the stem change."},
+ {q:"Negative tú command of <i>hablar</i>:",a:["no habla","no hables","no hablas","no hablés"],c:1,w:"Recipe B: hablo, drop -o, add e, add s: no hables."},
+ {q:"Usted command of <i>escribir</i>:",a:["escribe","escriba","escribo","escribes"],c:1,w:"Recipe B: escribo, drop -o, add a: escriba."},
+ {q:"Affirmative tú command of <i>ir</i>:",a:["va","ve","vaya","iras"],c:1,w:"Irregular: ve (but negative is no vayas)."},
+ {q:"Nosotros command of <i>comer</i>:",a:["comemos","comamos","coman","comed"],c:1,w:"Recipe B: como, drop -o, add a, add -mos: comamos."},
+ {q:"Negative ustedes command of <i>tener</i>:",a:["no tienen","no tengan","no tenéis","no tener"],c:1,w:"Yo form tengo → teng- → no tengan."},
+ {q:"Say it to me (affirmative tú, decir):",a:["dime lo","dímelo","me lo di","dí melo"],c:1,w:"Pronouns attach to affirmative commands: dímelo, with an accent."},
+ {q:"Don't do it (negative tú, hacer):",a:["no hazlo","no lo haz","no lo hagas","no hagas lo"],c:2,w:"Negative: pronoun goes before: no lo hagas."},
+ {q:"Usted command of <i>ser</i>:",a:["es","sea","séa","sera"],c:1,w:"Ser is irregular: sea."},
+ {q:"Affirmative tú of <i>salir</i>:",a:["sale","sal","salgas","salga"],c:1,w:"Irregular tú: sal. Salga is the usted form."}
+];
+const box=document.getElementById('quiz');let done=0,right=0;
+QUIZ.forEach((item,i)=>{
+ const d=document.createElement('div');d.className='q';
+ d.innerHTML='<p>'+(i+1)+'. '+item.q+'</p>';
+ const o=document.createElement('div');o.className='opts';
+ const fb=document.createElement('div');fb.className='fb';
+ item.a.forEach((opt,j)=>{
+  const b=document.createElement('button');b.className='opt';b.innerHTML=opt;
+  b.onclick=()=>{
+   if(d.dataset.done)return;d.dataset.done='1';done++;
+   if(j===item.c){b.classList.add('right');right++;fb.textContent='Right. '+item.w;}
+   else{b.classList.add('wrong');o.children[item.c].classList.add('right');fb.textContent='Nope. '+item.w;}
+   document.getElementById('score').textContent='Score: '+right+' / '+done;
+  };
+  o.appendChild(b);
+ });
+ d.appendChild(o);d.appendChild(fb);box.appendChild(d);
+});
+</script>
+</body>
+</html>

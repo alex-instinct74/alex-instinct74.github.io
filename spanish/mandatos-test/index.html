@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mandatos test</title>
+<style>
+:root{--paper:#efe7d4;--ink:#17140f;--red:#d8432a;--blue:#2b4bd8;--line:#17140f;--good:#1d7a3a}
+*{box-sizing:border-box}
+html{background:#d9cfb8}
+body{margin:0;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(rgba(23,20,15,.07) 1px,transparent 1px);background-size:5px 5px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 70px}
+.top{display:flex;justify-content:space-between;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;border-bottom:3px solid var(--line);padding-bottom:10px}
+.top a{color:var(--ink);text-decoration:none}
+h1{font-size:clamp(2.6rem,11vw,5rem);line-height:.9;margin:26px 0 14px;letter-spacing:-.03em;font-weight:900}
+h1 em{font-style:normal;background:var(--red);color:var(--paper);padding:0 .12em;display:inline-block;transform:rotate(-2deg)}
+.lead{font-size:1.15rem;max-width:36em;margin:0 0 8px}
+.stamp{display:inline-block;margin:10px 0 0;border:2px solid var(--red);color:var(--red);font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;transform:rotate(-3deg)}
+h2{font:700 13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;margin:44px 0 0;padding:8px 0;border-top:3px solid var(--line);border-bottom:1px solid var(--line)}
+.card{margin:0;padding:16px 0;border-bottom:1px solid var(--line)}
+.card h3{margin:0 0 6px;font-size:1.25rem}
+.card p{margin:.3em 0;font-size:1rem}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-size:.98rem}
+th{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;text-align:left;border-bottom:3px solid var(--line);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}
+td.verb{font-weight:700}
+.aff{color:var(--good);font-weight:700}
+.neg{color:var(--red);font-weight:700}
+.note{font-size:.92rem;font-style:italic}
+ol.steps{margin:8px 0 12px;padding-left:1.4rem}ol.steps li{margin:4px 0}.card h3{margin-top:14px}
+.rule{display:grid;grid-template-columns:2.4rem 1fr;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.rule .no{font:900 2rem/1 Georgia,serif;color:var(--red)}
+.rule p{margin:2px 0}
+.ex{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;background:rgba(23,20,15,.06);padding:2px 6px;border-radius:3px}
+.q{padding:16px 0;border-bottom:1px solid var(--line)}
+.q p{margin:0 0 8px;font-weight:700}
+.opts{display:flex;flex-direction:column;gap:8px}
+button.opt{text-align:left;font:1rem Georgia,serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;box-shadow:3px 3px 0 rgba(23,20,15,.25)}
+button.opt:hover{transform:translate(1px,1px);box-shadow:2px 2px 0 rgba(23,20,15,.25)}
+button.opt.right{background:var(--good);color:#fff;border-color:var(--good)}
+button.opt.wrong{background:var(--red);color:#fff;border-color:var(--red)}
+.fb{font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin-top:6px;min-height:1.2em}
+#score{margin-top:16px;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+.foot{margin-top:44px;font:12px ui-monospace,Menlo,monospace;border-top:3px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot a{color:var(--blue);font-weight:700}
+
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center}
+.ctl label{font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase}
+.ctl select,.ctl input[type=text]{font:1rem Georgia,serif;padding:6px 8px;border:2px solid var(--line);border-radius:6px;background:#fff}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;padding:9px 14px;border:0;background:#fff;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.go{font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;background:var(--red);color:var(--paper);border:2px solid var(--line);border-radius:8px;padding:11px 18px;cursor:pointer;box-shadow:3px 3px 0 rgba(23,20,15,.3)}
+.go.alt{background:#fff;color:var(--ink)}
+.prog{font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;margin:22px 0 6px;display:flex;justify-content:space-between}
+.bar{height:8px;border:2px solid var(--line);border-radius:5px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);width:0}
+.prompt{font-size:1.5rem;margin:22px 0 4px;font-weight:700}
+.tag{display:inline-block;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;border:2px solid var(--red);color:var(--red);padding:2px 8px;margin-right:6px}
+.ans{display:flex;gap:8px;margin:12px 0}.ans input{flex:1;font:1.1rem Georgia,serif;padding:10px 12px;border:2px solid var(--line);border-radius:8px}
+.ans input.right{background:#d8f0de;border-color:var(--good)}.ans input.wrong{background:#f8d9d3;border-color:var(--red)}
+.hide{display:none}.res{font-size:1.2rem;margin:20px 0}.miss{margin:6px 0;font-size:1rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="/spanish/mandatos/">← mandatos study page</a><span>spanish test</span></div>
+<h1>Mandatos<em> test</em></h1>
+<p class="lead">Every irregular verb in every command form, plus a few regular ones (including -car, -gar, -zar). Pick multiple choice or typed answers.</p>
+<span class="stamp">test mode</span>
+<div id="setup">
+<h2>Setup</h2>
+<div class="ctl"><label>Mode</label><span class="seg" id="mode"><button data-v="mc" class="on">Multiple choice</button><button data-v="open">Open ended</button></span></div>
+<div class="ctl"><label>Verbs</label><select id="set"><option value="all">All (irregular + regular)</option><option value="irr">Irregular only</option><option value="reg">Regular only</option></select>
+<label>Form</label><select id="form"><option value="all">All forms</option><option value="0">tú affirmative</option><option value="1">tú negative</option><option value="2">usted</option><option value="3">nosotros</option><option value="4">ustedes</option></select>
+<label>Questions</label><select id="count"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="9999" selected>All</option></select></div>
+<div class="ctl" id="accrow"><label><input type="checkbox" id="acc" checked> Ignore accents when typing (sé = se)</label></div>
+<div class="ctl"><button class="go" id="start">Start test</button></div>
+<p class="note">Tú negative answers need "no" in front (no hables). Typing mode accepts it with or without. Haber has no tú affirmative, so it is skipped there.</p>
+</div>
+<div id="run" class="hide">
+<div class="prog"><span id="pn"></span><span id="ps"></span></div><div class="bar"><i id="pb"></i></div>
+<div class="prompt" id="pq"></div>
+<div id="pmc" class="opts"></div>
+<div id="pop" class="ans hide"><input type="text" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type the command"><button class="go" id="chk">Check</button></div>
+<div class="fb" id="fb"></div>
+<div style="margin-top:12px"><button class="go alt hide" id="next">Next →</button></div>
+</div>
+<div id="done" class="hide">
+<h2>Results</h2>
+<div class="res" id="rs"></div><div id="missed"></div>
+<div class="ctl"><button class="go hide" id="retry">Retry missed</button><button class="go alt" id="again">New test</button></div>
+</div>
+<div class="foot"><span>mandatos test</span><a href="/spanish/mandatos/">back to the study page</a></div>
+</div>
+<script>
+// forms: [tú affirmative, tú negative (no), usted, nosotros, ustedes]
+const V=[
+["venir",1,"ven","vengas","venga","vengamos","vengan"],
+["decir",1,"di","digas","diga","digamos","digan"],
+["salir",1,"sal","salgas","salga","salgamos","salgan"],
+["hacer",1,"haz","hagas","haga","hagamos","hagan"],
+["tener",1,"ten","tengas","tenga","tengamos","tengan"],
+["ir",1,"ve","vayas","vaya","vayamos|vamos","vayan"],
+["poner",1,"pon","pongas","ponga","pongamos","pongan"],
+["ser",1,"sé","seas","sea","seamos","sean"],
+["dar",1,"da","des","dé","demos","den"],
+["estar",1,"está","estés","esté","estemos","estén"],
+["saber",1,"sabe","sepas","sepa","sepamos","sepan"],
+["haber",1,null,"hayas","haya","hayamos","hayan"],
+["hablar",0,"habla","hables","hable","hablemos","hablen"],
+["comer",0,"come","comas","coma","comamos","coman"],
+["escribir",0,"escribe","escribas","escriba","escribamos","escriban"],
+["buscar",0,"busca","busques","busque","busquemos","busquen"],
+["pagar",0,"paga","pagues","pague","paguemos","paguen"],
+["empezar",0,"empieza","empieces","empiece","empecemos","empiecen"]];
+const FN=["tú affirmative","tú negative","usted","nosotros","ustedes"];
+const $=id=>document.getElementById(id);
+let mode="mc",Q=[],i=0,right=0,missed=[],locked=false;
+const shuf=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
+const disp=(v,f)=>{const x=v[2+f].split("|")[0];return f==1?"no "+x:x};
+const norm=(s,acc)=>{s=s.toLowerCase().trim().replace(/\s+/g," ").replace(/^no /,"");if(acc)s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");return s};
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{mode=b.dataset.v;document.querySelectorAll("#mode button").forEach(x=>x.classList.toggle("on",x===b));$("accrow").style.display=mode=="open"?"":"none"});
+$("accrow").style.display="none";
+function build(){
+ const s=$("set").value,fm=$("form").value;let out=[];
+ V.forEach(v=>{if(s=="irr"&&!v[1]||s=="reg"&&v[1])return;
+  for(let f=0;f<5;f++){if(fm!="all"&&+fm!=f)continue;if(v[2+f]===null)continue;out.push({v,f})}});
+ out=shuf(out);const n=+$("count").value;return out.slice(0,n);
+}
+function start(list){Q=list;i=0;right=0;missed=[];$("setup").classList.add("hide");$("done").classList.add("hide");$("run").classList.remove("hide");show()}
+function show(){
+ locked=false;const q=Q[i];
+ $("pn").textContent="Question "+(i+1)+" of "+Q.length;$("ps").textContent="Score "+right+" / "+i;$("pb").style.width=(i/Q.length*100)+"%";
+ $("pq").innerHTML='<span class="tag">'+FN[q.f]+'</span> <i>'+q.v[0]+'</i>';
+ $("fb").textContent="";$("next").classList.add("hide");
+ if(mode=="mc"){
+  $("pmc").classList.remove("hide");$("pop").classList.add("hide");
+  const correct=disp(q.v,q.f);let pool=[];
+  for(let f=0;f<5;f++){if(f!=q.f&&q.v[2+f]!==null)pool.push(disp(q.v,q.f==1&&f!=1?f:f).replace(/^no /,q.f==1?"no ":""))}
+  pool=pool.map((x,k)=>x);
+  // make distractors match the target's shape (add "no" for tú negative)
+  pool=[];for(let f=0;f<5;f++){if(f==q.f||q.v[2+f]===null)continue;let x=q.v[2+f].split("|")[0];pool.push(q.f==1?"no "+x:x)}
+  if(q.f!=1)pool.push(q.v[3]);// tú negative form without "no"
+  pool=[...new Set(pool)].filter(x=>x!=correct&&!q.v[2+q.f].split("|").map(y=>q.f==1?"no "+y:y).includes(x));
+  const opts=shuf([correct,...shuf(pool).slice(0,3)]);
+  $("pmc").innerHTML="";
+  opts.forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o;b.onclick=()=>{if(locked)return;
+   const ok=q.v[2+q.f].split("|").map(y=>q.f==1?"no "+y:y).includes(o);grade(ok,b)};$("pmc").appendChild(b)});
+ }else{
+  $("pmc").classList.add("hide");$("pop").classList.remove("hide");$("inp").value="";$("inp").className="";$("inp").disabled=false;$("chk").classList.remove("hide");$("inp").focus();
+ }
+}
+function grade(ok,btn){
+ locked=true;const q=Q[i];const ans=q.v[2+q.f].split("|").map(y=>q.f==1?"no "+y:y).join(" / ");
+ if(ok)right++;else missed.push(q);
+ if(mode=="mc"){[...$("pmc").children].forEach(b=>{if(q.v[2+q.f].split("|").map(y=>q.f==1?"no "+y:y).includes(b.textContent))b.classList.add("right")});if(!ok&&btn)btn.classList.add("wrong")}
+ else{$("inp").classList.add(ok?"right":"wrong");$("inp").disabled=true;$("chk").classList.add("hide")}
+ $("fb").textContent=(ok?"Right: ":"Nope. Answer: ")+ans;
+ $("ps").textContent="Score "+right+" / "+(i+1);
+ $("next").textContent=i+1>=Q.length?"See results":"Next →";$("next").classList.remove("hide");$("next").focus();
+}
+function check(){if(locked)return;const q=Q[i];const acc=$("acc").checked;const g=norm($("inp").value,acc);if(!g)return;
+ const ok=q.v[2+q.f].split("|").some(y=>norm(y,acc)==g);grade(ok)}
+$("chk").onclick=check;
+$("inp").addEventListener("keydown",e=>{if(e.key=="Enter"){e.preventDefault();locked?$("next").click():check()}});
+$("next").onclick=()=>{i++;if(i>=Q.length)finish();else show()};
+function finish(){
+ $("run").classList.add("hide");$("done").classList.remove("hide");
+ const pct=Math.round(right/Q.length*100);
+ $("rs").innerHTML="<b>"+right+" / "+Q.length+"</b> ("+pct+"%)";
+ $("missed").innerHTML=missed.length?"<p><b>Missed:</b></p>"+missed.map(q=>'<div class="miss">'+q.v[0]+" · "+FN[q.f]+": <b class=\"aff\">"+q.v[2+q.f].split("|").map(y=>q.f==1?"no "+y:y).join(" / ")+"</b></div>").join(""):"<p>Perfect. Nothing missed.</p>";
+ $("retry").classList.toggle("hide",!missed.length);
+}
+$("start").onclick=()=>{const l=build();if(!l.length){alert("No questions match those settings.");return}start(l)};
+$("retry").onclick=()=>start(shuf(missed));
+$("again").onclick=()=>{$("done").classList.add("hide");$("setup").classList.remove("hide")};
+</script>
+</body>
+</html>
