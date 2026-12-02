@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wins</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#070e1a;color:#9fd6e6;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:28px 20px 60px;max-width:1280px;margin:auto}
+header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid #16304a;padding-bottom:12px;margin-bottom:22px}
+h1{font-size:15px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#d8f4ff}
+#count{color:#5fb8d0}
+h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#4b7f93;margin:30px 0 10px;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.c{position:relative;display:block;border:1px solid #16304a;background:#0b1626;cursor:zoom-in;transition:border-color .15s,transform .15s}
+.c:hover{border-color:#46c8e6;transform:translateY(-2px)}
+.c img{display:block;width:100%;height:auto}
+.c span{position:absolute;left:0;bottom:0;background:#070e1acc;padding:2px 7px;font-size:11px;color:#d8f4ff}
+.col img{width:100%;border:1px solid #16304a;display:block}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}
+#lb{position:fixed;inset:0;background:#030710ee;display:none;align-items:center;justify-content:center;cursor:zoom-out;padding:20px}
+#lb img{max-width:100%;max-height:100%;border:1px solid #46c8e6}
+</style></head><body>
+<header><h1>Wins</h1><div id="count"></div></header>
+<h2>Collages, every 10 wins</h2><div class="cols" id="cols"></div>
+<h2>All wins, oldest first</h2><div class="grid" id="g"></div>
+<div id="lb"><img alt=""></div>
+<script>
+fetch("wins.json").then(r=>r.json()).then(w=>{
+document.getElementById("count").textContent=w.length+" wins";
+const g=document.getElementById("g");
+w.forEach(x=>{const a=document.createElement("a");a.className="c";a.href=x.img;a.innerHTML='<img loading="lazy" src="'+x.img+'" alt="win '+x.n+'"><span>#'+x.n+'  '+x.t+'</span>';
+a.onclick=e=>{e.preventDefault();const lb=document.getElementById("lb");lb.firstElementChild.src=x.img;lb.style.display="flex"};g.appendChild(a)});
+const cols=document.getElementById("cols");
+for(let i=1;i<=Math.floor(w.length/10);i++){const d=document.createElement("div");d.className="col";d.innerHTML='<img src="collage/collage-'+String(i).padStart(2,"0")+'.jpg" alt="wins '+((i-1)*10+1)+' to '+i*10+'">';cols.appendChild(d)}
+});
+document.getElementById("lb").onclick=function(){this.style.display="none"};
+</script></body></html>
