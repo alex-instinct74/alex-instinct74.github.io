@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backwards Words</title>
+<style>
+:root{color-scheme:dark;--p:#7c5cff;--bg:#0d0e1c;--c:#181a33;--c2:#262950}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#2a1f66,var(--bg) 60%);color:#f2f2fa;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:480px;padding:20px 16px 40px}
+h1{margin:0;font-size:30px;letter-spacing:-.5px}
+.sub{color:#9a9bbd;margin:4px 0 14px;font-size:14px}
+.steps{display:flex;gap:6px;margin-bottom:14px}
+.steps i{flex:1;height:6px;border-radius:3px;background:var(--c2)}
+.steps i.on{background:var(--p)}
+.card{background:var(--c);border-radius:18px;padding:18px;border:2px solid var(--c2);text-align:center}
+.card h2{margin:0 0 4px;font-size:20px}
+.card p{margin:0 0 14px;color:#b9bad6;font-size:14px;min-height:20px}
+canvas{width:100%;height:80px;background:#11122a;border-radius:12px;display:block;margin-bottom:14px}
+button{width:100%;padding:16px;border:0;border-radius:14px;font-size:17px;font-weight:700;background:var(--p);color:#fff;margin-bottom:8px;touch-action:manipulation}
+button.alt{background:var(--c2)}
+button.rec{background:#ff4d6d;animation:pulse 1s infinite}
+button.sm{padding:11px;font-size:14px;width:auto;margin:0}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ff4d6d44}}
+.two{display:flex;gap:8px}.two button{flex:1}
+.hint{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#9a9bbd;align-items:center}
+.chip{background:var(--c2);border-radius:20px;padding:5px 12px;color:#dcdcf5}
+.big{font-size:34px;font-weight:800;margin:6px 0 12px;letter-spacing:1px}
+.score{display:flex;justify-content:space-between;color:#9a9bbd;font-size:13px;margin-top:12px}
+.hide{display:none}
+</style></head><body><main>
+<h1>Backwards Words</h1>
+<p class="sub">Say a word. Hear it backwards. Copy that sound. We flip your copy forwards. Can anyone guess the word?</p>
+<div class="steps"><i id="s0"></i><i id="s1"></i><i id="s2"></i><i id="s3"></i></div>
+
+<div class="card">
+<h2 id="title"></h2>
+<p id="msg"></p>
+<canvas id="cv" width="440" height="80"></canvas>
+<div id="word" class="big hide"></div>
+<button id="main"></button>
+<div class="two" id="extra"></div>
+<div class="hint" id="ideas"></div>
+</div>
+<div class="score"><span id="rounds">Rounds: 0</span><span id="tally"></span></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const WORDS={easy:['pizza','monkey','rainbow','taco','pillow','robot','coffee','zebra','pancake','yellow'],
+ med:['spaghetti','umbrella','dinosaur','banana','volcano','elephant','chocolate','basketball'],
+ hard:['strawberry','helicopter','refrigerator','skateboard','quarterback','thunderstorm']};
+let ac,stream,mr,chunks,orig,rev,mine,fixed,cur,step=0,recording=false,t0=0,hits=0,rounds=0,showWord=false;
+function ctx(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}
+function trim(b){const d=b.getChannelData(0),sr=b.sampleRate;let s=0,e=d.length-1;
+  while(s<e&&Math.abs(d[s])<.02)s++;while(e>s&&Math.abs(d[e])<.02)e--;
+  s=Math.max(0,s-sr*.03|0);e=Math.min(d.length,e+sr*.03|0);if(e-s<sr*.08)return b;
+  const o=ctx().createBuffer(1,e-s,sr);o.getChannelData(0).set(d.subarray(s,e));return o}
+function norm(b){const d=b.getChannelData(0);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));
+  if(m>0&&m<.8){const k=.8/m;for(let i=0;i<d.length;i++)d[i]*=k}return b}
+function reverse(b){const o=ctx().createBuffer(1,b.length,b.sampleRate),a=b.getChannelData(0),c=o.getChannelData(0);
+  for(let i=0;i<a.length;i++)c[i]=a[a.length-1-i];return o}
+let anim;
+function play(b,cb){if(cur)try{cur.stop()}catch(e){}
+  const s=ctx().createBufferSource();s.buffer=b;s.connect(ctx().destination);s.start();cur=s;
+  draw(b,0);const t=ctx().currentTime;cancelAnimationFrame(anim);
+  const f=()=>{const p=(ctx().currentTime-t)/b.duration;if(p<1){draw(b,p);anim=requestAnimationFrame(f)}else{draw(b,1);}};f();
+  s.onended=()=>cb&&cb()}
+function draw(b,p){const cv=$('cv'),c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);if(!b)return;
+  const d=b.getChannelData(0),st=Math.max(1,d.length/cv.width|0);
+  for(let x=0;x<cv.width;x++){let m=0;for(let j=0;j<st;j++)m=Math.max(m,Math.abs(d[x*st+j]||0));
+    const h=Math.max(3,m*cv.height*1.5);c.fillStyle=x/cv.width<=p?'#c9b8ff':'#7c5cff';c.fillRect(x,(cv.height-h)/2,1,h)}}
+async function toggleRec(done){
+  if(recording){recording=false;mr.stop();return}
+  ctx();
+  if(!stream){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
+    catch(e){$('msg').textContent='Mic blocked. Allow microphone access in your browser and reload.';return}}
+  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>chunks.push(e.data);
+  mr.onstop=async()=>{$('main').classList.remove('rec');
+    if(Date.now()-t0<300){$('msg').textContent='Too short. Tap, talk, tap again.';render();return}
+    try{const b=norm(trim(await ctx().decodeAudioData(await new Blob(chunks).arrayBuffer())));done(b)}
+    catch(e){$('msg').textContent='Could not read that. Try again.';render()}};
+  t0=Date.now();recording=true;mr.start();$('main').classList.add('rec');$('main').textContent='Recording... tap to stop'}
+function btn(t,fn,alt){const b=document.createElement('button');b.textContent=t;b.onclick=fn;if(alt)b.className='alt';return b}
+function pick(){const k=['easy','med','easy','hard'][Math.random()*4|0];const l=WORDS[k];return l[Math.random()*l.length|0]}
+function render(){
+  const m=$('main'),ex=$('extra');ex.innerHTML='';$('word').classList.add('hide');$('ideas').innerHTML='';
+  document.querySelectorAll('.steps i').forEach((e,i)=>e.classList.toggle('on',i<=step));
+  m.className='';m.onclick=null;
+  $('rounds').textContent='Rounds: '+rounds;$('tally').textContent=rounds?'Guessed: '+hits+'/'+rounds:'';
+  if(step===0){$('title').textContent='1. Say a word';$('msg').textContent='Tap, say one word, tap again. Keep it secret from the guesser.';
+    m.textContent='Record a word';m.onclick=()=>toggleRec(b=>{orig=b;rev=reverse(b);step=1;render();draw(rev,1);play(rev)});
+    $('ideas').innerHTML='<span>Need ideas?</span>';const w=pick(),c=document.createElement('span');c.className='chip';c.textContent=showWord?w:'Tap for a word';
+    c.onclick=()=>{c.textContent=pick()};c.style.cursor='pointer';$('ideas').appendChild(c);showWord=true;draw(null);}
+  else if(step===1){$('title').textContent='2. Hear it backwards';$('msg').textContent='Listen as many times as you want. Notice the syllables.';
+    draw(rev,1);m.textContent='Record your copy';m.onclick=()=>toggleRec(b=>{mine=b;fixed=reverse(b);step=2;render();play(fixed)});
+    ex.append(btn('Play backwards',()=>play(rev),1),btn('Re-record word',()=>{step=0;render()},1))}
+  else if(step===2){$('title').textContent='3. Your copy, flipped forwards';$('msg').textContent='Does it still sound like the word? Have someone guess.';
+    draw(fixed,1);m.textContent='Reveal the word';m.onclick=()=>{step=3;render();play(orig)};
+    ex.append(btn('Play again',()=>play(fixed),1),btn('Try copy again',()=>{step=1;render()},1))}
+  else{$('title').textContent='4. The real word';$('msg').textContent='Compare. Did they get it?';
+    draw(orig,1);m.textContent='They got it!';m.onclick=()=>{rounds++;hits++;step=0;render()};
+    ex.append(btn('Not quite',()=>{rounds++;step=0;render()},1),btn('Hear flipped copy',()=>play(fixed),1),btn('Hear real',()=>play(orig),1));
+    ex.style.flexWrap='wrap'}
+}
+render();
+</script></body></html>
