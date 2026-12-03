@@ -42,7 +42,7 @@ button.rec{background:#fff;color:#000}
 
 <div class="card" id="maker">
 <h2>Word maker</h2>
-<p>Need a word? Make one, then read it into the mic.</p>
+<p>Need something to say? Make one, then read it into the mic.</p>
 <div class="seg" id="mode"></div>
 <div class="seg" id="diff"></div>
 <div class="wordbox"><b id="mw">Tap Make</b><span id="mi"></span></div>
@@ -67,19 +67,20 @@ const REAL={
  easy:['pizza','monkey','rainbow','taco','pillow','robot','coffee','zebra','pancake','yellow','tiger','window','guitar','pepper','cookie','banana','hammer','turtle','pocket','candy','mango','donut','wizard','castle','ocean','garden','jacket','dragon','soccer','bubble'],
  med:['spaghetti','umbrella','dinosaur','volcano','elephant','chocolate','basketball','avocado','calendar','tornado','astronaut','pineapple','telescope','kangaroo','broccoli','gladiator','submarine','octopus','alligator','tomorrow','electric','adventure','popcorn','hamburger','chameleon'],
  hard:['strawberry','helicopter','refrigerator','skateboard','quarterback','thunderstorm','extraordinary','caterpillar','microphone','encyclopedia','watermelon','supermarket','university','imagination','rhinoceros','trampoline','xylophone','mysterious','thermometer','spectacular']};
-const ON=['b','c','d','f','g','h','j','k','l','m','n','p','r','s','t','v','z','br','gr','pl','st','tr','sh','ch','fl','kl'];
-const VO=['a','e','i','o','u','ay','ee','oh','oo','ow','ie'];
-const CO=['','','n','m','l','r','s','k','t','x','g'];
-function fake(n){let w='';for(let i=0;i<n;i++){w+=ON[Math.random()*ON.length|0]+VO[Math.random()*VO.length|0];if(i==n-1)w+=CO[Math.random()*CO.length|0]}return w}
-let mode='real',diff='easy',lastWord='',wshown=true;
+const PH={
+ easy:['good morning','thank you','see you later','how are you','nice to meet you','what time is it','I love pizza','happy birthday','no problem','let us go','pass the salt','sounds good','are you ready','my name is Alex','where are you'],
+ med:['I forgot my homework','can I borrow a pencil','it is raining outside','what are you doing tonight','that was so funny','I need a glass of water','the dog ate my sandwich','turn the music down','see you at the game','I will be there soon','this is my favorite song','do you want to hang out','I cannot find my phone'],
+ hard:['the quick brown fox jumps over the lazy dog','she sells seashells by the seashore','I would like a large pepperoni pizza please','never gonna give you up','please remember to turn off the lights','how much wood would a woodchuck chuck','my favorite subject is definitely lunch','you have to be kidding me right now']};
+let mode='word',diff='easy',lastWord='',wshown=true;
 function seg(el,opts,get,set){el.innerHTML='';opts.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.className='alt'+(get()==k?' on':'');
   b.onclick=()=>{set(k);seg(el,opts,get,set)};el.appendChild(b)})}
-seg($('mode'),[['real','Real words'],['fake','Made-up words']],()=>mode,v=>mode=v);
+seg($('mode'),[['word','Words'],['phrase','Phrases']],()=>mode,v=>mode=v);
 seg($('diff'),[['easy','Easy'],['med','Medium'],['hard','Hard']],()=>diff,v=>diff=v);
-function make(){let w,syl;
-  if(mode==='real'){const l=REAL[diff];do{w=l[Math.random()*l.length|0]}while(w===lastWord&&l.length>1);syl=''}
-  else{const n={easy:2,med:3,hard:4}[diff];do{w=fake(n)}while(w===lastWord);syl=n+' syllables'}
-  lastWord=w;wshown=true;$('mw').textContent=w;$('mi').textContent=(mode==='real'?'real word':'made up')+(syl?'\n'+syl:'');$('mi').style.whiteSpace='pre';$('hideb').textContent='Hide'}
+function make(){let w,t;const l=(mode==='word'?REAL:PH)[diff];
+  do{w=l[Math.random()*l.length|0]}while(w===lastWord&&l.length>1);
+  t=mode==='word'?'word':w.split(' ').length+' words';
+  lastWord=w;wshown=true;$('mw').textContent=w;$('mw').style.fontSize=w.length>22?'18px':w.length>12?'22px':'26px';
+  $('mi').textContent=t;$('hideb').textContent='Hide'}
 function speak(){if(!lastWord||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastWord);u.rate=.8;speechSynthesis.speak(u)}
 $('mk').onclick=make;$('say').onclick=speak;
 $('hideb').onclick=()=>{if(!lastWord)return;wshown=!wshown;$('mw').textContent=wshown?lastWord:'* * * * *';$('hideb').textContent=wshown?'Hide':'Show'};
@@ -145,7 +146,7 @@ function render(){
   document.querySelectorAll('.steps i').forEach((e,i)=>e.classList.toggle('on',i<=step));
   m.className='';
   $('rounds').textContent='Rounds: '+rounds;$('tally').textContent=rounds?'Guessed: '+hits+'/'+rounds:'';
-  if(step===0){$('title').textContent='1. Say a word';$('msg').textContent='Tap, say one word clearly, tap again. Keep it secret from the guesser.';draw(null);
+  if(step===0){$('title').textContent='1. Say a word';$('msg').textContent='Tap, say it clearly, tap again. Keep it secret from the guesser.';draw(null);
     m.textContent='Record a word';m.onclick=()=>toggleRec(b=>{orig=b;rev=reverse(b);step=1;render();play(rev)})}
   else if(step===1){$('title').textContent='2. Hear it backwards';$('msg').textContent='Listen a few times. Notice the syllables and where the stress lands.';
     draw(rev);m.textContent='Record your copy';m.onclick=()=>toggleRec(b=>{mine=b;fixed=reverse(b);step=2;render();play(fixed)});
