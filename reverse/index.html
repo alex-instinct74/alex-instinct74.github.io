@@ -3,29 +3,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Backwards Words</title>
 <style>
-:root{color-scheme:dark;--p:#7c5cff;--bg:#0d0e1c;--c:#181a33;--c2:#262950}
+:root{color-scheme:dark;--b:#1f6bff;--bg:#000;--c:#0a0f1a;--l:#1a2438}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#2a1f66,var(--bg) 60%);color:#f2f2fa;min-height:100vh;display:flex;justify-content:center}
-main{width:100%;max-width:480px;padding:20px 16px 40px}
-h1{margin:0;font-size:30px;letter-spacing:-.5px}
-.sub{color:#9a9bbd;margin:4px 0 14px;font-size:14px}
-.steps{display:flex;gap:6px;margin-bottom:14px}
-.steps i{flex:1;height:6px;border-radius:3px;background:var(--c2)}
-.steps i.on{background:var(--p)}
-.card{background:var(--c);border-radius:18px;padding:18px;border:2px solid var(--c2);text-align:center}
-.card h2{margin:0 0 4px;font-size:20px}
-.card p{margin:0 0 14px;color:#b9bad6;font-size:14px;min-height:20px}
-canvas{width:100%;height:80px;background:#11122a;border-radius:12px;display:block;margin-bottom:14px}
-button{width:100%;padding:16px;border:0;border-radius:14px;font-size:17px;font-weight:700;background:var(--p);color:#fff;margin-bottom:8px;touch-action:manipulation}
-button.alt{background:var(--c2)}
-button.rec{background:#ff4d6d;animation:pulse 1s infinite}
-button.sm{padding:11px;font-size:14px;width:auto;margin:0}
-@keyframes pulse{50%{box-shadow:0 0 0 8px #ff4d6d44}}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:#fff;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:480px;padding:24px 16px 40px}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:0}
+.sub{color:#8a96ad;margin:6px 0 16px;font-size:14px}
+.steps{display:flex;gap:4px;margin-bottom:16px}
+.steps i{flex:1;height:3px;background:var(--l)}
+.steps i.on{background:var(--b)}
+.card{background:var(--c);border-radius:4px;padding:18px;border:1px solid var(--l);text-align:left}
+.card h2{margin:0 0 4px;font-size:18px}
+.card p{margin:0 0 14px;color:#8a96ad;font-size:14px;min-height:20px}
+canvas{width:100%;height:80px;background:#000;border:1px solid var(--l);border-radius:2px;display:block;margin-bottom:14px}
+button{width:100%;padding:15px;border:0;border-radius:2px;font-size:16px;font-weight:600;background:var(--b);color:#fff;margin-bottom:8px;touch-action:manipulation}
+button.alt{background:transparent;border:1px solid var(--l);color:#cfd8ea}
+button.rec{background:#fff;color:#000}
 .two{display:flex;gap:8px}.two button{flex:1}
-.hint{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#9a9bbd;align-items:center}
-.chip{background:var(--c2);border-radius:20px;padding:5px 12px;color:#dcdcf5}
-.big{font-size:34px;font-weight:800;margin:6px 0 12px;letter-spacing:1px}
-.score{display:flex;justify-content:space-between;color:#9a9bbd;font-size:13px;margin-top:12px}
+.hint{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#8a96ad;align-items:center}
+.chip{border:1px solid var(--l);padding:4px 10px;color:#cfd8ea}
+.big{font-size:30px;font-weight:700;margin:6px 0 12px}
+.score{display:flex;justify-content:space-between;color:#8a96ad;font-size:13px;margin-top:12px}
 .hide{display:none}
 </style></head><body><main>
 <h1>Backwards Words</h1>
@@ -67,7 +65,7 @@ function play(b,cb){if(cur)try{cur.stop()}catch(e){}
 function draw(b,p){const cv=$('cv'),c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);if(!b)return;
   const d=b.getChannelData(0),st=Math.max(1,d.length/cv.width|0);
   for(let x=0;x<cv.width;x++){let m=0;for(let j=0;j<st;j++)m=Math.max(m,Math.abs(d[x*st+j]||0));
-    const h=Math.max(3,m*cv.height*1.5);c.fillStyle=x/cv.width<=p?'#c9b8ff':'#7c5cff';c.fillRect(x,(cv.height-h)/2,1,h)}}
+    const h=Math.max(3,m*cv.height*1.5);c.fillStyle=x/cv.width<=p?'#fff':'#1f6bff';c.fillRect(x,(cv.height-h)/2,1,h)}}
 async function toggleRec(done){
   if(recording){recording=false;mr.stop();return}
   ctx();
