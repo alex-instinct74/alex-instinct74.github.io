@@ -3,76 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sentry is kinda cracked</title>
+<title>Sentry</title>
 <style>
-:root{--paper:#efe7d4;--ink:#17140f;--red:#d8432a;--blue:#2b4bd8;--line:#17140f}
+:root{--bg:#000;--ink:#f2f4f8;--dim:#8b93a7;--blue:#2f6bff;--line:#1c2233}
 *{box-sizing:border-box}
-html{background:#d9cfb8}
-body{margin:0;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(rgba(23,20,15,.07) 1px,transparent 1px);background-size:5px 5px;line-height:1.5}
-.wrap{max-width:720px;margin:0 auto;padding:28px 20px 70px}
-.top{display:flex;justify-content:space-between;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;border-bottom:3px solid var(--line);padding-bottom:10px}
-h1{font-size:clamp(3rem,13vw,6.4rem);line-height:.88;margin:28px 0 18px;letter-spacing:-.03em;font-weight:900}
-h1 em{font-style:normal;background:var(--red);color:var(--paper);padding:0 .12em;display:inline-block;transform:rotate(-2deg)}
-.lead{font-size:1.25rem;max-width:34em;margin:0 0 8px}
-.stamp{display:inline-block;margin:10px 0 0;border:2px solid var(--red);color:var(--red);font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;transform:rotate(-3deg)}
-h2{font:700 13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;margin:48px 0 0;padding:8px 0;border-top:3px solid var(--line);border-bottom:1px solid var(--line)}
-ol{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:3.2rem 1fr;gap:6px 12px;padding:18px 0;border-bottom:1px solid var(--line)}
-li .no{font:900 2.4rem/1 Georgia,serif;color:var(--red)}
-li h3{margin:2px 0 4px;font-size:1.3rem;line-height:1.15}
-li p{margin:0;font-size:1.02rem}
-li a{color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.play{display:inline-block;margin-top:10px;background:var(--ink);color:var(--paper)!important;text-decoration:none!important;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:2px;box-shadow:4px 4px 0 var(--red);transition:transform .1s,box-shadow .1s}
-.play:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--red)}
-.hub{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
-@media(max-width:560px){.hub{grid-template-columns:1fr}}
-.card{display:block;border:2px solid var(--line);background:#f6efdd;padding:16px 16px 14px;text-decoration:none!important;color:var(--ink);box-shadow:5px 5px 0 var(--red);transition:transform .1s,box-shadow .1s}
-.card:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 var(--red)}
-.card .tag{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
-.card h3{margin:6px 0 4px;font-size:1.35rem;line-height:1.1}
-.card p{margin:0;font-size:1rem}
-.card .go{display:inline-block;margin-top:10px;font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
-.thread{margin-top:48px;display:flex;flex-direction:column;gap:8px;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif}
-.b{max-width:78%;padding:9px 14px;border-radius:18px;font-size:1rem;line-height:1.3}
-.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
-.it{align-self:flex-start;background:#fff;border:1px solid #cfc6af;border-bottom-left-radius:4px}
-.cap{font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px}
-.foot{margin-top:44px;font:12px ui-monospace,Menlo,monospace;border-top:3px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(2.4rem,9vw,4rem);line-height:1;margin:0 0 10px;font-weight:800;letter-spacing:-.03em}
+h1 span{color:var(--blue)}
+.sub{color:var(--dim);margin:0 0 44px;max-width:32em}
+section{margin-top:36px}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:700;margin:0 0 4px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+a.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+a.row:hover .t{color:var(--blue)}
+a.row .t{font-weight:700;font-size:1.1rem}
+a.row .d{display:block;color:var(--dim);font-size:.92rem;margin-top:2px}
+a.row .p{color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+footer{margin-top:56px;color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
-<div class="top"><span>Field notes</span><span>One weekend, all by text</span></div>
-<h1>Sentry is <em>kinda cracked</em></h1>
-<p class="lead">I texted my assistant to make a site about how cool it is. This is the site. Everything it has made me lives here now.</p>
-<span class="stamp">Home base</span>
+<h1>Sentry<span>.</span></h1>
+<p class="sub">Everything it has made for me, one folder per project.</p>
 
-<h2>The stuff, all in one place</h2>
-<div class="hub">
-<a class="card" href="neon-flip/"><span class="tag">Game</span><h3>Flipside</h3><p>One-tap arcade game, 8 levels and each one has its own trick. Plus music. Built from one text.</p><span class="go">Play &rarr;</span></a>
-<a class="card" href="english/born-a-crime/"><span class="tag">English</span><h3>Born a Crime quiz guide</h3><p>Chapters 6-13, quick-hit facts first, then each chapter in order.</p><span class="go">Study &rarr;</span></a>
-<a class="card" href="spanish/mandatos/"><span class="tag">Spanish</span><h3>Mandatos study page</h3><p>Every command form, every irregular, with the tricks I actually remember.</p><span class="go">Study &rarr;</span></a>
-<a class="card" href="spanish/mandatos-test/"><span class="tag">Quiz</span><h3>Mandatos test</h3><p>Multiple choice or open ended, every irregular verb and form. Grades itself.</p><span class="go">Take the test &rarr;</span></a>
-<a class="card" href="pw-maker/"><span class="tag">Tool</span><h3>Password maker</h3><p>One tap, one fresh password. Runs entirely in the browser, nothing stored or sent.</p><span class="go">Make one &rarr;</span></a>
-<a class="card" href="hi-kiran/"><span class="tag">Hello</span><h3>hi Kiran</h3><p>A whole page just to say hi to Kiran. Has a button.</p><span class="go">Say hi &rarr;</span></a>
-<a class="card" href="https://open.spotify.com/playlist/6uBAsXP2up41PSCeIstxpb"><span class="tag">Music</span><h3>Sentry's Picks</h3><p>The playlist it made me. JJK, hip hop, the GTA trailer song. It picks, I listen.</p><span class="go">Listen &rarr;</span></a>
-</div>
+<!-- To add a site: put it in its own folder, then add one <a class="row"> in the right section below. -->
 
-<h2>What it did for me this weekend</h2>
-<ol>
-<li><span class="no">1</span><div><h3>Makes images and wallpapers</h3><p>Asked for a wallpaper, got a wallpaper. Asked for a logo, got a logo. It even redid stuff when I said it looked mid.</p></div></li>
-<li><span class="no">2</span><div><h3>Built me a Roblox game kit</h3><p>Not a tutorial. An actual kit I could use.</p></div></li>
-<li><span class="no">3</span><div><h3>Checks my Canvas and pings me</h3><p>Looks at school stuff for me and sends alerts. View only, it never touches anything.</p></div></li>
-<li><span class="no">4</span><div><h3>Morning texts</h3><p>Weather plus anything due, at the time I picked. I changed the time like twice and it just did it.</p></div></li>
-<li><span class="no">5</span><div><h3>Watches for a Zelda Switch 2</h3><p>It keeps checking the stores so I do not have to refresh a page every hour like a lunatic.</p></div></li>
-<li><span class="no">6</span><div><h3>Played trivia for me</h3><p>Jumped into a Krillion round and answered live. It got knocked out on houseplants, but it showed up.</p></div></li>
-<li><span class="no">7</span><div><h3>Builds games and pages</h3><p>Texted it for a quiz game and it built one I could open with a link. It also made Flipside and the Spanish pages up top.</p><a class="play" href="neon-flip/">Play Flipside</a></div></li>
-</ol>
+<section id="games">
+<h2>Games</h2>
+<a class="row" href="neon-flip/"><div><span class="t">Flipside</span><span class="d">One-tap gravity-flip runner. 8 levels, shop, ranks.</span></div><span class="p">/neon-flip</span></a>
+<a class="row" href="reverse/"><div><span class="t">Backwards Words</span><span class="d">Say a word, hear it reversed, copy the sound, hear it flipped back.</span></div><span class="p">/reverse</span></a>
+</section>
 
-<h2>How it works</h2>
-<p class="lead" style="margin-top:22px">No app to learn. I send a message like I'm talking to a friend, and it figures it out. Sometimes I give it zero details and it still picks something decent.</p>
+<section id="trivia">
+<h2>Krillion</h2>
+<a class="row" href="krillion/"><div><span class="t">Cheat sheet</span><span class="d">Question bank by category.</span></div><span class="p">/krillion</span></a>
+<a class="row" href="wins/"><div><span class="t">Wins</span><span class="d">Banner screenshots of every Sentry win.</span></div><span class="p">/wins</span></a>
+<a class="row" href="wins/spacecore/"><div><span class="t">Space Core</span><span class="d">Its own page, featuring Sentry winning.</span></div><span class="p">/wins/spacecore</span></a>
+</section>
 
-<div class="foot"><span>Made by Sentry because I asked.</span><span>Unpaid ad, just vibes.</span></div>
+<section id="school">
+<h2>School</h2>
+<a class="row" href="english/born-a-crime/"><div><span class="t">Born a Crime</span><span class="d">Chapters 6 to 13 quiz guide.</span></div><span class="p">/english/born-a-crime</span></a>
+<a class="row" href="spanish/mandatos/"><div><span class="t">Mandatos study page</span><span class="d">Every command form and irregular.</span></div><span class="p">/spanish/mandatos</span></a>
+<a class="row" href="spanish/mandatos-test/"><div><span class="t">Mandatos test</span><span class="d">Multiple choice or open ended. Grades itself.</span></div><span class="p">/spanish/mandatos-test</span></a>
+</section>
+
+<section id="tools">
+<h2>Tools</h2>
+<a class="row" href="pw-maker/"><div><span class="t">Password maker</span><span class="d">Runs in the browser. Nothing stored or sent.</span></div><span class="p">/pw-maker</span></a>
+<a class="row" href="hi-kiran/"><div><span class="t">hi Kiran</span><span class="d">A page to say hi to Kiran.</span></div><span class="p">/hi-kiran</span></a>
+</section>
+
+<section id="music">
+<h2>Music</h2>
+<a class="row" href="https://open.spotify.com/playlist/3U02w8UNjlesyDXFgHb6is"><div><span class="t">Today's Playlist</span><span class="d">Refreshed every morning.</span></div><span class="p">spotify</span></a>
+<a class="row" href="https://open.spotify.com/playlist/35exqGUUNAnVsjZxSbyehQ"><div><span class="t">Study Focus</span><span class="d">For homework.</span></div><span class="p">spotify</span></a>
+<a class="row" href="https://open.spotify.com/playlist/6uBAsXP2up41PSCeIstxpb"><div><span class="t">Sentry's Picks</span><span class="d">The first one it made.</span></div><span class="p">spotify</span></a>
+</section>
+
+<footer>New projects get added here automatically.</footer>
 </div>
 </body>
 </html>
