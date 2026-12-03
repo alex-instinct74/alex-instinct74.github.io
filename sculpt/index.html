@@ -13,7 +13,9 @@ canvas{display:block;touch-action:none}
 #top{top:0;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(#000 70%,transparent)}
 #mid{top:calc(58px + env(safe-area-inset-top));padding-top:0;pointer-events:none}
 #mid>*{pointer-events:auto}
-#dims{bottom:calc(58px + env(safe-area-inset-bottom));justify-content:center;background:none;padding-bottom:0;gap:10px}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;background:linear-gradient(transparent,#000 35%);padding-bottom:env(safe-area-inset-bottom)}
+#dock .bar{position:static;background:none;padding-bottom:0}
+#dims{justify-content:center;gap:10px}
 #dims label{color:#7f8db3}
 #dims b{color:#fff;font-weight:400;min-width:18px;text-align:right}
 input[type=range]{-webkit-appearance:none;appearance:none;width:110px;height:28px;background:transparent;touch-action:pan-x}
@@ -22,7 +24,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 input[type=range]::-moz-range-track{height:2px;background:#1d2a4a}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;border:0;border-radius:0}
 .lbl{font-size:11px;color:#55618a;letter-spacing:.15em;text-transform:uppercase}
-#bot{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 40%);justify-content:center}
+#bot{justify-content:center;padding-bottom:8px}
 .title{font-size:13px;letter-spacing:.2em;color:#2f6bff;margin-right:8px;text-transform:uppercase}
 button{font:inherit;font-size:13px;color:#fff;background:#000;border:1px solid #1d2a4a;padding:10px 14px;min-height:42px;border-radius:0;cursor:pointer}
 button:hover{border-color:#2f6bff}
@@ -33,9 +35,9 @@ button:disabled{opacity:.3}
 .sw{width:30px;min-width:30px;height:42px;padding:0;border:1px solid #1d2a4a}
 .sw.on{outline:2px solid #fff;outline-offset:1px;background-clip:padding-box}
 label{font-size:12px;color:#7f8db3;display:flex;align-items:center;gap:6px}
-#hint{position:fixed;left:10px;bottom:calc(104px + env(safe-area-inset-bottom));font-size:11px;color:#55618a;pointer-events:none;z-index:1}
-#count{position:fixed;right:10px;bottom:calc(104px + env(safe-area-inset-bottom));font-size:11px;color:#55618a;z-index:1;pointer-events:none}
-@media (max-width:700px){#hint,#count{display:none}input[type=range]{width:72px}#dims{gap:6px;bottom:calc(52px + env(safe-area-inset-bottom))}#top{gap:4px}button{padding:7px 9px;min-height:38px;font-size:12px}.sw{width:24px;min-width:24px;height:38px}.title{display:none}#mid{top:calc(52px + env(safe-area-inset-top));gap:4px}#dims{bottom:calc(58px + env(safe-area-inset-bottom));justify-content:center;background:none;padding-bottom:0;gap:10px}
+#hint{position:fixed;left:10px;bottom:calc(120px + env(safe-area-inset-bottom));font-size:11px;color:#55618a;pointer-events:none;z-index:1}
+#count{position:fixed;right:10px;bottom:calc(120px + env(safe-area-inset-bottom));font-size:11px;color:#55618a;z-index:1;pointer-events:none}
+@media (max-width:700px){#hint,#count{display:none}input[type=range]{width:64px}#dims{gap:4px}#dims b{min-width:14px;font-size:11px}#dims label{gap:3px}#mid button,#top button{padding:7px 8px;font-size:11.5px}#bot button{padding:7px 8px;font-size:11.5px}#top{gap:4px}button{padding:7px 9px;min-height:38px;font-size:12px}.sw{width:24px;min-width:24px;height:38px}.title{display:none}#mid{top:calc(52px + env(safe-area-inset-top));gap:4px}#dims{bottom:calc(58px + env(safe-area-inset-bottom));justify-content:center;background:none;padding-bottom:0;gap:10px}
 #dims label{color:#7f8db3}
 #dims b{color:#fff;font-weight:400;min-width:18px;text-align:right}
 input[type=range]{-webkit-appearance:none;appearance:none;width:110px;height:28px;background:transparent;touch-action:pan-x}
@@ -72,6 +74,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
 </div>
 <div id="count"></div>
 <div id="hint">drag: sculpt / right drag or alt drag: orbit / scroll: zoom / two fingers: orbit + zoom / keys: A D P O  1-6 shape  [ ] size  M  Z</div>
+<div id="dock">
 <div class="bar" id="dims">
   <label>W <input type="range" id="sw" min="1" max="32" value="6"><b id="vw">6</b></label>
   <label>H <input type="range" id="sh" min="1" max="32" value="6"><b id="vh">6</b></label>
@@ -83,6 +86,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
   <button id="clear">Clear</button>
   <button id="home">Reset view</button>
   <button id="png">Save PNG</button>
+</div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
