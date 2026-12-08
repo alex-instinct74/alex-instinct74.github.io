@@ -6,14 +6,14 @@
 <title>Sculpt</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#000;color:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#6d6c70;color:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #view{position:fixed;inset:0}
 canvas{display:block;touch-action:none}
 .bar{position:fixed;left:0;right:0;display:flex;gap:6px;padding:8px;flex-wrap:wrap;align-items:center;z-index:2}
-#top{top:0;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(#000 70%,transparent)}
+#top{top:0;padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(rgba(14,14,16,.92) 70%,transparent)}
 #mid{top:calc(58px + env(safe-area-inset-top));padding-top:0;pointer-events:none}
 #mid>*{pointer-events:auto}
-#dock{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;background:linear-gradient(transparent,#000 35%);padding-bottom:env(safe-area-inset-bottom)}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;background:linear-gradient(transparent,rgba(14,14,16,.94) 38%);padding-bottom:env(safe-area-inset-bottom)}
 #dock .bar{position:static;background:none;padding-bottom:0}
 #dims{justify-content:center;gap:10px}
 #dims label{color:#7f8db3}
@@ -26,7 +26,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
 .lbl{font-size:11px;color:#55618a;letter-spacing:.15em;text-transform:uppercase}
 #bot{justify-content:center;padding-bottom:8px}
 .title{font-size:13px;letter-spacing:.2em;color:#2f6bff;margin-right:8px;text-transform:uppercase}
-button{font:inherit;font-size:13px;color:#fff;background:#000;border:1px solid #1d2a4a;padding:10px 14px;min-height:42px;border-radius:0;cursor:pointer}
+button{font:inherit;font-size:13px;color:#fff;background:#0e0e10;border:1px solid #1d2a4a;padding:10px 14px;min-height:42px;border-radius:0;cursor:pointer}
 button:hover{border-color:#2f6bff}
 button.on{background:#2f6bff;border-color:#2f6bff;color:#000;font-weight:700}
 button:disabled{opacity:.3}
@@ -66,6 +66,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
   <div class="grp" id="tools">
     <button data-tool="add" class="on">Add</button>
     <button data-tool="del">Delete</button>
+    <button data-tool="flat">Flatten</button>
     <button data-tool="paint">Paint</button>
     <button data-tool="smooth">Smooth</button>
     <button data-tool="pick">Pick</button>
@@ -79,38 +80,51 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
     <button data-shape="ball" class="on">Ball</button>
     <button data-shape="egg">Egg</button>
     <button data-shape="head">Head</button>
-    <button data-shape="cube">Cube</button>
+    <button data-shape="wedge">Wedge</button>
+    <button data-shape="cube">Block</button>
     <button data-shape="cyl">Cylinder</button>
     <button data-shape="cone">Cone</button>
   </div>
-  <button id="mirror">Mirror</button>
+  <button id="mirror" class="on">Mirror</button>
 </div>
 <div id="count"></div>
-<div id="hint">drag: sculpt / right drag or alt drag: orbit / scroll: zoom / two fingers: orbit + zoom / keys: A D P O  1-6 shape  [ ] size  M  Z</div>
+<div id="hint">drag: sculpt / right drag or alt drag: orbit / scroll: zoom / two fingers: orbit + zoom / keys: A add, D delete, F flatten, P paint, S smooth, O orbit, 1-7 shape, [ ] size, M mirror, Z undo</div>
 <div id="dock">
+<div class="bar" id="vbar" style="justify-content:center;padding-bottom:0">
+  <div class="grp" id="views">
+    <button data-view="front">Front</button>
+    <button data-view="side">Side</button>
+    <button data-view="three">3/4</button>
+    <button data-view="top">Top</button>
+  </div>
+  <button id="guides" class="on">Guides</button>
+</div>
 <div class="bar" id="dims">
-  <label>W <input type="range" id="sw" min="1" max="32" value="6"><b id="vw">6</b></label>
-  <label>H <input type="range" id="sh" min="1" max="32" value="6"><b id="vh">6</b></label>
-  <label>D <input type="range" id="sd" min="1" max="32" value="6"><b id="vd">6</b></label>
+  <label>W <input type="range" id="sw" min="1" max="40" value="6"><b id="vw">6</b></label>
+  <label>H <input type="range" id="sh" min="1" max="40" value="6"><b id="vh">6</b></label>
+  <label>D <input type="range" id="sd" min="1" max="40" value="6"><b id="vd">6</b></label>
   <button id="lock">Lock</button>
 </div>
 <div class="bar" id="bot">
-  <div class="grp" id="colors"></div><input type="color" id="cc" value="#2f6bff" aria-label="custom color">
+  <div class="grp" id="colors"></div><input type="color" id="cc" value="#f1eee6" aria-label="custom color">
   <button id="clear">Clear</button>
   <button id="home">Reset view</button>
   <button id="menu">Menu</button>
 </div>
 </div>
 <div id="panel">
+  <div class="pt">Start a head</div>
+  <div class="row"><button id="p-plaster">Planar plaster head</button><button id="p-egg">Egg block-in</button><button id="p-blank">Blank</button></div>
+  <div class="note">The planar head is built from flat facets like a plaster study. Use Flatten to cut flat planes, Wedge for nose and brow, Mirror to keep both sides equal. Guides show chin, mouth, nose, eye, brow, hairline and crown lines.</div>
   <div class="pt">Export</div>
   <div class="row"><button id="stl">Export STL</button><button id="obj">Export OBJ</button><button id="png">Save PNG</button></div>
-  <div class="row" style="margin-top:6px"><label>Block size <input type="number" id="mm" min="0.1" max="50" step="0.5" value="3"> mm</label></div>
-  <div class="note" id="expinfo">STL is Z-up, one block = block size, ready for slicers. OBJ is Y-up.</div>
+  <div class="row" style="margin-top:6px"><label>Block size <input type="number" id="mm" min="0.1" max="50" step="0.1" value="1.5"> mm</label></div>
+  <div class="note" id="expinfo">STL is Z-up, one block = block size, ready for slicers. The planar head is about 68 blocks tall, so 1.5 mm gives a head about 10 cm tall. OBJ is Y-up.</div>
   <div class="pt">Project</div>
   <div class="row"><button id="savej">Save file</button><button id="loadj">Load file</button></div>
   <div class="pt">Model</div>
   <div class="row"><button id="fx">Flip left/right</button><button id="fz">Flip front/back</button><button id="fy">Flip upside down</button></div>
-  <div class="row" style="margin-top:6px"><button id="rot">Rotate 90</button><button id="ctr">Center on floor</button><button id="small">Smooth all</button><button id="hollow">Hollow</button></div>
+  <div class="row" style="margin-top:6px"><button id="rot">Rotate 90</button><button id="ctr">Center on floor</button><button id="small">Smooth all</button><button id="hollow">Hollow</button><button id="sym">Copy left to right</button></div>
   <div class="note" id="stats"></div>
   <input type="file" id="file" accept=".json,application/json" style="display:none">
 </div>
@@ -119,10 +133,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
-const N = 32;               // grid is N x N x N, centered on x/z
+const N = 64;               // grid is N x N x N, centered on x/z
 const MAXV = N*N*N;
-const COLORS = ['#2f6bff','#ffffff','#9aa7c7','#16264a','#00c2ff','#ff3b5c','#ffb020','#2ee6a0'];
-let color = COLORS[0], tool = 'add', size = 1, mirror = false;
+const COLORS = ['#f1eee6','#ffffff','#a8a49b','#5b5852','#17171a','#c9a58a','#b5714a','#2f6bff'];
+let color = COLORS[0], tool = 'add', size = 1, mirror = true;
 const vox = new Map();      // "x,y,z" -> color
 const key = (x,y,z)=>x+','+y+','+z;
 const inb = (x,y,z)=>x>=0&&x<N&&y>=0&&y<N&&z>=0&&z<N;
@@ -132,30 +146,30 @@ const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x000000);
+scene.background = new THREE.Color(0x6d6c70);
 const camera = new THREE.PerspectiveCamera(45,1,0.1,500);
-camera.position.set(N*0.85,N*0.8,N*1.1);
+camera.position.set(60,52,90);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0,N*0.3,0);
+controls.target.set(0,24,0);
 controls.enableDamping = true; controls.dampingFactor = .12;
-controls.minDistance = 6; controls.maxDistance = 90;
+controls.minDistance = 8; controls.maxDistance = 220;
 controls.maxPolarAngle = Math.PI*0.495;
 controls.touches = {ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN};
 controls.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE};
 
-scene.add(new THREE.AmbientLight(0xffffff,.55));
-const sun = new THREE.DirectionalLight(0xffffff,1.1); sun.position.set(8,20,12); scene.add(sun);
-const sun2 = new THREE.DirectionalLight(0x4466ff,.35); sun2.position.set(-10,6,-8); scene.add(sun2);
+scene.add(new THREE.HemisphereLight(0xffffff,0x77767c,1.5));
+const sun = new THREE.DirectionalLight(0xfff4e6,2.2); sun.position.set(30,60,40); scene.add(sun);
+const sun2 = new THREE.DirectionalLight(0xcdd6ff,.35); sun2.position.set(-40,10,-20); scene.add(sun2);
 
 // floor grid + plane
-const grid = new THREE.GridHelper(N,N,0x2f6bff,0x16264a); scene.add(grid);
+const grid = new THREE.GridHelper(N,N/2,0x9a9aa0,0x82828a); scene.add(grid);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(N,N).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({visible:false}));
 scene.add(floor);
 const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(N,N,N)).translate(0,N/2,0), new THREE.LineBasicMaterial({color:0x16264a}));
 
 
 const geo = new THREE.BoxGeometry(1,1,1);
-const mat = new THREE.MeshStandardMaterial({roughness:.55,metalness:.05});
+const mat = new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
 const inst = new THREE.InstancedMesh(geo,mat,MAXV);
 inst.count = 0; scene.add(inst);
 let cells = [];             // index -> [x,y,z]
@@ -182,6 +196,83 @@ function rebuild(){
   save();
 }
 
+// Planar plaster head: lofted rings (flat facets) + wedge ears. Units = voxels, x centered, y up from 0, +z = face.
+function headShells(){
+  // y, w(half width), f0 (front centre), f1 (front corner), f2 (side-front), b (back)
+  const R = [
+    [0,   6.5, 6.0,  5.5, 3.0,  7.0],
+    [9,   6.5, 6.5,  6.0, 3.0,  7.5],
+    [11,  7.0, 12.0, 10.0,4.0,  9.0],   // under chin
+    [13.5,8.5, 14.5, 12.0,5.0, 10.5],   // chin front
+    [17.5,10.5,15.5, 13.0,6.0, 11.5],   // lips
+    [21.5,11.0,19.5, 12.5,6.5, 12.5],   // nose tip
+    [25.5,12.0,15.5, 14.5,7.5, 13.0],   // cheekbone, nose mid
+    [28.5,12.0,13.0, 10.5,7.5, 13.5],   // eye sockets
+    [31.5,12.0,16.5, 16.0,8.0, 14.0],   // brow ridge
+    [36,  11.8,15.5, 15.0,8.0, 14.5],   // forehead
+    [40.5,10.5,12.5, 12.0,7.0, 14.0],
+    [44,  8.5, 9.5,  9.0, 6.0, 11.5],
+    [45.5,7.5, 8.5,  8.0, 5.0, 10.5]    // top plane
+  ];
+  const ring = r=>{ const [y,w,f0,f1,f2,b]=r;
+    const hp=[[0,f0],[0.55*w,f1],[w,f2],[w,-0.4*b],[0.55*w,-b],[0,-b]];
+    const pts=[]; for(const p of hp) pts.push([p[0],y,p[1]]);
+    for(let i=hp.length-2;i>=1;i--) pts.push([-hp[i][0],y,hp[i][1]]);
+    return pts; };
+  const rings=R.map(ring), K=rings[0].length, tris=[];
+  for(let i=0;i<rings.length-1;i++) for(let k=0;k<K;k++){
+    const a=rings[i][k], b=rings[i][(k+1)%K], c=rings[i+1][(k+1)%K], d=rings[i+1][k];
+    tris.push([a,b,c],[a,c,d]); }
+  const cap=(rg,up)=>{ const c=rg.reduce((s,p)=>[s[0]+p[0]/K,s[1],s[2]+p[2]/K],[0,rg[0][1],0]);
+    for(let k=0;k<K;k++){ const a=rg[k], b=rg[(k+1)%K]; tris.push(up?[c,b,a]:[c,a,b]); } };
+  cap(rings[0],false); cap(rings[rings.length-1],true);
+  const shells=[tris];
+  // ears: slanted boxes (8 corners) on both sides
+  const box=(x0,x1,y0,y1,z0,z1,sk)=>{ // sk: z shear at top
+    const P=(x,y,z)=>[x,y,z+(y>y0?sk:0)];
+    const v=[P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0),P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)];
+    const q=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]], t=[];
+    for(const f of q){ t.push([v[f[0]],v[f[1]],v[f[2]]],[v[f[0]],v[f[2]],v[f[3]]]); } return t; };
+  shells.push(box(11.2,14.6,24,32.5,-2.5,3.5,-1.5));
+  shells.push(box(-14.6,-11.2,24,32.5,-2.5,3.5,-1.5).map(t=>[t[0],t[2],t[1]])); // flip winding
+  return shells;
+}
+function voxelize(shells,N){
+  const out=new Map(), col='#ffffff';
+  for(const tris of shells){
+    // per (x,y) cell centre, ray along z, collect crossings
+    const grid=new Map();
+    for(const t of tris){
+      const [a,b,c]=t;
+      const x0=Math.floor(Math.min(a[0],b[0],c[0])+N/2), x1=Math.ceil(Math.max(a[0],b[0],c[0])+N/2);
+      const y0=Math.floor(Math.min(a[1],b[1],c[1])), y1=Math.ceil(Math.max(a[1],b[1],c[1]));
+      for(let X=x0;X<=x1;X++) for(let Y=y0;Y<=y1;Y++){
+        const px=X+0.5-N/2+0.0137, py=Y+0.5+0.00731;
+        // barycentric in xy
+        const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]); if(Math.abs(d)<1e-9) continue;
+        const l1=((b[1]-c[1])*(px-c[0])+(c[0]-b[0])*(py-c[1]))/d;
+        const l2=((c[1]-a[1])*(px-c[0])+(a[0]-c[0])*(py-c[1]))/d, l3=1-l1-l2;
+        if(l1<0||l2<0||l3<0) continue;
+        const z=l1*a[2]+l2*b[2]+l3*c[2]; const k=X+','+Y; if(!grid.has(k)) grid.set(k,[]); grid.get(k).push(z);
+      }
+    }
+    for(const [k,zs] of grid){ zs.sort((p,q)=>p-q); const [X,Y]=k.split(',').map(Number);
+      for(let i=0;i+1<zs.length;i+=2){ const za=zs[i], zb=zs[i+1];
+        for(let Z=Math.ceil(za+N/2-0.5);Z<=Math.floor(zb+N/2-0.5);Z++) out.set(X+','+Y+','+Z,col); } }
+  }
+  return out;
+}
+function stlFromShells(shells,mm){
+  const tris=shells.flat(); const buf=Buffer.alloc(84+tris.length*50); buf.writeUInt32LE(tris.length,80); let o=84;
+  // sculpt (x,y,z)->STL (x, -z, y)
+  const P=p=>[p[0]*mm,-p[2]*mm,p[1]*mm];
+  for(const t of tris){ const [a,b,c]=t.map(P);
+    const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+    let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; const l=Math.hypot(...n)||1;
+    for(const q of n){buf.writeFloatLE(q/l,o);o+=4;} for(const p of [a,b,c]) for(const q of p){buf.writeFloatLE(q,o);o+=4;} o+=2; }
+  return buf;
+}
+
 // history
 let undoS = [], redoS = [];
 const snap = ()=>JSON.stringify([...vox]);
@@ -191,7 +282,7 @@ function undo(){ if(!undoS.length) return; redoS.push(snap()); restore(undoS.pop
 function redo(){ if(!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); sync(); }
 function sync(){ document.getElementById('undo').disabled = !undoS.length; document.getElementById('redo').disabled = !redoS.length; }
 let saveT=0;
-function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('sculpt-v2', snap()); }catch(e){} },400); }
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('sculpt-v3', snap()); }catch(e){} },400); }
 
 // brush: a stamp with its own width / height / depth (non-uniform scale on every shape)
 let shape = 'ball';
@@ -205,6 +296,7 @@ function inside(sh,u,v,t){           // u,v,t in -1..1 across the stamp box, v i
     case 'egg': { const s=(1-0.26*v)/1.26; return (r/s)**2+v*v<=1; }
     case 'cyl': return r<=1;
     case 'cone': return r<=Math.max((1-v)/2,0.2);
+    case 'wedge': return t<=-v;
     case 'head': {                    // rounded cranium, tapering jaw and chin
       const x = u*1.06;
       const rr = Math.hypot(x,t);
@@ -251,6 +343,7 @@ function target(p){
   if (!p) return [];
   if (tool==='add') return brush(...p.add,p.n).filter(c=>inb(...c));
   if (!p.cell) return [];
+  if (tool==='flat') return brush(...p.cell,null).filter(c=>inb(...c));
   if (tool==='smooth') return brush(...p.cell,null).filter(c=>inb(...c));
   return brush(...p.cell,null).filter(c=>inb(...c) && (tool==='paint' ? vox.has(key(...c)) : vox.has(key(...c))));
 }
@@ -260,7 +353,7 @@ function showGhost(p){
   const m = new THREE.Matrix4();
   t.forEach((c,i)=>{const w=world(...c); m.makeTranslation(w.x,w.y,w.z); ghost.setMatrixAt(i,m);});
   ghost.count = t.length; ghost.instanceMatrix.needsUpdate = true;
-  ghostMat.color.set(tool==='del' ? 0xff3b5c : tool==='paint' ? 0xffffff : tool==='smooth' ? 0x00c2ff : 0x2f6bff);
+  ghostMat.color.set(tool==='del' ? 0xff3b5c : tool==='paint' ? 0xffffff : tool==='smooth' ? 0x00c2ff : tool==='flat' ? 0xffb020 : 0x2f6bff);
 }
 // pointer handling
 // mouse: left = tool stroke, right / alt / Orbit tool = orbit (OrbitControls), wheel = zoom
@@ -309,6 +402,20 @@ function applyStrokeAt(p){
     if (!stroke.changed){ pushUndo(); stroke.changed = true; }
     applyPlan(plan); rebuild(); return;
   }
+  if (tool==='flat'){
+    if(!stroke.fp) return;
+    const a=stroke.fp.a, pl=stroke.fp.c, sg=stroke.fp.s; let ch=false;
+    const plan=[];
+    const f2=stroke.fp2;
+    for (const c of t){ let d=(c[a]-pl)*sg; if(f2 && c[0]>=N/2) d=(c[a]-f2.c)*f2.s; const k=key(...c);
+      if (d>0 && vox.has(k)) plan.push([k,null]);
+      else if (d===0 && !vox.has(k)){ const b=c.slice(); b[a]-=sg; if(vox.has(key(...b))) plan.push([k,stroke.fp.col]); } }
+    if(!plan.length) return;
+    if (!stroke.changed){ pushUndo(); stroke.changed = true; }
+    for (const [k,c] of plan){ if(c===null) vox.delete(k); else vox.set(k,c); }
+    if (mirror) for (const [k,c] of plan.slice()){ /* mirrored cells already in brush when mirror on */ }
+    rebuild(); return;
+  }
   if (!stroke.changed){ pushUndo(); stroke.changed = true; }
   for (const c of t){
     const k = key(...c);
@@ -322,6 +429,14 @@ function startStroke(e){
   const p = pick(e); if(!p) return;
   if (tool==='pick'){ if(p.cell){ const c=vox.get(key(...p.cell)); if(c) setColor(c); } return; }
   stroke = {id:e.pointerId, last:null, changed:false};
+  if (tool==='flat'){
+    if(!p.cell) { stroke=null; return; }
+    const a = p.n.findIndex(v=>v!==0), sg = p.n[a];
+    const col = vox.get(key(...p.cell));
+    // plane sits on the clicked block; mirrored side flattens to the mirrored plane
+    stroke.fp = {a, s:sg, c:p.cell[a], col};
+    if (mirror && a===0){ stroke.fp2 = {a, s:-sg, c:N-1-p.cell[a], col}; }
+  }
   if (tool==='add'){
     // lock the stroke to the face plane so dragging paints a flat layer
     const n = p.cell ? p.add.map((v,i)=>v-p.cell[i]) : [0,1,0];
@@ -397,8 +512,23 @@ function showDims(){ for(const k of 'whd'){ sl[k].value=dim[k]; document.getElem
 for (const k of 'whd') sl[k].oninput=()=>{ const v=+sl[k].value; if(lock){ dim.w=dim.h=dim.d=v; } else dim[k]=v; showDims(); };
 const lb = document.getElementById('lock');
 lb.onclick=()=>{ lock=!lock; lb.classList.toggle('on',lock); if(lock){ const v=Math.max(dim.w,dim.h,dim.d); dim.w=dim.h=dim.d=v; showDims(); } };
-function bump(dv){ for(const k of 'whd') dim[k]=Math.max(1,Math.min(32,dim[k]+dv)); showDims(); }
-const home = ()=>{ const a = innerWidth/innerHeight, m = a<1 ? Math.min(2.2,0.72/a) : 1;
+function bump(dv){ for(const k of 'whd') dim[k]=Math.max(1,Math.min(40,dim[k]+dv)); showDims(); }
+const VIEWS={front:[0,26,150],side:[150,26,0.01],three:[75,48,115],top:[0.01,170,0.01]};
+function setView(v){ const p=VIEWS[v]; controls.target.set(0,v==='top'?0:24,0); camera.position.set(...p); camera.lookAt(controls.target); controls.update();
+  document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.view===v)); }
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+const guideG = new THREE.Group(); scene.add(guideG);
+(function(){
+  const rows=[[11,'chin'],[17.5,'mouth'],[21.5,'nose'],[28,'eyes'],[31,'brow'],[38.5,'hairline'],[45,'crown']];
+  const pts=[]; const L=17;
+  for(const [y] of rows){ pts.push(-L,y,22, L,y,22); pts.push(22,y,-L, 22,y,L); }
+  pts.push(0,0,22, 0,48,22); pts.push(0,48,-L, 0,48,L); pts.push(22,0,0, 22,48,0);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xffb020,transparent:true,opacity:.55,depthTest:false}));
+  m.renderOrder=5; guideG.add(m);
+})();
+const gb=document.getElementById('guides'); gb.onclick=()=>{ guideG.visible=!guideG.visible; gb.classList.toggle('on',guideG.visible); };
+const home = ()=>{ setView('three'); return; const a = innerWidth/innerHeight, m = a<1 ? Math.min(2.2,0.72/a) : 1;
   camera.position.set(N*0.85*m,N*0.8*m,N*1.1*m); controls.target.set(0,N*0.25,0); controls.update(); };
 document.getElementById('home').onclick=home;
 const mb = document.getElementById('mirror');
@@ -421,7 +551,7 @@ COLORS.forEach((c,i)=>{ const b=document.createElement('button'); b.className='s
 cc.oninput=()=>setColor(cc.value);
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(k==='a')setTool('add'); else if(k==='d')setTool('del'); else if(k==='p')setTool('paint'); else if(k==='o')setTool('orbit'); else if(k==='s'&&!e.ctrlKey&&!e.metaKey)setTool('smooth'); else if(k==='e')setTool('pick'); else if(k==='m')setMirror(); else if(k==='['||k===']') bump(k==='['?-1:1); else if('123456'.includes(k)&&k) setShape(['ball','egg','head','cube','cyl','cone'][+k-1]);
+  if(k==='a')setTool('add'); else if(k==='f')setTool('flat'); else if(k==='d')setTool('del'); else if(k==='p')setTool('paint'); else if(k==='o')setTool('orbit'); else if(k==='s'&&!e.ctrlKey&&!e.metaKey)setTool('smooth'); else if(k==='e')setTool('pick'); else if(k==='m')setMirror(); else if(k==='['||k===']') bump(k==='['?-1:1); else if('1234567'.includes(k)&&k) setShape(['ball','egg','head','wedge','cube','cyl','cone'][+k-1]);
   else if(k==='z'&&(e.ctrlKey||e.metaKey)){ e.shiftKey?redo():undo(); e.preventDefault(); }
   else if(k==='z') undo(); else if(k==='y') redo();
 });
@@ -460,6 +590,21 @@ function hollow(){
     if (dirs.every(d=>vox.has(key(x+d[0],y+d[1],z+d[2])))) rm.push(k); }
   if(!rm.length) return; pushUndo(); for(const k of rm) vox.delete(k); rebuild(); }
 
+function loadVox(m){ pushUndo(); vox.clear(); for(const [k,v] of m) vox.set(k,v); rebuild(); }
+function plasterHead(){ const m=voxelize(headShells(),N); const c=color; for(const k of m.keys()) m.set(k,COLORS[0]); return m; }
+document.getElementById('p-plaster').onclick=()=>{ loadVox(plasterHead()); setMirror_(true); setView('three'); };
+document.getElementById('p-blank').onclick=()=>{ if(vox.size){ pushUndo(); vox.clear(); rebuild(); } };
+document.getElementById('p-egg').onclick=()=>{
+  const m=new Map(); for(let x=0;x<N;x++) for(let y=0;y<N;y++) for(let z=0;z<N;z++){
+    const u=(x+.5-N/2)/12, v=(y+.5-27)/17, t=(z+.5-N/2)/14, s=(1-0.2*v)/1.2;
+    if((Math.hypot(u,t)/s)**2+v*v<=1 || (Math.hypot(x+.5-N/2,z+.5-N/2+2)<=6.5 && y<14)) m.set(x+','+y+','+z,COLORS[0]); }
+  loadVox(m); setMirror_(true); setView('three'); };
+function setMirror_(v){ mirror=v; mb.classList.toggle('on',v); }
+function symmetrize(){ if(!vox.size) return; pushUndo();
+  for(const [k,c] of [...vox]){ const [x,y,z]=k.split(',').map(Number); if(x<N/2) vox.set(key(N-1-x,y,z),c); }
+  for(const k of [...vox.keys()]){ const [x,y,z]=k.split(',').map(Number); if(x>=N/2 && !vox.has(key(N-1-x,y,z))) vox.delete(k); }
+  rebuild(); }
+document.getElementById('sym').onclick=symmetrize;
 // ---------- export ----------
 const FACES = [ // dir, 4 corners of the face on a unit cube
   {d:[1,0,0], q:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},
@@ -511,12 +656,12 @@ function buildOBJ(){
 const needModel=()=>{ const st=document.getElementById('expinfo'); st.textContent='Nothing to export yet. Add some blocks first.'; };
 document.getElementById('stl').onclick=()=>{ const d=buildSTL(); if(!d) return needModel(); download('sculpt.stl',d,'model/stl'); };
 document.getElementById('obj').onclick=()=>{ const d=buildOBJ(); if(!d) return needModel(); download('sculpt.obj',d,'text/plain'); };
-document.getElementById('savej').onclick=()=>download('sculpt.json', JSON.stringify({app:'sculpt',v:2,vox:[...vox]}), 'application/json');
+document.getElementById('savej').onclick=()=>download('sculpt.json', JSON.stringify({app:'sculpt',v:3,n:N,vox:[...vox]}), 'application/json');
 const fi=document.getElementById('file');
 document.getElementById('loadj').onclick=()=>fi.click();
 fi.onchange=()=>{ const f=fi.files[0]; if(!f) return; const r=new FileReader();
-  r.onload=()=>{ try{ const j=JSON.parse(r.result); const arr=Array.isArray(j)?j:j.vox; const m=new Map();
-      for(const [k,v] of arr){ const p=String(k).split(',').map(Number); if(p.length===3&&inb(...p)&&/^#[0-9a-fA-F]{6}$/.test(v)) m.set(key(...p),v); }
+  r.onload=()=>{ try{ const j=JSON.parse(r.result); const arr=Array.isArray(j)?j:j.vox; const m=new Map(); const sh=((j&&j.n)||32)<N ? (N-((j&&j.n)||32))/2 : 0;
+      for(const [k,v] of arr){ const p=String(k).split(',').map(Number); if(p.length===3){ p[0]+=sh; p[2]+=sh; } if(p.length===3&&inb(...p)&&/^#[0-9a-fA-F]{6}$/.test(v)) m.set(key(...p),v); }
       if(!m.size) throw 0; pushUndo(); vox.clear(); for(const [k,v] of m) vox.set(k,v); rebuild();
     }catch(e){ document.getElementById('expinfo').textContent='That file is not a Sculpt project.'; } fi.value=''; };
   r.readAsText(f); };
@@ -537,14 +682,11 @@ addEventListener('resize',resize); resize();
 
 // load saved or starter shape
 let loaded = false;
-try{ const s = localStorage.getItem('sculpt-v2'); if(s){ for(const [k,v] of JSON.parse(s)) vox.set(k,v); loaded = vox.size>0; } }catch(e){}
-if(!loaded){
-  const hs = shape; shape='head'; const o = {...dim}; dim.w=14; dim.h=18; dim.d=16; tool='add';
-  for (const c of brush(N/2, 0, N/2, [0,1,0])) if (inb(...c)) vox.set(key(...c), COLORS[1]);
-  shape=hs; Object.assign(dim,o);
-}
+try{ const s = localStorage.getItem('sculpt-v3'); if(s){ for(const [k,v] of JSON.parse(s)) vox.set(k,v); loaded = vox.size>0; } }catch(e){}
+if(!loaded){ for(const [k,v] of plasterHead()) vox.set(k,v); }
 rebuild(); sync(); showDims(); home();
-window.__sculpt = {vox, camera, controls, N, buildSTL, buildOBJ, setTool};
+window.__sculpt = {vox, camera, controls, N, buildSTL, buildOBJ, setTool, setView};
+{ const q=new URLSearchParams(location.search); if(q.get('view')) setView(q.get('view')); if(q.get('guides')==='0'){ guideG.visible=false; gb.classList.remove('on'); } if(q.get('ui')==='0') document.querySelectorAll('.bar,#dock').forEach(e=>e.style.display='none'); }
 
 renderer.setAnimationLoop(()=>{ controls.update(); renderer.render(scene,camera); });
 </script>
