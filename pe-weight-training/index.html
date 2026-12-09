@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weight Training Final</title>
+<style>
+:root{--bg:#000;--ink:#f2f4f8;--dim:#8b93a7;--blue:#2f6bff;--line:#1c2233;--card:#0c0f18}
+*{box-sizing:border-box}
+html{background:var(--bg);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:40px 20px 90px}
+h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.05;margin:0 0 10px;font-weight:800;letter-spacing:-.03em}
+h1 span{color:var(--blue)}
+.sub{color:var(--dim);margin:0 0 8px;max-width:34em}
+.meta{color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace;margin:0 0 36px}
+.meta a{color:var(--blue);text-decoration:none}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 44px}
+nav.toc a{color:var(--ink);text-decoration:none;font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+nav.toc a:hover{border-color:var(--blue);color:var(--blue)}
+section{margin-top:44px}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:700;margin:0 0 6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p{margin:6px 0;color:#d7dce8}
+ul{margin:6px 0;padding-left:20px}
+li{margin:5px 0;color:#d7dce8}
+li b,p b{color:var(--ink)}
+.def{color:var(--dim)}
+.grid{display:grid;gap:10px;margin-top:14px}
+@media(min-width:600px){.grid{grid-template-columns:1fr 1fr}}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.cell .k{font-weight:700}
+.cell .v{color:var(--dim);font-size:.94rem;margin-top:3px}
+.big3{display:grid;gap:10px;margin-top:14px}
+@media(min-width:600px){.big3{grid-template-columns:1fr 1fr 1fr}}
+.big3 .cell{text-align:left}
+/* flashcards */
+.deck{margin-top:16px}
+.card{position:relative;height:220px;cursor:pointer;perspective:1200px;user-select:none}
+.card .inner{position:absolute;inset:0;transition:transform .45s;transform-style:preserve-3d}
+.card.flip .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center}
+.face.back{transform:rotateY(180deg)}
+.face .term{font-weight:800;font-size:1.3rem;letter-spacing:-.01em}
+.face .hint{color:var(--dim);font:11px ui-monospace,Menlo,Consolas,monospace;margin-top:12px;text-transform:uppercase;letter-spacing:.12em}
+.face .deftext{font-size:1rem;color:#d7dce8}
+.face .deftext b{color:var(--blue)}
+.deckbar{display:flex;align-items:center;gap:8px;margin-top:12px}
+button{font:13px ui-monospace,Menlo,Consolas,monospace;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.count{margin-left:auto;color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace}
+/* quiz */
+.qbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+.qdef{color:#d7dce8;margin:0 0 16px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;font:15px/1.4 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;border-radius:10px;padding:12px 14px}
+.opt.right{border-color:#2fbf71;color:#2fbf71}
+.opt.wrong{border-color:#e5484d;color:#e5484d}
+.qbar{display:flex;align-items:center;gap:10px;margin-top:14px}
+.score{color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace}
+footer{margin-top:60px;color:var(--dim);font:12px ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Weight Training Final<span>.</span></h1>
+<p class="sub">1st semester final study guide, PE Weight Training (Albiento). Everything below comes from the study guide on Canvas, plus the numbers we drilled.</p>
+<p class="meta">source: <a href="https://acalanes.instructure.com/courses/23458/pages/weight-training-1st-semester-final-study-guide">Canvas study guide</a> &middot; <a href="https://acalanes.instructure.com/courses/23458/modules/items/1466308">practice quiz on Canvas</a></p>
+
+<nav class="toc">
+<a href="#topics">Big topics</a>
+<a href="#flashcards">Flashcards (33 terms)</a>
+<a href="#quiz">Practice quiz</a>
+</nav>
+
+<section id="topics">
+<h2>Big topics (the learning objectives)</h2>
+
+<h3>Strength vs endurance vs power</h3>
+<div class="big3">
+<div class="cell"><div class="k">Strength</div><div class="v">How much force a muscle can generate. How much you can lift.</div></div>
+<div class="cell"><div class="k">Power</div><div class="v">How fast you can generate force. Strength + speed. A vertical jump, a sprint start.</div></div>
+<div class="cell"><div class="k">Endurance</div><div class="v">How long you can keep going. Repetitive contractions against resistance, or prolonged activity.</div></div>
+</div>
+
+<h3>Muscle contractions</h3>
+<ul>
+<li><b>Isometric</b> = muscle works but stays the same length, no joint movement. Plank, wall sit. A "static contraction."</li>
+<li><b>Isotonic</b> = "dynamic contraction," muscle changes length against constant resistance. Two parts: <b>concentric</b> (shortens, positive) and <b>eccentric</b> (lengthens, negative).</li>
+<li><b>Isokinetic</b> = muscle changes length while contracting at a constant velocity (special machines).</li>
+</ul>
+
+<h3>Ways to build strength</h3>
+<p class="def">Isometrics, isotonics (progressive resistance exercises with dumbbells, barbells, tubing, machines), isokinetics, circuit training (stations mixing weights, calisthenics, short cardio), plyometrics (explosive, uses the stretch reflex), and calisthenics (bodyweight).</p>
+
+<h3>SAID principle</h3>
+<p><b>Specific Adaptation to Imposed Demands.</b> The body adapts over time to the exact demands placed on it, so you get good at what you train and not much else. Lifting makes you stronger, running builds endurance, and they don't swap.</p>
+
+<h3>Principles of conditioning</h3>
+<ul>
+<li><b>Overload:</b> train with a progressively increased load or resistance at a near-maximal rate.</li>
+<li><b>Progression:</b> increase the load gradually, not all at once.</li>
+<li><b>Specificity:</b> the SAID principle, adaptations match the training.</li>
+<li><b>Regularity:</b> chronic adaptations need about 6 weeks of regular training (3+ sessions a week), clearer by 12 weeks.</li>
+<li><b>Reversibility:</b> stop training and the gains fade back toward your pre-training level.</li>
+</ul>
+
+<h3>Training seasons (periodization)</h3>
+<p class="def">Periodization = conditioning principle that lets athletes train year-round with less risk of injury, by breaking the year into phases.</p>
+<ul>
+<li><b>Preseason:</b> build the base, general strength and conditioning, higher volume.</li>
+<li><b>In-season:</b> maintain strength, power and performance focus, lower volume.</li>
+<li><b>Off-season:</b> recover, stay active, work on weaknesses before the next base phase.</li>
+</ul>
+
+<h3>Warm-up and cool-down</h3>
+<ul>
+<li><b>Warm-up:</b> raises heart rate and muscle temperature, increases blood flow, preps joints and lowers injury risk.</li>
+<li><b>Cool-down:</b> brings the heart rate down gradually, keeps blood from pooling, starts recovery.</li>
+</ul>
+
+<h3>Stretching</h3>
+<div class="big3">
+<div class="cell"><div class="k">Static</div><div class="v">Move to the end of the stretch and hold. The safe default.</div></div>
+<div class="cell"><div class="k">Ballistic</div><div class="v">Uses body momentum to force the stretch. Can tear muscle if the force is misjudged.</div></div>
+<div class="cell"><div class="k">PNF</div><div class="v">Alternating contractions and stretches, usually with a partner.</div></div>
+</div>
+<p class="def">Guidelines: warm up first, stretch to mild tension and never pain, don't bounce on a static stretch, hold it, breathe, and hit both sides evenly.</p>
+
+<h3>Cardio training types</h3>
+<ul>
+<li><b>Continuous:</b> steady aerobic work at a constant pace for an extended time (a 20+ minute run).</li>
+<li><b>Interval:</b> alternating periods of relatively intense work and active recovery.</li>
+<li><b>Fartlek:</b> "speed play," running for a set time with no set pace or speed rules.</li>
+</ul>
+
+<h3>Exercise intensity and heart rate</h3>
+<ul>
+<li><b>Max heart rate</b> = 220 minus your age. (At 17: about 203 bpm.)</li>
+<li><b>Target zone</b> = 60-85% of max. Below it is too easy to train anything, above it is not sustainable.</li>
+<li><b>Cardio FITT:</b> 3-5x per week, 60-85% of max HR, 20-60 minutes (20 is the minimum), aerobic type using big muscle groups (running, swimming, cycling). Higher intensity = less time needed.</li>
+</ul>
+
+<h3>Open vs closed kinetic chain</h3>
+<ul>
+<li><b>Closed:</b> hand or foot is planted and weight-bearing. Squat, push-up, pull-up. Multiple joints together.</li>
+<li><b>Open:</b> hand or foot moves freely. Bicep curl, leg extension, lat pull-down. Isolates one joint.</li>
+</ul>
+
+<h3>What training does to the body</h3>
+<p class="def">Proper training increases muscle girth and density, cardiac output, and vital capacity. It decreases resting heart rate and body fat. All of it adds up to better performance and fewer serious injuries.</p>
+</section>
+
+<section id="flashcards">
+<h2>Flashcards &middot; all 33 key terms</h2>
+<div class="deck">
+<div class="card" id="card"><div class="inner">
+<div class="face front"><div class="term" id="cardTerm"></div><div class="hint">tap to flip</div></div>
+<div class="face back"><div class="deftext" id="cardDef"></div></div>
+</div></div>
+<div class="deckbar">
+<button id="prev">&larr;</button>
+<button id="flip" class="primary">Flip</button>
+<button id="next">&rarr;</button>
+<button id="shuffle">Shuffle</button>
+<span class="count" id="count"></span>
+</div>
+</div>
+</section>
+
+<section id="quiz">
+<h2>Practice quiz</h2>
+<p class="def">Definition on top, pick the term. 10 random questions each round.</p>
+<div class="qbox" id="qbox">
+<p class="qdef" id="qdef"></p>
+<div class="opts" id="qopts"></div>
+<div class="qbar"><span class="score" id="qscore"></span><span style="margin-left:auto"></span><button id="qnext" class="primary" style="display:none">Next</button></div>
+</div>
+<div class="deckbar"><button id="qstart" class="primary">New round</button></div>
+</section>
+
+<footer>Built from the Canvas study guide. Terms are the teacher's own definitions.</footer>
+</div>
+
+<script>
+const TERMS=[
+["Active range of motion","Portion of the total range of motion through which a joint can be moved by an active muscle contraction"],
+["Aerobic","An activity that requires oxygen"],
+["Anaerobic","An activity that does not require oxygen"],
+["Agonist","The muscle that is contracting to produce movement"],
+["Antagonist","The muscle that is being stretched when the agonist contracts"],
+["Atrophy","A decrease in the size of a muscle"],
+["Hypertrophy","An increase in muscle size"],
+["Ballistic stretch","Exercise in which body momentum is used to force muscle groups into as much extensibility as can be tolerated. Can cause muscle tears if the force is misjudged."],
+["Static stretch","A position of extreme stretch on a given muscle group is assumed and held for a period of time"],
+["Proprioceptive neuromuscular facilitation (PNF)","A type of stretch involving alternating contractions and stretches"],
+["Cardiorespiratory endurance","The ability to perform whole-body large muscle activities for extended periods of time"],
+["Circuit training","A series of exercise stations combining weight training, flexibility, calisthenics, and brief aerobic exercises"],
+["Closed kinetic chain exercises","Exercises in which the foot or hand is in a weight-bearing position on the ground or another object"],
+["Open kinetic chain exercises","Exercises where the foot or hand is not in contact with the ground or another object"],
+["Concentric contraction","Positive resistance: a muscle contraction in which the muscle shortens"],
+["Eccentric contraction","Negative resistance: the muscle lengthens during a contraction"],
+["Endurance","The ability of the body to undergo prolonged activity"],
+["Fartlek training","\"Speed play\": running for a specific period of time without specific criteria on pace and speed"],
+["Interval training","Alternating periods of relatively intense work and active recovery"],
+["Flexibility","The range of motion of a specific joint, influenced by bony structures and the muscles, tendons, ligaments and other tissues around it"],
+["Isokinetic contraction","A muscle contraction in which the muscle changes length while contracting at a constant velocity"],
+["Isometric contraction","A contraction that generates energy as heat with no change in muscle length or joint angle. A \"static contraction.\""],
+["Isotonic contraction","A \"dynamic contraction\" involving a shortening (concentric) or lengthening (eccentric) of the muscle through a full range of motion"],
+["Muscular endurance","The ability to perform repetitive muscular contractions against some resistance"],
+["Muscular strength","The ability of a muscle to generate force"],
+["Muscular power","The ability to generate force rapidly"],
+["Overload principle","Training is performed with a progressively increased load or resistance at a near-maximal rate"],
+["Passive range of motion","Portion of the total range of motion through which a joint can be moved without a muscle contraction"],
+["Periodization","Conditioning principle that allows athletes to train year-round with less risk of injury"],
+["Plyometric exercise","Exercise that produces an isometric-type overload using the stretch reflex"],
+["Progressive resistance exercises","Isotonic exercises that strengthen muscles by overcoming fixed resistance from dumbbells, barbells, tubing, and weight machines"],
+["SAID principle","Specific Adaptation to Imposed Demands: the body adapts over time to the demands placed on it"],
+["Slow-twitch oxidative (SO) fibers","Aerobic muscle fibers, present in greater numbers in endurance-sport athletes"]
+];
+// flashcards
+let order=TERMS.map((_,i)=>i),pos=0;
+const card=document.getElementById('card');
+function show(){card.classList.remove('flip');setTimeout(()=>{document.getElementById('cardTerm').textContent=TERMS[order[pos]][0];document.getElementById('cardDef').innerHTML=TERMS[order[pos]][1];document.getElementById('count').textContent=(pos+1)+" / "+TERMS.length;},card.classList.contains('flip')?150:0)}
+card.onclick=()=>card.classList.toggle('flip');
+document.getElementById('flip').onclick=()=>card.classList.toggle('flip');
+document.getElementById('prev').onclick=()=>{pos=(pos-1+order.length)%order.length;show()};
+document.getElementById('next').onclick=()=>{pos=(pos+1)%order.length;show()};
+document.getElementById('shuffle').onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}pos=0;show()};
+show();
+// quiz
+let qs=[],qi=0,right=0;
+const qdef=document.getElementById('qdef'),qopts=document.getElementById('qopts'),qscore=document.getElementById('qscore'),qnext=document.getElementById('qnext');
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function round(){qs=shuf(TERMS.map((_,i)=>i)).slice(0,10);qi=0;right=0;ask()}
+function ask(){qnext.style.display='none';qopts.innerHTML='';const t=TERMS[qs[qi]];qdef.textContent=t[1];qscore.textContent="Q"+(qi+1)+"/10 · "+right+" right";const others=shuf(TERMS.map((_,i)=>i).filter(x=>x!==qs[qi])).slice(0,3);const opts=shuf([qs[qi],...others]);opts.forEach(idx=>{const b=document.createElement('button');b.className='opt';b.textContent=TERMS[idx][0];b.onclick=()=>{[...qopts.children].forEach(c=>c.disabled=true);if(idx===qs[qi]){b.classList.add('right');right++}else{b.classList.add('wrong');[...qopts.children].find(c=>c.textContent===t[0]).classList.add('right')}qscore.textContent="Q"+(qi+1)+"/10 · "+right+" right";qnext.style.display='';qnext.textContent=qi===9?"Done":"Next"};qopts.appendChild(b)})}
+qnext.onclick=()=>{qi++;if(qi<10)ask();else{qdef.textContent="Round over: "+right+"/10.";qopts.innerHTML='';qnext.style.display='none';qscore.textContent=right>=8?"Ready.":right>=6?"Close, run it back.":"Hit the flashcards again."}};
+document.getElementById('qstart').onclick=round;
+round();
+</script>
+</body>
+</html>
