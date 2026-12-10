@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conics Study Guide - Alg 2 (Petreas)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --bg:#0e1117; --panel:#161b25; --panel2:#1c2330; --line:#2a3242;
+  --text:#e8ecf2; --dim:#9aa5b5;
+  --par:#f2a93b; --cir:#4fc38a; --ell:#5aa3f0; --hyp:#f06a6a; --acc:#8b7ff0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55;font-size:16px}
+header.top{padding:28px 20px 18px;border-bottom:1px solid var(--line);max-width:900px;margin:0 auto}
+h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+.sub{color:var(--dim);font-size:14px;margin-top:6px}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:20;overflow-x:auto;white-space:nowrap}
+nav .in{max-width:900px;margin:0 auto;display:flex;gap:2px;padding:0 12px}
+nav a{color:var(--dim);text-decoration:none;font-size:13.5px;padding:11px 10px;border-bottom:2px solid transparent}
+nav a:hover{color:var(--text)}
+main{max-width:900px;margin:0 auto;padding:8px 20px 90px}
+section{padding:26px 0 10px;border-bottom:1px solid var(--line)}
+h2{font-size:20px;margin-bottom:4px;display:flex;align-items:center;gap:9px}
+h3{font-size:16px;margin:18px 0 6px}
+.tag{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+p{margin:7px 0}
+ul,ol{margin:7px 0 7px 22px}
+li{margin:3px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.formula{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;text-align:center;overflow-x:auto}
+.warn{border-left:3px solid var(--par);background:rgba(242,169,59,.07);border-radius:0 10px 10px 0;padding:10px 14px;margin:12px 0;font-size:14.5px}
+.warn b{color:var(--par)}
+.small{font-size:13.5px;color:var(--dim)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+details>summary{cursor:pointer;padding:13px 16px;font-weight:600;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary .ans{font-weight:500;font-size:12.5px;color:var(--dim)}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details .body{padding:6px 16px 14px}
+.step{margin:9px 0;padding-left:14px;border-left:2px solid var(--line)}
+.result{font-weight:600;margin-top:8px}
+.plot{display:flex;justify-content:center;margin:12px 0}
+.plot svg{background:#0a0d12;border:1px solid var(--line);border-radius:10px;max-width:100%}
+table.ref{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+table.ref th,table.ref td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.ref th{background:var(--panel2)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-size:14.5px;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.choices button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:11px;font-size:15px;font-weight:600;cursor:pointer}
+.choices button:hover{border-color:var(--acc)}
+.src a{color:var(--ell);text-decoration:none}
+.src a:hover{text-decoration:underline}
+.flowbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0;text-align:center;font-weight:600}
+.flowarrow{text-align:center;color:var(--dim);font-size:18px;line-height:1.2}
+@media(max-width:600px){h1{font-size:22px}main{padding:8px 14px 80px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Conics Study Guide</h1>
+  <div class="sub">Alg 2 / PreCalc H (Petreas) - quiz Thursday Dec 10, 8am. Built from your period 3 class notes (11/30, 12/1, 12/3, 12/7), the Canvas conics reference sheet, and the Study Guide 7.6 answer key.</div>
+</header>
+<nav><div class="in">
+  <a href="#classify">Which conic</a>
+  <a href="#parabolas">Parabolas</a>
+  <a href="#circles">Circles</a>
+  <a href="#ellipses">Ellipses</a>
+  <a href="#hyperbolas">Hyperbolas</a>
+  <a href="#cts">Completing the square</a>
+  <a href="#sg">7.6 problems</a>
+  <a href="#practice">Practice</a>
+  <a href="#sources">Sources</a>
+</div></nav>
+<main>
+<div class="card" style="margin-top:18px">
+  <b>What the quiz asks (7.6 format):</b> given an equation in general form, <b>write it in standard form</b>, say <b>which conic</b> it is, and <b>sketch it</b>. For each conic, know the parts from the 12/7 summary:
+  <ul>
+    <li><b>Parabola</b> - vertex, axis, directrix, focus, latus rectum</li>
+    <li><b>Circle</b> - center, radius</li>
+    <li><b>Ellipse</b> - center, major/minor axes, foci, eccentricity</li>
+    <li><b>Hyperbola</b> - center, vertices, foci, asymptotes</li>
+  </ul>
+</div>
+
+<section id="classify">
+<h2><span class="tag" style="background:var(--acc)"></span>Which conic is it?</h2>
+<p>From the 12/7 notes. General form: \(Ax^2 + Bxy + Cy^2 + Dx + Ey + F = 0\). The \(Bxy\) term means a <i>diagonal</i> (rotated) conic - not on this quiz. Classify by looking only at the <b>squared terms</b>, after gathering like terms on one side.</p>
+<div class="flowbox">Are both \(x^2\) and \(y^2\) in the equation?</div>
+<div class="flowarrow">No &#8595;</div>
+<div class="flowbox" style="border-color:var(--par)">PARABOLA - only one variable is squared</div>
+<div class="flowarrow">Yes &#8595;</div>
+<div class="flowbox">Do \(x^2\) and \(y^2\) have the same sign (both pos / both neg)?</div>
+<div class="flowarrow">No &#8595;</div>
+<div class="flowbox" style="border-color:var(--hyp)">HYPERBOLA - opposite signs</div>
+<div class="flowarrow">Yes &#8595;</div>
+<div class="flowbox">Same coefficient on both?</div>
+<div class="flowarrow">Yes &#8595;&nbsp;&nbsp;&nbsp;&nbsp;No &#8595;</div>
+<div class="flowbox"><span style="color:var(--cir)">CIRCLE</span>&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;<span style="color:var(--ell)">ELLIPSE</span></div>
+<h3>The 12/7 drill examples</h3>
+<table class="ref">
+<tr><th>Equation</th><th>Conic</th><th>Why</th></tr>
+<tr><td>\(5x^2+3y-2x+8=0\)</td><td>Parabola</td><td>only \(x^2\); solves as \(y=(\;)^2\) form, opens up/down</td></tr>
+<tr><td>\(4x^2+4y^2-3x+8y-2=0\)</td><td>Circle</td><td>same coefficient (4) on both squares</td></tr>
+<tr><td>\(6x^2+5y^2-3x+2y+9=0\)</td><td>Ellipse</td><td>same sign, different coefficients</td></tr>
+<tr><td>\(-7x^2-4y^2+2x-7y+11=0\)</td><td>Ellipse</td><td><b>both negative is still same sign</b></td></tr>
+<tr><td>\(-8x^2+5y^2-3y+2x-8=0\)</td><td>Hyperbola</td><td>opposite signs</td></tr>
+</table>
+<div class="warn"><b>Trap from class:</b> both coefficients negative (like \(-7x^2-4y^2\)) is NOT a hyperbola. Same sign = ellipse/circle family. Hyperbola needs one positive and one negative squared term.</div>
+<div class="warn"><b>Circle vs ellipse check (from notes):</b> after you finish completing the square you should get \((\;x\;)^2 + (\;y\;)^2 = 1\) form with denominators. Circle = denominators <b>equal</b>. Ellipse = denominators <b>different</b>. Hyperbola = a <b>minus</b> between them.</div>
+</section>
+
+<section id="parabolas">
+<h2><span class="tag" style="background:var(--par)"></span>Parabolas (11/30)</h2>
+<p><b>Definition (his words):</b> all points equidistant from the <b>focus</b> and the <b>directrix</b>.</p>
+<div class="formula">Already knew: \(y = a(x-h)^2 + k\) &nbsp;&nbsp;&nbsp; New (sideways): \(x = a(y-k)^2 + h\)<br>
+Vertex is \((h,k)\) in both. \(a\) controls direction and width.</div>
+<ul>
+<li>\(y=\) form: axis \(x=h\). \(a&gt;0\) opens up, \(a&lt;0\) down.</li>
+<li>\(x=\) form: axis \(y=k\). \(a&gt;0\) opens right, \(a&lt;0\) left.</li>
+</ul>
+<div class="formula">\(p = \dfrac{1}{4a}\) &nbsp;&nbsp;or&nbsp;&nbsp; \(a = \dfrac{1}{4p}\) &nbsp;&nbsp;&nbsp;&nbsp; latus rectum length \(= |4p| = \left|\tfrac{1}{a}\right|\)</div>
+<p><b>p</b> = directed distance from vertex to focus. Focus is p past the vertex (in the opening direction); directrix is p behind it.</p>
+<table class="ref">
+<tr><th></th><th>Vertical \(y=a(x-h)^2+k\)</th><th>Horizontal \(x=a(y-k)^2+h\)</th></tr>
+<tr><td>Focus</td><td>\((h,\; k+p)\)</td><td>\((h+p,\; k)\)</td></tr>
+<tr><td>Directrix</td><td>\(y = k-p\)</td><td>\(x = h-p\)</td></tr>
+<tr><td>Axis</td><td>\(x=h\)</td><td>\(y=k\)</td></tr>
+</table>
+
+<details><summary>Class example: \(y = \tfrac{1}{8}(x-2)^2 + 3\) - every part <span class="ans">V(2,3), p=2</span></summary><div class="body">
+<div class="step">Vertex \((2,3)\), axis \(x=2\). \(a=\tfrac18&gt;0\): opens <b>up</b>, wider than normal.</div>
+<div class="step">\(p = \frac{1}{4a} = \frac{1}{4(1/8)} = 2\).</div>
+<div class="step">Focus \(= (2, 3+2) = (2,5)\). Directrix \(y = 3-2 = 1\).</div>
+<div class="step">Latus rectum \(= \frac{1}{a} = 8\): the chord through the focus is 8 wide (4 each way).</div>
+</div></details>
+
+<details><summary>Class example: complete the square, \(y = -\tfrac14 x^2 - \tfrac12 x + \tfrac{15}{4}\) <span class="ans">V(-1,4), opens down</span></summary><div class="body">
+<div class="step">Factor \(-\tfrac14\) out of the x-terms: \(y = -\tfrac14(x^2 + 2x\;) + \tfrac{15}{4}\).</div>
+<div class="step">Complete inside: \((\tfrac{2}{2})^2 = 1\). Add \(1\) inside the parens - that really adds \(-\tfrac14(1)\), so balance with \(+\tfrac14\): \(y - \tfrac14 = -\tfrac14(x+1)^2 + \tfrac{15}{4}\).</div>
+<div class="step">\(y = -\tfrac14(x+1)^2 + 4\). Vertex \((-1,4)\), axis \(x=-1\).</div>
+<div class="step">\(a = -\tfrac14 \Rightarrow -\tfrac14 = \tfrac{1}{4p} \Rightarrow p = -1\). Focus \((-1, 4-1) = (-1,3)\), directrix \(y = 5\), latus \(= 4\).</div>
+</div></details>
+
+<details><summary>Class example: sideways, \(x = \tfrac12 y^2 - 3y + \tfrac52\) <span class="ans">V(-2,3), opens right</span></summary><div class="body">
+<div class="step">\(x = \tfrac12(y^2 - 6y\;) + \tfrac52\). Complete: \((\tfrac{-6}{2})^2 = 9\); adding 9 inside really adds \(\tfrac12 \cdot 9 = \tfrac92\).</div>
+<div class="step">\(x + \tfrac92 = \tfrac12(y-3)^2 + \tfrac52 \Rightarrow x = \tfrac12(y-3)^2 - 2\).</div>
+<div class="step">Vertex \((-2,3)\), opens right, axis \(y=3\). \(p = \frac{1}{4(1/2)} = \tfrac12\): focus \((-1.5, 3)\), directrix \(x = -2.5\), latus \(= 2\).</div>
+</div></details>
+
+<details><summary>Writing the equation from clues: vertex (2,4), focus (2,2) <span class="ans">y = -1/8 (x-2)^2 + 4</span></summary><div class="body">
+<div class="step">Focus is BELOW the vertex, so it opens down and \(p\) is negative: \(p = -2\).</div>
+<div class="step">\(a = \frac{1}{4p} = -\tfrac18\) &nbsp;(the notes computed \(\tfrac18\) then applied the negative because it opens down).</div>
+<div class="step result">\(y = -\tfrac18(x-2)^2 + 4\)</div>
+</div></details>
+
+<details><summary>#38 Kangaroo style: focus (5,-2), directrix x = -1 <span class="ans">x = 1/12 (y+2)^2 + 2</span></summary><div class="body">
+<div class="step">Vertex = midpoint between focus and directrix = \((2,-2)\).</div>
+<div class="step">Directrix is vertical, so it opens left/right; focus is right of directrix so it opens <b>right</b>. \(p = 3\).</div>
+<div class="step">\(a = \frac{1}{4p} = \frac{1}{12}\).</div>
+<div class="step result">\(x = \tfrac{1}{12}(y+2)^2 + 2\)</div>
+</div></details>
+<div class="warn"><b>Trap:</b> when writing from focus/directrix clues, sketch first. The vertex sits halfway between focus and directrix, and the SIGN of p comes from which side the focus is on.</div>
+</section>
+
+
+<section id="circles">
+<h2><span class="tag" style="background:var(--cir)"></span>Circles (12/1)</h2>
+<p><b>Definition:</b> all points equidistant from the <b>center</b>.</p>
+<div class="formula">\((x-h)^2 + (y-k)^2 = r^2\) &nbsp;&nbsp; center \((h,k)\), radius \(r\)</div>
+<p class="small">Watch the signs: \((x-4)^2+(y+1)^2=9\) has center \((4,-1)\), \(r=3\) (take the positive root; radius can be a radical like \(\sqrt{20}=2\sqrt5\)).</p>
+<details><summary>Class example: \(x^2+y^2+8x-6y+5=0\) <span class="ans">C(-4,3), r = 2&#8730;5</span></summary><div class="body">
+<div class="step">Group and move the constant: \((x^2+8x\;) + (y^2-6y\;) = -5\).</div>
+<div class="step">Add \(16\) and \(9\) to BOTH sides: \((x^2+8x+16)+(y^2-6y+9) = -5+16+9\).</div>
+<div class="step">\((x+4)^2+(y-3)^2 = 20\).</div>
+<div class="step result">Center \((-4,3)\), \(r = \sqrt{20} = 2\sqrt5 \approx 4.5\)ish.</div>
+</div></details>
+<div class="warn"><b>Equivalent ratio form (from the reference sheet):</b> dividing by \(r^2\) gives \(\frac{(x-h)^2}{r^2}+\frac{(y-k)^2}{r^2}=1\) - that is why a circle is just an ellipse with equal denominators.</div>
+</section>
+
+<section id="ellipses">
+<h2><span class="tag" style="background:var(--ell)"></span>Ellipses (12/1)</h2>
+<p><b>Definition:</b> all points whose <b>sum</b> of distances to the two foci is constant. (From class: an ellipse is an oval, but an oval is not always an ellipse.)</p>
+<div class="formula">Horizontal: \(\frac{(x-h)^2}{a^2}+\frac{(y-k)^2}{b^2}=1\) &nbsp;&nbsp; Vertical: \(\frac{(x-h)^2}{b^2}+\frac{(y-k)^2}{a^2}=1\)<br>
+\(a &gt; b\) always. The <b>bigger denominator</b> decides which way it stretches.</div>
+<div class="formula">\(c^2 = a^2 - b^2\) &nbsp;&nbsp;&nbsp; \(e = \dfrac{c}{a}\) &nbsp;(eccentricity = "measure of ovalness")</div>
+<ul>
+<li>\(a\) = center to vertex (along major axis), \(b\) = center to minor endpoint, \(c\) = center to focus.</li>
+<li>Major axis length \(= 2a\), minor \(= 2b\). Petreas notation: "L/R" and "U/D" distances from center.</li>
+<li>\(e \to 0\): nearly circular. \(e \to 1\): elongated. For ellipses \(0 \le e &lt; 1\).</li>
+<li>Horizontal major axis: vertices \((h\pm a, k)\), foci \((h\pm c, k)\). Vertical: \((h, k\pm a)\), \((h, k\pm c)\).</li>
+</ul>
+<details><summary>Class example: \(\frac{(x-2)^2}{9}+\frac{(y+4)^2}{25}=1\) <span class="ans">C(2,-4), e = 4/5</span></summary><div class="body">
+<div class="step">Center \((2,-4)\). L/R \(= \sqrt9 = 3\), U/D \(= \sqrt{25} = 5\) &rarr; vertical major axis.</div>
+<div class="step">Major axis \(= 10\), minor axis \(= 6\).</div>
+<div class="step">\(c^2 = 25-9 = 16 \Rightarrow c=4\): foci \((2,0)\) and \((2,-8)\).</div>
+<div class="step result">\(e = \frac{c}{a} = \frac45\).</div>
+</div></details>
+<details><summary>Class example: \(\frac{(x-3)^2}{9}+\frac{y^2}{49}=1\) <span class="ans">e &#8776; 0.904</span></summary><div class="body">
+<div class="step">Center \((3,0)\), \(a=7\) (under \(y^2\), so vertical), \(b=3\). Vertices \((3,7),(3,-7)\).</div>
+<div class="step">\(c^2 = 49-9 = 40 \Rightarrow c = 2\sqrt{10} \approx 6.5\): foci \((3, \pm 2\sqrt{10})\).</div>
+<div class="step result">Major \(=14\), minor \(=6\), \(e = \frac{2\sqrt{10}}{7} \approx 0.904\).</div>
+</div></details>
+<details><summary>Class example: complete the square, \(4x^2+40x+y^2-2y=-85\) <span class="ans">C(-5,1), e = &#8730;3/2</span></summary><div class="body">
+<div class="step">\(4(x^2+10x\;) + (y^2-2y\;) = -85\). Add \(25\) in the x group (really \(4\cdot25=100\)) and \(1\) in the y group: right side gets \(100+1\).</div>
+<div class="step">\(4(x+5)^2 + (y-1)^2 = 16\). Divide everything by 16.</div>
+<div class="step">\(\frac{(x+5)^2}{4} + \frac{(y-1)^2}{16} = 1\). Center \((-5,1)\), \(a=4\) (vertical), \(b=2\).</div>
+<div class="step">\(c^2 = 16-4 = 12 \Rightarrow c = 2\sqrt3\): foci \((-5, 1\pm 2\sqrt3)\). Major \(=8\), minor \(=4\).</div>
+<div class="step result">\(e = \frac{2\sqrt3}{4} = \frac{\sqrt3}{2}\).</div>
+</div></details>
+<div class="warn"><b>Writing equations from clues:</b> the center is the midpoint of the vertices (or foci). Use the axis lengths or \(e = c/a\) with \(c^2 = a^2 - b^2\) to solve for \(a^2\) and \(b^2\). Example from the reference sheet: center \((-8,-8)\), focus \((-8,-5)\), \(e=\tfrac35\) &rarr; \(c=3\), \(a=5\), \(b=4\) &rarr; \(\frac{(x+8)^2}{16}+\frac{(y+8)^2}{25}=1\).</div>
+</section>
+
+<section id="hyperbolas">
+<h2><span class="tag" style="background:var(--hyp)"></span>Hyperbolas (12/3)</h2>
+<p><b>Definition:</b> all points whose <b>difference</b> of distances to the two foci is constant.</p>
+<div class="warn" style="border-color:var(--hyp);background:rgba(240,106,106,.07)"><b style="color:var(--hyp)">His #1 rule:</b> if the x's come first &rarr; opens <b>L/R</b>. If the y's come first &rarr; opens <b>U/D</b>. ("First" = the positive term.)</div>
+<div class="formula">L/R: \(\frac{(x-h)^2}{a^2}-\frac{(y-k)^2}{b^2}=1\) &nbsp;&nbsp;&nbsp; U/D: \(\frac{(y-k)^2}{a^2}-\frac{(x-h)^2}{b^2}=1\)</div>
+<ul>
+<li>\(a^2\) is always the denominator of the <b>positive</b> term. \(a\) = center to vertex.</li>
+<li>\(c^2 = a^2 + b^2\) (PLUS for hyperbolas - opposite of the ellipse).</li>
+<li>Vertices: L/R \((h\pm a,k)\); U/D \((h,k\pm a)\). Foci: same direction, \(\pm c\).</li>
+<li>Asymptotes through center: slopes \(\pm\frac{b}{a}\) for L/R, \(\pm\frac{a}{b}\) for U/D: \(y-k = \pm m(x-h)\).</li>
+<li>Graphing: draw the center box (\(\pm a\) one way, \(\pm b\) the other), dashed asymptotes corner to corner, then curves from each vertex hugging the asymptotes.</li>
+</ul>
+<details><summary>Class example: \(\frac{(x+4)^2}{25}-\frac{(y-1)^2}{9}=1\) <span class="ans">opens L/R, c = &#8730;34</span></summary><div class="body">
+<div class="step">x's first &rarr; opens L/R. Center \((-4,1)\). L/R radius \(a=5\), U/D \(b=3\).</div>
+<div class="step">\(c^2 = a^2+b^2 = 25+9 = 34 \Rightarrow c = \sqrt{34}\). Foci \((-4\pm\sqrt{34},\;1)\).</div>
+<div class="step">Vertices \((-4\pm5,\;1)\). Asymptotes: \(m = \pm\frac35\) through \((-4,1)\): \(y-1 = \pm\frac35(x+4)\).</div>
+</div></details>
+<details><summary>Class example: \(\frac{(y-1)^2}{16}-\frac{(x+1)^2}{9}=1\) <span class="ans">opens U/D, c = 5</span></summary><div class="body">
+<div class="step">y's first &rarr; U/D. Center \((-1,1)\), \(a=4\) up/down, \(b=3\) left/right.</div>
+<div class="step">\(c^2 = 16+9 = 25 \Rightarrow c = 5\). Vertices \((-1,5),(-1,-3)\); foci \((-1,6),(-1,-4)\).</div>
+<div class="step">Asymptotes (U/D so \(m=\pm\tfrac{a}{b}\)): \(y-1 = \pm\frac43(x+1)\).</div>
+</div></details>
+<details><summary>Class example: complete the square, \(-4x^2+9y^2-8x-54y+41=0\) <span class="ans">(y-3)^2/4 - (x+1)^2/9 = 1</span></summary><div class="body">
+<div class="step">Group with the positive square first: \(9(y^2-6y\;) - 4(x^2+2x\;) = -41\).</div>
+<div class="step">Add 9 inside y (really \(9\cdot9=81\)), add 1 inside x (really \(-4\cdot1=-4\)): right side \(-41+81-4 = 36\).</div>
+<div class="step">\(9(y-3)^2 - 4(x+1)^2 = 36\). Divide by 36: \(\frac{(y-3)^2}{4} - \frac{(x+1)^2}{9} = 1\).</div>
+<div class="step result">Center \((-1,3)\), opens U/D, \(a=2,\;b=3\), \(c^2=13\) so \(c=\sqrt{13}\approx3.5\); asymptotes \(y-3 = \pm\frac23(x+1)\).</div>
+</div></details>
+<div class="warn"><b>Writing equations from clues:</b> center = midpoint of vertices or foci; \(a\) = center-to-vertex distance; get \(b\) from \(c^2=a^2+b^2\) or from the asymptote slope (rise/run). Set equal to 1 with the positive term first.</div>
+</section>
+
+
+<section id="cts">
+<h2><span class="tag" style="background:var(--acc)"></span>Completing the square rules</h2>
+<div class="card">
+<ol>
+<li><b>Group</b> the x terms and y terms; move the plain constant to the other side.</li>
+<li><b>Factor out</b> whatever is on the squared term inside each group.</li>
+<li>Take half the linear coefficient, square it, add it inside the parens.</li>
+<li><b>The trap (from the reference sheet):</b> when you add a constant inside factored parens like \\(25(y^2+4y)\\) or \\(-16(y^2+4y)\\), the amount you really added is that constant <b>times the outside factor</b>. Adjust the other side by the multiplied amount.</li>
+<li>Factor both groups, then divide through so the equation ends as \\(=1\\) (ellipse/hyperbola) or \\(=r^2\\) (circle), or solve for the unsquared variable (parabola).</li>
+</ol>
+</div>
+<div class="warn"><b>Order trick from the key:</b> if the \\(x^2\\) coefficient is negative, write the y's first (problem 3). If \\(y^2\\) is negative, put the x's first (problem 4). The positive term leads.</div>
+<div class="warn"><b>For hyperbolas the right side can come out negative</b> after grouping - dividing still works, just keep the positive squared term in front.</div>
+</section>
+
+<section id="sg">
+<h2><span class="tag" style="background:var(--acc)"></span>Study Guide 7.6 - all 12, worked</h2>
+<p class="small">The exact problems on the sheet you sent, with the Canvas key's work. Try each one first, then open it. Sketch graphs are drawn for you - on the quiz you draw your own from the center and L/R - U/D distances.</p>
+
+<details><summary>1. \\(x^2+y^2-6x+4y+4=0\\) <span class="ans">Circle</span></summary><div class="body">
+<div class="step">\\((x^2-6x+9) + (y^2+4y+4) = -4+9+4\\)</div>
+<div class="step result">\\((x-3)^2+(y+2)^2 = 9\\) - circle, center \\((3,-2)\\), \\(r=3\\)</div>
+<div class="plot" data-plot='{"t":"circle","h":3,"k":-2,"r":3}'></div>
+</div></details>
+
+<details><summary>2. \\(x^2+2y^2+6x-20y+53=0\\) <span class="ans">Ellipse</span></summary><div class="body">
+<div class="step">\\((x^2+6x+9) + 2(y^2-10y+25) = -53+9+50\\)</div>
+<div class="step">\\((x+3)^2 + 2(y-5)^2 = 6\\), divide by 6</div>
+<div class="step result">\\(\\frac{(x+3)^2}{6}+\\frac{(y-5)^2}{3}=1\\) - ellipse, center \\((-3,5)\\), L/R \\(\\sqrt6\\), U/D \\(\\sqrt3\\)</div>
+<div class="plot" data-plot='{"t":"ellipse","h":-3,"k":5,"rx":2.449,"ry":1.732}'></div>
+</div></details>
+
+<details><summary>3. \\(-3x^2+2y^2-18x+20y+5=0\\) <span class="ans">Hyperbola (up/down)</span></summary><div class="body">
+<div class="step">Write the y's first because \\(x^2\\) is negative: \\(2(y^2+10y\\;) - 3(x^2+6x\\;) = -5\\)</div>
+<div class="step">\\(2(y^2+10y+25) - 3(x^2+6x+9) = -5+50-27 = 18\\)</div>
+<div class="step">\\(2(y+5)^2 - 3(x+3)^2 = 18\\), divide by 18</div>
+<div class="step result">\\(\\frac{(y+5)^2}{9}-\\frac{(x+3)^2}{6}=1\\) - up/down hyperbola, center \\((-3,-5)\\), U/D \\(3\\), L/R \\(\\sqrt6\\)</div>
+<div class="plot" data-plot='{"t":"hyperbola","h":-3,"k":-5,"a":3,"b":2.449,"o":"ud"}'></div>
+</div></details>
+
+<details><summary>4. \\(x^2-4y^2-16x+24y-36=0\\) <span class="ans">Hyperbola (left/right)</span></summary><div class="body">
+<div class="step">Put x's first because \\(y^2\\) is negative: \\((x^2-16x\\;) - 4(y^2-6y\\;) = 36\\)</div>
+<div class="step">\\((x^2-16x+64) - 4(y^2-6y+9) = 36+64-36 = 64\\)</div>
+<div class="step">\\((x-8)^2 - 4(y-3)^2 = 64\\), divide by 64</div>
+<div class="step result">\\(\\frac{(x-8)^2}{64}-\\frac{(y-3)^2}{16}=1\\) - L/R hyperbola, center \\((8,3)\\), L/R \\(8\\), U/D \\(4\\)</div>
+<div class="plot" data-plot='{"t":"hyperbola","h":8,"k":3,"a":8,"b":4,"o":"lr"}'></div>
+</div></details>
+
+<details><summary>5. \\(6x^2-5y^2+24x+20y-56=0\\) <span class="ans">Hyperbola (left/right)</span></summary><div class="body">
+<div class="step">\\(6(x^2+4x+4) - 5(y^2-4y+4) = 56+24-20 = 60\\)</div>
+<div class="step result">\\(\\frac{(x+2)^2}{10}-\\frac{(y-2)^2}{12}=1\\) - L/R hyperbola, center \\((-2,2)\\), \\(a=\\sqrt{10}\\), \\(b=\\sqrt{12}\\)</div>
+<div class="plot" data-plot='{"t":"hyperbola","h":-2,"k":2,"a":3.162,"b":3.464,"o":"lr"}'></div>
+</div></details>
+
+<details><summary>6. \\(3y^2+x-24y+46=0\\) <span class="ans">Parabola (opens left)</span></summary><div class="body">
+<div class="step">Only \\(y^2\\): parabola. Solve for x: \\(x = -3(y^2-8y\\;) - 46\\)</div>
+<div class="step">\\(x = -3(y^2-8y+16) + 48 - 46\\)</div>
+<div class="step result">\\(x = -3(y-4)^2 + 2\\) - opens left, vertex \\((2,4)\\)</div>
+<div class="plot" data-plot='{"t":"parabola","h":2,"k":4,"a":-3,"o":"h"}'></div>
+</div></details>
+
+<details><summary>7. \\(x^2+y^2-4x-14y+29=0\\) <span class="ans">Circle</span></summary><div class="body">
+<div class="step">\\((x^2-4x+4) + (y^2-14y+49) = -29+4+49\\)</div>
+<div class="step result">\\((x-2)^2+(y-7)^2 = 24\\) - circle, center \\((2,7)\\), \\(r=\\sqrt{24}=2\\sqrt6\\)</div>
+<div class="plot" data-plot='{"t":"circle","h":2,"k":7,"r":4.899}'></div>
+</div></details>
+
+<details><summary>8. \\(x^2+2y^2+8x+4y+2=0\\) <span class="ans">Ellipse</span></summary><div class="body">
+<div class="step">\\((x^2+8x+16) + 2(y^2+2y+1) = -2+16+2\\)</div>
+<div class="step">\\((x+4)^2 + 2(y+1)^2 = 16\\)</div>
+<div class="step result">\\(\\frac{(x+4)^2}{16}+\\frac{(y+1)^2}{8}=1\\) - ellipse, center \\((-4,-1)\\), L/R \\(4\\), U/D \\(\\sqrt8=2\\sqrt2\\)</div>
+<div class="plot" data-plot='{"t":"ellipse","h":-4,"k":-1,"rx":4,"ry":2.828}'></div>
+</div></details>
+
+<details><summary>9. \\(4x^2+48x+y+158=0\\) <span class="ans">Parabola (opens down)</span></summary><div class="body">
+<div class="step">\\(y = -4(x^2+12x\\;) - 158\\)</div>
+<div class="step">\\(y = -4(x^2+12x+36) + 144 - 158\\)</div>
+<div class="step result">\\(y = -4(x+6)^2 - 14\\) - opens down, vertex \\((-6,-14)\\)</div>
+<div class="plot" data-plot='{"t":"parabola","h":-6,"k":-14,"a":-4,"o":"v"}'></div>
+</div></details>
+
+<details><summary>10. \\(3x^2+y^2-48x-4y+184=0\\) <span class="ans">Ellipse</span></summary><div class="body">
+<div class="step">\\(3(x^2-16x+64) + (y^2-4y+4) = -184+192+4\\)</div>
+<div class="step">\\(3(x-8)^2 + (y-2)^2 = 12\\)</div>
+<div class="step result">\\(\\frac{(x-8)^2}{4}+\\frac{(y-2)^2}{12}=1\\) - ellipse, center \\((8,2)\\), L/R \\(2\\), U/D \\(\\sqrt{12}=2\\sqrt3\\)</div>
+<div class="plot" data-plot='{"t":"ellipse","h":8,"k":2,"rx":2,"ry":3.464}'></div>
+</div></details>
+
+<details><summary>11. \\(6x^2-60x-y+161=0\\) <span class="ans">Parabola (opens up)</span></summary><div class="body">
+<div class="step">\\(y = 6(x^2-10x\\;) + 161\\)</div>
+<div class="step">\\(y = 6(x^2-10x+25) - 150 + 161\\)</div>
+<div class="step result">\\(y = 6(x-5)^2 + 11\\) - opens up, vertex \\((5,11)\\)</div>
+<div class="plot" data-plot='{"t":"parabola","h":5,"k":11,"a":6,"o":"v"}'></div>
+</div></details>
+
+<details><summary>12. \\(x^2+y^2+8x+2y+8=0\\) <span class="ans">Circle</span></summary><div class="body">
+<div class="step">\\((x^2+8x+16) + (y^2+2y+1) = -8+16+1\\)</div>
+<div class="step result">\\((x+4)^2+(y+1)^2 = 9\\) - circle, center \\((-4,-1)\\), \\(r=3\\)</div>
+<div class="plot" data-plot='{"t":"circle","h":-4,"k":-1,"r":3}'></div>
+</div></details>
+
+<h3>Quick check from the Canvas reference sheet</h3>
+<details><summary>Reference sheet mixed practice (5 problems) <span class="ans">answers inside</span></summary><div class="body">
+<ol>
+<li>Parabola \\(y = -\\tfrac14 x^2 + 3x - 8\\): V\\((6,1)\\), focus \\((6,0)\\), axis \\(x=6\\), directrix \\(y=2\\), opens down, latus \\(=4\\).</li>
+<li>\\(x^2+y^2+6x+8y+21=0\\): \\((x+3)^2+(y+4)^2=4\\); center \\((-3,-4)\\), \\(r=2\\).</li>
+<li>Ellipse with center \\((-8,-8)\\), focus \\((-8,-5)\\), \\(e=\\tfrac35\\): \\(c=3\\), \\(a=5\\), \\(b=4\\) &rarr; \\(\\frac{(x+8)^2}{16}+\\frac{(y+8)^2}{25}=1\\).</li>
+<li>\\(\\frac{(y-1)^2}{16}-\\frac{(x+1)^2}{9}=1\\): opens U/D; vertices \\((-1,5),(-1,-3)\\); foci \\((-1,6),(-1,-4)\\) (\\(c=5\\)).</li>
+<li>Classify: (a) \\(2x^2+2y^2-6x-14y-133=0\\) circle; (b) \\(25x^2-9y^2+400x-72y+556=0\\) hyperbola; (c) \\(36x^2+25y^2+216x+200y-176=0\\) ellipse.</li>
+</ol>
+</div></details>
+</section>
+
+
+<section id="practice">
+<h2><span class="tag" style="background:var(--acc)"></span>Practice mode</h2>
+<p>A random equation in general form, just like the quiz. Say the conic out loud (or write the standard form), then check.</p>
+<div class="card">
+  <div id="q-eq" class="formula" style="font-size:18px"></div>
+  <div class="choices">
+    <button data-guess="parabola">Parabola</button>
+    <button data-guess="circle">Circle</button>
+    <button data-guess="ellipse">Ellipse</button>
+    <button data-guess="hyperbola">Hyperbola</button>
+  </div>
+  <div id="q-result"></div>
+  <div id="q-detail" style="display:none">
+    <div id="q-std" class="formula"></div>
+    <div id="q-parts"></div>
+    <div class="plot" id="q-plot"></div>
+  </div>
+  <div class="btnrow">
+    <button class="btn" id="q-new">New problem</button>
+    <button class="btn ghost" id="q-reveal">Show standard form + graph</button>
+  </div>
+  <div class="small" id="q-score"></div>
+</div>
+</section>
+
+<section id="sources">
+<h2><span class="tag" style="background:var(--acc)"></span>Sources (all from your Canvas, Ch4 module)</h2>
+<div class="card src">
+<ul>
+<li>Class notes 11/30 - Parabolas (period 3)</li>
+<li>Class notes 12/1 - Circles + Ellipses (period 3)</li>
+<li>Class notes 12/3 - Hyperbolas (period 3)</li>
+<li>Class notes 12/7 - All conics / which conic is it (period 3)</li>
+<li>Conic Sections reference sheet (typed, from Canvas)</li>
+<li>Study Guide 7.6 - blank worksheet (the one you sent)</li>
+<li>Study Guide 7.6 - answer key (from Canvas)</li>
+</ul>
+<p class="small">Also on Canvas if you want more reps: EXTRA practice sets for circles, ellipses, parabolas, hyperbolas and "which conic is it", plus the teaching videos, all in the Ch4 module.</p>
+</div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  renderMathInElement(document.body, {delimiters:[{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}]});
+  document.querySelectorAll('.plot[data-plot]').forEach(function(el){ renderPlot(el, JSON.parse(el.dataset.plot)); });
+  newProblem();
+});
+
+function renderPlot(el, spec){
+  var W=420,H=420;
+  var cx=spec.h, cy=spec.k;
+  var ext=6;
+  if(spec.t==='circle') ext=spec.r+3;
+  if(spec.t==='ellipse') ext=Math.max(spec.rx,spec.ry)+3;
+  if(spec.t==='hyperbola') ext=Math.max(spec.a*2.2, spec.b*2.2)+2;
+  if(spec.t==='parabola'){ var p=1/(4*spec.a); ext=Math.max(6, Math.abs(p)*2+4); }
+  ext=Math.min(Math.max(ext,5),14);
+  var s=(W-24)/(2*ext);
+  function X(x){return W/2+(x-cx)*s;} function Y(y){return H/2-(y-cy)*s;}
+  var out='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  var step=1, lo=Math.floor(cx-ext), hi=Math.ceil(cx+ext);
+  for(var gx=lo; gx<=hi; gx++){ out+='<line x1="'+X(gx)+'" y1="0" x2="'+X(gx)+'" y2="'+H+'" stroke="#1d2531" stroke-width="1"/>'; }
+  var loy=Math.floor(cy-ext), hiy=Math.ceil(cy+ext);
+  for(var gy=loy; gy<=hiy; gy++){ out+='<line x1="0" y1="'+Y(gy)+'" x2="'+W+'" y2="'+Y(gy)+'" stroke="#1d2531" stroke-width="1"/>'; }
+  out+='<line x1="0" y1="'+Y(0)+'" x2="'+W+'" y2="'+Y(0)+'" stroke="#3a4658" stroke-width="1.5"/>';
+  out+='<line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+H+'" stroke="#3a4658" stroke-width="1.5"/>';
+  var lb=(ext>=9?4:2);
+  for(var t=Math.ceil(lo/lb)*lb; t<=hi; t+=lb){ if(t!==0) out+='<text x="'+(X(t)+3)+'" y="'+(Y(0)+13)+'" fill="#5c6a7d" font-size="10">'+t+'</text>'; }
+  for(var t2=Math.ceil(loy/lb)*lb; t2<=hiy; t2+=lb){ if(t2!==0) out+='<text x="'+(X(0)+4)+'" y="'+(Y(t2)-3)+'" fill="#5c6a7d" font-size="10">'+t2+'</text>'; }
+  var color={parabola:'#f2a93b',circle:'#4fc38a',ellipse:'#5aa3f0',hyperbola:'#f06a6a'}[spec.t];
+  function dot(x,y,c){ return '<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="3.4" fill="'+c+'"/>'; }
+  function path(pts){ var d='M'+pts.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);}).join('L'); return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.2"/>'; }
+  if(spec.t==='circle'){
+    var pts=[]; for(var i=0;i<=120;i++){ var th=i/120*2*Math.PI; pts.push([spec.h+spec.r*Math.cos(th), spec.k+spec.r*Math.sin(th)]); }
+    out+=path(pts)+dot(spec.h,spec.k,'#e8ecf2');
+  }
+  if(spec.t==='ellipse'){
+    var pts2=[]; for(var j=0;j<=120;j++){ var th2=j/120*2*Math.PI; pts2.push([spec.h+spec.rx*Math.cos(th2), spec.k+spec.ry*Math.sin(th2)]); }
+    out+=path(pts2)+dot(spec.h,spec.k,'#e8ecf2');
+  }
+  if(spec.t==='hyperbola'){
+    var m = spec.o==='lr' ? spec.b/spec.a : spec.a/spec.b;
+    var x0=cx-ext, x1=cx+ext;
+    out+='<line x1="'+X(x0)+'" y1="'+Y(cy+m*(x0-cx))+'" x2="'+X(x1)+'" y2="'+Y(cy+m*(x1-cx))+'" stroke="#5c6a7d" stroke-width="1.2" stroke-dasharray="5 4"/>';
+    out+='<line x1="'+X(x0)+'" y1="'+Y(cy-m*(x0-cx))+'" x2="'+X(x1)+'" y2="'+Y(cy-m*(x1-cx))+'" stroke="#5c6a7d" stroke-width="1.2" stroke-dasharray="5 4"/>';
+    [-1,1].forEach(function(sg){
+      var pts3=[]; for(var tt=-1.7; tt<=1.7; tt+=0.05){
+        var px, py;
+        if(spec.o==='lr'){ px=spec.h+sg*spec.a*Math.cosh(tt); py=spec.k+spec.b*Math.sinh(tt); }
+        else { px=spec.h+spec.b*Math.sinh(tt); py=spec.k+sg*spec.a*Math.cosh(tt); }
+        if(Math.abs(px-cx)<=ext && Math.abs(py-cy)<=ext) pts3.push([px,py]);
+      }
+      if(pts3.length>1) out+=path(pts3);
+    });
+    out+=dot(spec.h,spec.k,'#e8ecf2');
+  }
+  if(spec.t==='parabola'){
+    var pts4=[];
+    if(spec.o==='v'){ for(var x=cx-ext; x<=cx+ext; x+=ext/100){ var y=spec.a*Math.pow(x-spec.h,2)+spec.k; if(Math.abs(y-cy)<=ext) pts4.push([x,y]); } }
+    else { for(var y2=cy-ext; y2<=cy+ext; y2+=ext/100){ var x2=spec.a*Math.pow(y2-spec.k,2)+spec.h; if(Math.abs(x2-cx)<=ext) pts4.push([x2,y2]); } }
+    out+=path(pts4)+dot(spec.h,spec.k,'#e8ecf2');
+  }
+  out+='</svg>';
+  el.innerHTML=out;
+}
+
+function fmt(n){
+  if(Number.isInteger(n)) return ''+n;
+  var neg=n<0?'-':''; n=Math.abs(n);
+  for(var d=2; d<=8; d++){ var num=Math.round(n*d); if(Math.abs(num/d-n)<1e-9){ var g=gcd(num,d); return neg+(num/g)+'/'+(d/g); } }
+  return neg+n.toFixed(2);
+}
+function gcd(a,b){ return b?gcd(b,a%b):a; }
+function term(c, sym, first){
+  if(c===0) return '';
+  var sign = c<0 ? (first?'-':' - ') : (first?'':' + ');
+  var v=Math.abs(c);
+  var coef = (v===1 && sym!=='') ? '' : fmt(v);
+  return sign+coef+sym;
+}
+
+var cur=null, score=[0,0];
+function newProblem(){
+  document.getElementById('q-result').innerHTML='';
+  document.getElementById('q-detail').style.display='none';
+  var types=['parabola','circle','ellipse','hyperbola'];
+  var t=types[Math.floor(Math.random()*4)];
+  var h=ri(-6,6), k=ri(-6,6);
+  var q={t:t,h:h,k:k};
+  if(t==='parabola'){
+    var av=[1,-1,2,-2,3,-3,4,-4,6,-6,0.5,-0.5,0.25,-0.25][ri(0,13)];
+    q.a=av; q.o=Math.random()<0.5?'v':'h';
+  }
+  if(t==='circle'){ q.r=ri(1,6); }
+  if(t==='ellipse'){ q.a=ri(2,6); q.b=ri(1,6); if(q.b===q.a) q.b=q.b===6?5:q.b+1; if(q.b>q.a){var tmp=q.a;q.a=q.b;q.b=tmp;} q.vert=Math.random()<0.5; }
+  if(t==='hyperbola'){ q.a=ri(1,5); q.b=ri(1,5); q.o=Math.random()<0.5?'lr':'ud'; }
+  cur=q;
+  document.getElementById('q-eq').innerHTML='\\('+generalTex(q)+'\\)';
+  renderMathInElement(document.getElementById('q-eq'), {delimiters:[{left:'\\(',right:'\\)',display:false}]});
+}
+function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+function generalTex(q){
+  var h=q.h,k=q.k;
+  if(q.t==='parabola'){
+    if(q.o==='v'){ return term(q.a,'x^2',true)+term(-2*q.a*h,'x')+term(-1,'y')+term(q.a*h*h+k,'',false)+' = 0'; }
+    return term(q.a,'y^2',true)+term(-2*q.a*k,'y')+term(-1,'x')+term(q.a*k*k+h,'',false)+' = 0';
+  }
+  if(q.t==='circle'){ return 'x^2 + y^2'+term(-2*h,'x')+term(-2*k,'y')+term(h*h+k*k-q.r*q.r,'',false)+' = 0'; }
+  if(q.t==='ellipse'){
+    var A2=q.a*q.a, B2=q.b*q.b;
+    var cx2 = q.vert?A2:B2, cy2 = q.vert?B2:A2;
+    return term(cx2,'x^2',true)+term(cy2,'y^2')+term(-2*h*cx2,'x')+term(-2*k*cy2,'y')+term(h*h*cx2+k*k*cy2-A2*B2,'',false)+' = 0';
+  }
+  var A2=q.a*q.a, B2=q.b*q.b;
+  if(q.o==='lr'){ return term(B2,'x^2',true)+term(-A2,'y^2')+term(-2*h*B2,'x')+term(2*k*A2,'y')+term(h*h*B2-k*k*A2-A2*B2,'',false)+' = 0'; }
+  return term(-A2,'x^2',true)+term(B2,'y^2')+term(2*h*A2,'x')+term(-2*k*B2,'y')+term(-h*h*A2+k*k*B2-A2*B2,'',false)+' = 0';
+}
+function stdTex(q){
+  var xs='(x'+(q.h<0?'+'+fmt(-q.h):'-'+fmt(q.h))+')', ys='(y'+(q.k<0?'+'+fmt(-q.k):'-'+fmt(q.k))+')';
+  if(q.h===0) xs='x'; if(q.k===0) ys='y';
+  if(q.t==='parabola'){ return q.o==='v' ? 'y = '+fmt(q.a)+xs+'^2'+(q.k<0?' - '+fmt(-q.k):' + '+fmt(q.k)) : 'x = '+fmt(q.a)+ys+'^2'+(q.h<0?' - '+fmt(-q.h):' + '+fmt(q.h)); }
+  if(q.t==='circle'){ return xs+'^2 + '+ys+'^2 = '+(q.r*q.r); }
+  if(q.t==='ellipse'){ var big=q.a*q.a, sm=q.b*q.b; return q.vert ? '\\frac{'+xs+'^2}{'+sm+'}+\\frac{'+ys+'^2}{'+big+'}=1' : '\\frac{'+xs+'^2}{'+big+'}+\\frac{'+ys+'^2}{'+sm+'}=1'; }
+  var A2=q.a*q.a,B2=q.b*q.b;
+  return q.o==='lr' ? '\\frac{'+xs+'^2}{'+A2+'}-\\frac{'+ys+'^2}{'+B2+'}=1' : '\\frac{'+ys+'^2}{'+A2+'}-\\frac{'+xs+'^2}{'+B2+'}=1';
+}
+function partsTex(q){
+  var C='center ('+fmt(q.h)+','+fmt(q.k)+')';
+  if(q.t==='circle') return 'Circle - '+C+', radius '+fmt(q.r);
+  if(q.t==='parabola'){
+    var p=1/(4*q.a);
+    var dir=q.o==='v'?(q.a>0?'up':'down'):(q.a>0?'right':'left');
+    var f=q.o==='v'?('focus ('+fmt(q.h)+', '+fmt(q.k+p)+'), directrix y = '+fmt(q.k-p)):('focus ('+fmt(q.h+p)+', '+fmt(q.k)+'), directrix x = '+fmt(q.h-p));
+    return 'Parabola - vertex ('+fmt(q.h)+','+fmt(q.k)+'), opens '+dir+', p = '+fmt(p)+', '+f+', latus = '+fmt(Math.abs(1/q.a));
+  }
+  if(q.t==='ellipse'){
+    var c=Math.sqrt(q.a*q.a-q.b*q.b);
+    var ax=q.vert?'vertical':'horizontal';
+    var focs=q.vert?('('+fmt(q.h)+', '+fmt(q.k)+' &plusmn; '+fmt(c)+')'):('('+fmt(q.h)+' &plusmn; '+fmt(c)+', '+fmt(q.k)+')');
+    return 'Ellipse - '+C+', major '+2*q.a+' ('+ax+'), minor '+2*q.b+', c = '+fmt(c)+', foci '+focs+', e = '+fmt(c)+'/'+q.a;
+  }
+  var c2=Math.sqrt(q.a*q.a+q.b*q.b);
+  var m=q.o==='lr'?fmt(q.b)+'/'+fmt(q.a):fmt(q.a)+'/'+fmt(q.b);
+  var verts=q.o==='lr'?('('+fmt(q.h)+' &plusmn; '+fmt(q.a)+', '+fmt(q.k)+')'):('('+fmt(q.h)+', '+fmt(q.k)+' &plusmn; '+fmt(q.a)+')');
+  return 'Hyperbola - '+C+', opens '+(q.o==='lr'?'left/right':'up/down')+', a='+fmt(q.a)+', b='+fmt(q.b)+', c = '+fmt(c2)+', vertices '+verts+', asymptote slopes &plusmn;'+m;
+}
+document.querySelectorAll('.choices button').forEach(function(b){
+  b.addEventListener('click', function(){
+    if(!cur) return;
+    var ok=b.dataset.guess===cur.t;
+    score[ok?0:1]++;
+    var r=document.getElementById('q-result');
+    r.innerHTML='<p style="font-weight:700;color:'+(ok?'var(--cir)':'var(--hyp)')+'">'+(ok?'Correct - it is a '+cur.t+'.':'Nope - it is a '+cur.t+'.')+'</p>';
+    document.getElementById('q-score').textContent='Session: '+score[0]+' right, '+score[1]+' wrong';
+    reveal();
+  });
+});
+document.getElementById('q-reveal').addEventListener('click', reveal);
+document.getElementById('q-new').addEventListener('click', newProblem);
+function reveal(){
+  if(!cur) return;
+  document.getElementById('q-detail').style.display='block';
+  document.getElementById('q-std').innerHTML='\\('+stdTex(cur)+'\\)';
+  renderMathInElement(document.getElementById('q-std'), {delimiters:[{left:'\\(',right:'\\)',display:false}]});
+  document.getElementById('q-parts').innerHTML='<p>'+partsTex(cur)+'</p>';
+  var spec;
+  if(cur.t==='circle') spec={t:'circle',h:cur.h,k:cur.k,r:cur.r};
+  if(cur.t==='ellipse') spec={t:'ellipse',h:cur.h,k:cur.k,rx:cur.vert?cur.b:cur.a,ry:cur.vert?cur.a:cur.b};
+  if(cur.t==='hyperbola') spec={t:'hyperbola',h:cur.h,k:cur.k,a:cur.a,b:cur.b,o:cur.o};
+  if(cur.t==='parabola') spec={t:'parabola',h:cur.h,k:cur.k,a:cur.a,o:cur.o};
+  renderPlot(document.getElementById('q-plot'), spec);
+}
+</script>
+
+</main>
+</body>
+</html>
