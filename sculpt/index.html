@@ -62,6 +62,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;background:#2f6bff;bo
 /* hub-wide classic skin */
 body{background-color:#efe7d4;background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http%3A//www.w3.org/2000/svg'%20width='160'%20height='160'%3E%3Cg%20fill='none'%20stroke='%2317140f'%20stroke-opacity='.07'%20stroke-width='1.5'%3E%3Cpath%20d='M30%2020h50v35h-20v40'/%3E%3Cpath%20d='M110%2030v30h30v45'/%3E%3Cpath%20d='M15%20120h45v-25'/%3E%3Cpath%20d='M60%200v25'/%3E%3Cpath%20d='M60%20160v-20'/%3E%3Cpath%20d='M0%2090h25'/%3E%3Cpath%20d='M160%2090h-30v25h15'/%3E%3C/g%3E%3Cg%20fill='%2317140f'%20fill-opacity='.1'%3E%3Ccircle%20cx='30'%20cy='20'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='95'%20r='2.5'/%3E%3Ccircle%20cx='110'%20cy='30'%20r='2.5'/%3E%3Ccircle%20cx='140'%20cy='105'%20r='2.5'/%3E%3Ccircle%20cx='15'%20cy='120'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='25'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='140'%20r='2.5'/%3E%3Ccircle%20cx='25'%20cy='90'%20r='2.5'/%3E%3Ccircle%20cx='145'%20cy='115'%20r='2.5'/%3E%3C/g%3E%3C/svg%3E");background-size:auto}
 </style>
+<style>
+body{color:#17140f}#top{background:linear-gradient(#efe7d4 75%,transparent)}#dock{background:linear-gradient(transparent,#efe7d4 44%)}button:not(.sw){color:#17140f;background:#f6efdd;border-color:#a99b7e}button.on:not(.sw){background:#2b4bd8;border-color:#2b4bd8;color:#fff}.sw.on{outline-color:#17140f}label,#dims label,#hint,#count,.lbl,#panel .pt{color:#514633}#dims b{color:#17140f}#panel,#panel input[type=number]{background:#f6efdd;color:#17140f;border-color:#a99b7e}.title{color:#17140f;font-family:Georgia,serif;font-weight:bold}
+</style>
 </head>
 <body>
 <div id="view"></div>
@@ -146,11 +149,11 @@ const key = (x,y,z)=>x+','+y+','+z;
 const inb = (x,y,z)=>x>=0&&x<N&&y>=0&&y<N&&z>=0&&z<N;
 
 const view = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6d6c70);
+scene.background = null;
 const camera = new THREE.PerspectiveCamera(45,1,0.1,500);
 camera.position.set(60,52,90);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -542,8 +545,12 @@ document.getElementById('undo').onclick=undo;
 document.getElementById('redo').onclick=redo;
 document.getElementById('clear').onclick=()=>{ if(!vox.size) return; pushUndo(); vox.clear(); rebuild(); };
 document.getElementById('png').onclick=()=>{
-  renderer.render(scene,camera);
-  const a=document.createElement('a'); a.download='sculpt.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click();
+  const prevBackground = scene.background;
+  try {
+    scene.background = new THREE.Color(0xefe7d4);
+    renderer.render(scene,camera);
+    const a=document.createElement('a'); a.download='sculpt.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click();
+  } finally { scene.background = prevBackground; }
 };
 const cw = document.getElementById('colors'), cc = document.getElementById('cc');
 function setColor(c){ color=c.toLowerCase(); let hit=false;
