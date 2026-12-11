@@ -405,9 +405,13 @@ function buildBG(){
   const P=pal(),key=cur.li+'|'+cw+'|'+ch;if(key===bgKey)return;bgKey=key;
   bgC=document.createElement('canvas');bgC.width=cv.width;bgC.height=cv.height;const g=bgC.getContext('2d');
   g.setTransform(dpr*S,0,0,dpr*S,0,0);g.fillStyle=P.paper;g.fillRect(0,0,W,LH);
-  g.fillStyle=P.b;g.globalAlpha=P.dark?0.35:0.28;
-  const sp=13,mid=OY+FH/2;
-  for(let y=OY;y<OY+FH;y+=sp){const row=((y-OY)/sp)|0;for(let x=(row%2)*sp/2;x<W;x+=sp){const d=Math.abs(y-mid)/(FH/2);const r=Math.pow(d,2.6)*4.1;if(r>0.5){g.beginPath();g.arc(x,y,r,0,6.3);g.fill();}}}
+  // Static circuit layer, drawn once into the existing cached background.
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const traces=new Path2D('M30 20h50v35h-20v40M110 30v30h30v45M15 120h45v-25M60 0v25M60 160v-20M0 90h25M160 90h-30v25h15');
+  const pads=new Path2D();
+  for(const [x,y] of [[30,20],[60,95],[110,30],[140,105],[15,120],[60,25],[60,140],[25,90],[145,115]]){pads.moveTo(x+2.5,y);pads.arc(x,y,2.5,0,Math.PI*2);}
+  g.strokeStyle=g.fillStyle=P.dark?'#f1e7d1':'#17140f';g.lineWidth=1.5;
+  for(let y=0;y<ch;y+=160)for(let x=0;x<cw;x+=160){g.save();g.translate(x,y);g.globalAlpha=.14;g.stroke(traces);g.globalAlpha=.18;g.fill(pads);g.restore();}
   g.globalAlpha=1;
   if(!grainC){grainC=document.createElement('canvas');grainC.width=grainC.height=160;const gg=grainC.getContext('2d');const id=gg.createImageData(160,160);for(let i=0;i<id.data.length;i+=4){const v=Math.random()*255|0;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=Math.random()<0.5?26:0;}gg.putImageData(id,0,0);}
 }
