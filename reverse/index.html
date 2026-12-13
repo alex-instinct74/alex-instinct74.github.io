@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backwards Words</title>
 <style>
-:root{color-scheme:dark;--b:#1f6bff;--bg:#000;--c:#0a0f1a;--l:#1a2438;--t:#8a96ad}
+:root{color-scheme:dark;--b:#8297a8;--bg:#000;--c:#0a0f1a;--l:#1a2438;--t:#8a96ad}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:#fff;min-height:100vh;display:flex;justify-content:center}
 main{width:100%;max-width:480px;padding:24px 16px 40px}
@@ -37,10 +37,10 @@ button.rec{background:#fff;color:#000}
 .hide{display:none}
 </style><style>
 /* hub-wide classic skin */
-:root{color-scheme:light;--b:#2b4bd8;--bg:#efe7d4;--c:#f6efdd;--l:#cfc2a2;--t:#5d5646}body{background-color:#efe7d4;background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http%3A//www.w3.org/2000/svg'%20width='160'%20height='160'%3E%3Cg%20fill='none'%20stroke='%2317140f'%20stroke-opacity='.07'%20stroke-width='1.5'%3E%3Cpath%20d='M30%2020h50v35h-20v40'/%3E%3Cpath%20d='M110%2030v30h30v45'/%3E%3Cpath%20d='M15%20120h45v-25'/%3E%3Cpath%20d='M60%200v25'/%3E%3Cpath%20d='M60%20160v-20'/%3E%3Cpath%20d='M0%2090h25'/%3E%3Cpath%20d='M160%2090h-30v25h15'/%3E%3C/g%3E%3Cg%20fill='%2317140f'%20fill-opacity='.1'%3E%3Ccircle%20cx='30'%20cy='20'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='95'%20r='2.5'/%3E%3Ccircle%20cx='110'%20cy='30'%20r='2.5'/%3E%3Ccircle%20cx='140'%20cy='105'%20r='2.5'/%3E%3Ccircle%20cx='15'%20cy='120'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='25'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='140'%20r='2.5'/%3E%3Ccircle%20cx='25'%20cy='90'%20r='2.5'/%3E%3Ccircle%20cx='145'%20cy='115'%20r='2.5'/%3E%3C/g%3E%3C/svg%3E");background-size:auto}body{color:#17140f}
+:root{color-scheme:light;--b:#4f6273;--bg:#efe7d4;--c:#f6efdd;--l:#cfc2a2;--t:#5d5646}body{background-color:#efe7d4;background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http%3A//www.w3.org/2000/svg'%20width='160'%20height='160'%3E%3Cg%20fill='none'%20stroke='%2317140f'%20stroke-opacity='.07'%20stroke-width='1.5'%3E%3Cpath%20d='M30%2020h50v35h-20v40'/%3E%3Cpath%20d='M110%2030v30h30v45'/%3E%3Cpath%20d='M15%20120h45v-25'/%3E%3Cpath%20d='M60%200v25'/%3E%3Cpath%20d='M60%20160v-20'/%3E%3Cpath%20d='M0%2090h25'/%3E%3Cpath%20d='M160%2090h-30v25h15'/%3E%3C/g%3E%3Cg%20fill='%2317140f'%20fill-opacity='.1'%3E%3Ccircle%20cx='30'%20cy='20'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='95'%20r='2.5'/%3E%3Ccircle%20cx='110'%20cy='30'%20r='2.5'/%3E%3Ccircle%20cx='140'%20cy='105'%20r='2.5'/%3E%3Ccircle%20cx='15'%20cy='120'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='25'%20r='2.5'/%3E%3Ccircle%20cx='60'%20cy='140'%20r='2.5'/%3E%3Ccircle%20cx='25'%20cy='90'%20r='2.5'/%3E%3Ccircle%20cx='145'%20cy='115'%20r='2.5'/%3E%3C/g%3E%3C/svg%3E");background-size:auto}body{color:#17140f}
 </style>
 <style>
-h1,h2{font-family:Georgia,serif}button.alt{color:#17140f}button.alt.on{background:#2b4bd8;border-color:#2b4bd8;color:#fff}button.alt:disabled{color:#5d5646;background:#eee3c8;opacity:.7}
+h1,h2{font-family:Georgia,serif}button.alt{color:#17140f}button.alt.on{background:#4f6273;border-color:#4f6273;color:#fff}button.alt:disabled{color:#5d5646;background:#eee3c8;opacity:.7}
 </style>
 </head><body><main>
 <h1>Backwards Words</h1>
@@ -117,7 +117,7 @@ function play(b){if(cur)try{cur.stop()}catch(e){}
 function draw(b,p){const cv=$('cv'),c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);if(!b)return;
   const d=b.getChannelData(0),st=Math.max(1,d.length/cv.width|0);
   for(let x=0;x<cv.width;x++){let m=0;for(let j=0;j<st;j++)m=Math.max(m,Math.abs(d[x*st+j]||0));
-    const h=Math.max(2,m*cv.height*.95);c.fillStyle=(p!=null&&x/cv.width<=p)?'#fff':'#1f6bff';c.fillRect(x,(cv.height-h)/2,1,h)}}
+    const h=Math.max(2,m*cv.height*.95);c.fillStyle=(p!=null&&x/cv.width<=p)?'#fff':'#8297a8';c.fillRect(x,(cv.height-h)/2,1,h)}}
 function wav(b){const d=b.getChannelData(0),n=d.length,v=new DataView(new ArrayBuffer(44+n*2));
   const W=(o,s)=>[...s].forEach((ch,i)=>v.setUint8(o+i,ch.charCodeAt(0)));
   W(0,'RIFF');v.setUint32(4,36+n*2,true);W(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
