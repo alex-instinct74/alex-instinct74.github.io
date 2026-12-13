@@ -487,8 +487,9 @@ function term(c, sym, first){
   return sign+coef+sym;
 }
 
-var cur=null, score=[0,0];
+var cur=null, score=[0,0], answered=false;
 function newProblem(){
+  answered=false;
   document.getElementById('q-result').innerHTML='';
   document.getElementById('q-detail').style.display='none';
   var types=['parabola','circle','ellipse','hyperbola'];
@@ -554,7 +555,8 @@ function partsTex(q){
 }
 document.querySelectorAll('.choices button').forEach(function(b){
   b.addEventListener('click', function(){
-    if(!cur) return;
+    if(!cur||answered) return;
+    answered=true;
     var ok=b.dataset.guess===cur.t;
     score[ok?0:1]++;
     var r=document.getElementById('q-result');
