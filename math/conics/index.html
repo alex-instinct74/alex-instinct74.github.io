@@ -11,7 +11,7 @@
 :root{
   --bg:#0e1117; --panel:#161b25; --panel2:#1c2330; --line:#2a3242;
   --text:#e8ecf2; --dim:#9aa5b5;
-  --par:#f2a93b; --cir:#4fc38a; --ell:#5aa3f0; --hyp:#f06a6a; --acc:#8b7ff0;
+  --par:#f2a93b; --cir:#4fc38a; --ell:#49657b; --hyp:#f06a6a; --acc:#615a86;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55;font-size:16px}
@@ -435,7 +435,7 @@ function renderPlot(el, spec){
   var lb=(ext>=9?4:2);
   for(var t=Math.ceil(lo/lb)*lb; t<=hi; t+=lb){ if(t!==0) out+='<text x="'+(X(t)+3)+'" y="'+(Y(0)+13)+'" fill="#5c6a7d" font-size="10">'+t+'</text>'; }
   for(var t2=Math.ceil(loy/lb)*lb; t2<=hiy; t2+=lb){ if(t2!==0) out+='<text x="'+(X(0)+4)+'" y="'+(Y(t2)-3)+'" fill="#5c6a7d" font-size="10">'+t2+'</text>'; }
-  var color={parabola:'#f2a93b',circle:'#4fc38a',ellipse:'#5aa3f0',hyperbola:'#f06a6a'}[spec.t];
+  var color={parabola:'#f2a93b',circle:'#4fc38a',ellipse:'#49657b',hyperbola:'#f06a6a'}[spec.t];
   function dot(x,y,c){ return '<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="3.4" fill="'+c+'"/>'; }
   function path(pts){ var d='M'+pts.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);}).join('L'); return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.2"/>'; }
   if(spec.t==='circle'){
