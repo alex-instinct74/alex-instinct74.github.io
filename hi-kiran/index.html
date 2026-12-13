@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hi Kiran</title>
 <style>
-:root{--paper:#efe7d4;--ink:#17140f;--red:#d8432a;--blue:#2b4bd8;--line:#17140f}
+:root{--paper:#efe7d4;--ink:#17140f;--red:#d8432a;--blue:#4f6273;--line:#17140f}
 *{box-sizing:border-box}
 html{background:#d9cfb8}
 body{margin:0;min-height:100vh;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(rgba(23,20,15,.07) 1px,transparent 1px);background-size:5px 5px;line-height:1.5}
@@ -53,7 +53,7 @@ body{background-color:#efe7d4;background-image:url("data:image/svg+xml,%3Csvg%20
 <script>
 var msgs=["hi Kiran","hey Kiran","what's up Kiran","yo Kiran","hello Kiran"];var i=0;
 document.getElementById('go').onclick=function(){
- var c=["#d8432a","#2b4bd8","#17140f","#e0b43a"];
+ var c=["#d8432a","#4f6273","#17140f","#e0b43a"];
  for(var k=0;k<40;k++){var e=document.createElement('div');e.className='conf';e.style.left=Math.random()*100+'vw';e.style.background=c[k%4];e.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(e);setTimeout(function(x){x.remove()},3000,e);}
  var d=document.createElement('div');d.className='b it';d.textContent=msgs[i++%msgs.length]+" \uD83D\uDC4B";document.getElementById('t').appendChild(d);
 };
