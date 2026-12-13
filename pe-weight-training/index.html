@@ -229,7 +229,7 @@ const TERMS=[
 // flashcards
 let order=TERMS.map((_,i)=>i),pos=0;
 const card=document.getElementById('card');
-function show(){card.classList.remove('flip');setTimeout(()=>{document.getElementById('cardTerm').textContent=TERMS[order[pos]][0];document.getElementById('cardDef').innerHTML=TERMS[order[pos]][1];document.getElementById('count').textContent=(pos+1)+" / "+TERMS.length;},card.classList.contains('flip')?150:0)}
+function show(){const wasFlipped=card.classList.contains('flip');card.classList.remove('flip');setTimeout(()=>{document.getElementById('cardTerm').textContent=TERMS[order[pos]][0];document.getElementById('cardDef').innerHTML=TERMS[order[pos]][1];document.getElementById('count').textContent=(pos+1)+" / "+TERMS.length;},wasFlipped?150:0)}
 card.onclick=()=>card.classList.toggle('flip');
 document.getElementById('flip').onclick=()=>card.classList.toggle('flip');
 document.getElementById('prev').onclick=()=>{pos=(pos-1+order.length)%order.length;show()};
