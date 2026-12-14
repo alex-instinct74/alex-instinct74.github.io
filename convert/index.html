@@ -194,6 +194,7 @@ function fmtSize(n){
 
 // ---------- image ----------
 function loadDrawable(blob, ext){
+  if (ext === "svg") blob = new Blob([blob], { type: "image/svg+xml" });
   if ((ext === "heic" || ext === "heif") && window.heic2any) {
     return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
       var b = Array.isArray(out) ? out[0] : out;
