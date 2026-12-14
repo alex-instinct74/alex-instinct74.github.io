@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert — files never leave your device</title>
+<style>
+  :root{
+    --paper:#f4efe4;
+    --paper2:#efe8d8;
+    --ink:#2b2620;
+    --ink-soft:#6b6257;
+    --line:#d8cfbc;
+    --accent:#7a4a1f;
+    --accent-soft:#e9dcc6;
+    --ok:#3f6b3a;
+    --err:#9c3226;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+    background:var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    line-height:1.45;
+  }
+  .circuit{
+    position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23cbbfa5' stroke-width='1'%3E%3Cpath d='M20 20 h60 v40 h40'/%3E%3Ccircle cx='20' cy='20' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='120' cy='60' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M200 30 v50 h-40 v60'/%3E%3Ccircle cx='200' cy='30' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='160' cy='140' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M30 200 h70 v-40 h50'/%3E%3Ccircle cx='30' cy='200' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='150' cy='160' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M210 220 v-60 h-50'/%3E%3Ccircle cx='210' cy='220' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='160' cy='160' r='3' fill='%23cbbfa5'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  header.top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .mark{width:38px;height:38px;flex:none}
+  h1{font-size:30px;font-weight:normal;letter-spacing:.5px}
+  .tag{color:var(--ink-soft);font-size:15px;margin-bottom:22px}
+  .card{
+    background:var(--paper2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px;
+    box-shadow:0 1px 0 rgba(43,38,32,.08);
+  }
+  #drop{
+    border:2px dashed var(--line);
+    border-radius:6px;
+    padding:44px 18px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  #drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  #drop .big{font-size:19px;margin:10px 0 4px}
+  #drop .small{color:var(--ink-soft);font-size:14px}
+  #drop svg{width:42px;height:42px;stroke:var(--accent)}
+  #fileInput{display:none}
+  ul#list{list-style:none;margin-top:16px}
+  ul#list li{
+    background:var(--paper2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:12px 14px;
+    margin-bottom:10px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  }
+  .fname{font-size:15px;word-break:break-all;flex:1 1 160px}
+  .fsize{color:var(--ink-soft);font-size:13px;flex:none}
+  .arrow{color:var(--ink-soft);flex:none}
+  select,button{
+    font-family:inherit;font-size:14px;color:var(--ink);
+    background:var(--paper);border:1px solid var(--line);border-radius:4px;
+    padding:6px 10px;cursor:pointer;
+  }
+  button.go{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+  button.go:disabled{opacity:.5;cursor:default}
+  button.dl{background:var(--ok);color:var(--paper);border-color:var(--ok);text-decoration:none;display:inline-block}
+  .status{flex:1 1 100%;font-size:13px;color:var(--ink-soft)}
+  .status.ok{color:var(--ok)}
+  .status.err{color:var(--err)}
+  #convertAll{margin-top:4px;width:100%;padding:12px;font-size:16px}
+  h2{font-weight:normal;font-size:20px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .grid .card h3{font-size:15px;font-weight:normal;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .grid .card svg{width:18px;height:18px;stroke:var(--accent);flex:none}
+  .grid .card p{font-size:13.5px;color:var(--ink-soft)}
+  .grid .card p b{color:var(--ink);font-weight:normal}
+  ul.notes{margin:8px 0 0 18px;font-size:13.5px;color:var(--ink-soft)}
+  ul.notes li{margin-bottom:5px}
+  footer{margin-top:36px;font-size:13px;color:var(--ink-soft);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="circuit"></div>
+<div class="wrap">
+  <header class="top">
+    <svg class="mark" viewBox="0 0 40 40" fill="none" stroke="#2b2620" stroke-width="2">
+      <rect x="3" y="3" width="34" height="34" rx="4"/>
+      <path d="M12 15 h13 M12 15 l4 -4 M12 15 l4 4" stroke="#7a4a1f"/>
+      <path d="M28 25 h-13 M28 25 l-4 -4 M28 25 l-4 4" stroke="#7a4a1f"/>
+    </svg>
+    <h1>Convert</h1>
+  </header>
+  <p class="tag">A local file converter. Your files are processed on this device and never uploaded anywhere.</p>
+
+  <div id="drop" role="button" tabindex="0" aria-label="Add files">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+      <path d="M12 16 V4 M12 4 l-4 4 M12 4 l4 4"/>
+      <path d="M4 15 v4 a1 1 0 0 0 1 1 h14 a1 1 0 0 0 1 -1 v-4"/>
+    </svg>
+    <div class="big">Drop files here</div>
+    <div class="small">or tap to browse</div>
+  </div>
+  <input id="fileInput" type="file" multiple>
+
+  <ul id="list"></ul>
+  <button id="convertAll" class="go" hidden>Convert all</button>
+
+  <h2>What works here</h2>
+  <div class="grid">
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18 l5 -5 3 3 3 -3 5 5"/></svg>Images</h3>
+      <p><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, SVG, HEIC<br><b>Out:</b> PNG, JPEG, WebP, ICO</p>
+    </div>
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio</h3>
+      <p><b>In:</b> WAV, MP3, OGG, FLAC, M4A<br><b>Out:</b> WAV, MP3</p>
+    </div>
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents</h3>
+      <p><b>In:</b> TXT, Markdown, HTML<br><b>Out:</b> PDF, HTML, TXT, Markdown</p>
+    </div>
+    <div class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data</h3>
+      <p><b>In:</b> CSV, JSON<br><b>Out:</b> CSV, JSON</p>
+    </div>
+  </div>
+
+  <h2>Honest limits</h2>
+  <ul class="notes">
+    <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory.</li>
+    <li>No video conversion. That needs ffmpeg in the browser, which this host (GitHub Pages) can't support.</li>
+    <li>Animated GIFs convert as a still of the first frame.</li>
+    <li>JPEG output flattens transparency onto white.</li>
+    <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
+    <li>HEIC works on devices that can decode it here; very large HEIC files can take a few seconds.</li>
+    <li>JSON to CSV needs a flat array of objects (a list of rows).</li>
+  </ul>
+
+  <footer>
+    <span>Made by Sentry. Runs fully in your browser.</span>
+    <a href="../">Back to the hub</a>
+  </footer>
+</div>
+
+<script src="lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+// ---------- format tables ----------
+var IMAGE_IN = ["png","jpg","jpeg","webp","gif","bmp","ico","svg","heic","heif"];
+var IMAGE_OUT = ["png","jpeg","webp","ico"];
+var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
+var AUDIO_OUT = ["wav","mp3"];
+var DOC_PAIRS = {
+  txt:  ["pdf","md","html"],
+  md:   ["html","txt","pdf"],
+  markdown: ["html","txt","pdf"],
+  html: ["txt"],
+  htm:  ["txt"]
+};
+var DATA_PAIRS = { csv:["json"], json:["csv"] };
+
+function extOf(name){
+  var m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+function targetsFor(ext){
+  if (IMAGE_IN.indexOf(ext) >= 0) return IMAGE_OUT.filter(function(o){ return o !== ext && !(o==="jpeg" && ext==="jpg"); });
+  if (AUDIO_IN.indexOf(ext) >= 0) return AUDIO_OUT.filter(function(o){ return o !== ext; });
+  if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
+  if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
+  return [];
+}
+function fmtSize(n){
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+  return (n/1048576).toFixed(2) + " MB";
+}
+
+// ---------- image ----------
+function loadDrawable(blob, ext){
+  if ((ext === "heic" || ext === "heif") && window.heic2any) {
+    return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
+      var b = Array.isArray(out) ? out[0] : out;
+      return blobToImage(b);
+    });
+  }
+  return blobToImage(blob);
+}
+function blobToImage(blob){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(blob);
+    var img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("This browser could not decode that image.")); };
+    img.src = url;
+  });
+}
+function canvasToBlob(canvas, type, quality){
+  return new Promise(function(res, rej){
+    canvas.toBlob(function(b){
+      if (b) res(b); else rej(new Error("This browser cannot encode " + type + "."));
+    }, type, quality);
+  });
+}
+function pngToIco(pngBlob, size){
+  return pngBlob.arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf);
+    var out = new Uint8Array(22 + bytes.length);
+    var dv = new DataView(out.buffer);
+    dv.setUint16(0, 0, true);        // reserved
+    dv.setUint16(2, 1, true);        // type: icon
+    dv.setUint16(4, 1, true);        // one image
+    out[6] = size >= 256 ? 0 : size; // width
+    out[7] = size >= 256 ? 0 : size; // height
+    out[8] = 0;                      // palette
+    out[9] = 0;                      // reserved
+    dv.setUint16(10, 1, true);       // planes
+    dv.setUint16(12, 32, true);      // bpp
+    dv.setUint32(14, bytes.length, true);
+    dv.setUint32(18, 22, true);
+    out.set(bytes, 22);
+    return new Blob([out], { type: "image/x-icon" });
+  });
+}
+function convertImage(file, ext, target){
+  return loadDrawable(file, ext).then(function(img){
+    var w = img.naturalWidth || img.width || 512;
+    var h = img.naturalHeight || img.height || 512;
+    if (target === "ico" && (w > 256 || h > 256)) {
+      var s = 256 / Math.max(w, h);
+      w = Math.max(1, Math.round(w * s));
+      h = Math.max(1, Math.round(h * s));
+    }
+    var canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext("2d");
+    if (target === "jpeg") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    if (target === "ico") {
+      return canvasToBlob(canvas, "image/png").then(function(b){ return pngToIco(b, w); });
+    }
+    var mime = target === "jpeg" ? "image/jpeg" : "image/" + target;
+    var q = target === "png" ? undefined : 0.92;
+    return canvasToBlob(canvas, mime, q);
+  });
+}
+
+// ---------- audio ----------
+function decodeAudio(file){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = new AC();
+  return file.arrayBuffer().then(function(ab){
+    return new Promise(function(res, rej){
+      ctx.decodeAudioData(ab, function(buf){ res(buf); }, function(){
+        rej(new Error("This browser could not decode that audio file."));
+      });
+    });
+  }).finally(function(){ if (ctx.close) ctx.close(); });
+}
+function resample(buf, rate){
+  if (buf.sampleRate === rate) return Promise.resolve(buf);
+  var frames = Math.ceil(buf.duration * rate);
+  var off = new OfflineAudioContext(buf.numberOfChannels, frames, rate);
+  var src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start(0);
+  return off.startRendering();
+}
+function floatTo16(f){
+  var out = new Int16Array(f.length);
+  for (var i = 0; i < f.length; i++) {
+    var v = Math.max(-1, Math.min(1, f[i]));
+    out[i] = v < 0 ? v * 32768 : v * 32767;
+  }
+  return out;
+}
+function encodeWav(buf){
+  var ch = buf.numberOfChannels, rate = buf.sampleRate;
+  var len = buf.length;
+  var dataSize = len * ch * 2;
+  var out = new Uint8Array(44 + dataSize);
+  var dv = new DataView(out.buffer);
+  function ws(o, s){ for (var i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); }
+  ws(0, "RIFF"); dv.setUint32(4, 36 + dataSize, true); ws(8, "WAVE");
+  ws(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, ch, true); dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * ch * 2, true); dv.setUint16(32, ch * 2, true);
+  dv.setUint16(34, 16, true); ws(36, "data"); dv.setUint32(40, dataSize, true);
+  var chans = [];
+  for (var c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  var p = 44;
+  for (var i = 0; i < len; i++) {
+    for (var c2 = 0; c2 < ch; c2++) {
+      var v = Math.max(-1, Math.min(1, chans[c2][i]));
+      dv.setInt16(p, v < 0 ? v * 32768 : v * 32767, true);
+      p += 2;
+    }
+  }
+  return new Blob([out], { type: "audio/wav" });
+}
+function encodeMp3(buf){
+  return resample(buf, 44100).then(function(b){
+    var ch = b.numberOfChannels;
+    var left = floatTo16(b.getChannelData(0));
+    var right = ch > 1 ? floatTo16(b.getChannelData(1)) : null;
+    var enc = new lamejs.Mp3Encoder(Math.min(ch, 2), 44100, 192);
+    var parts = [];
+    var block = 1152;
+    for (var i = 0; i < left.length; i += block) {
+      var l = left.subarray(i, i + block);
+      var r = right ? right.subarray(i, i + block) : null;
+      var d = right ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
+      if (d.length) parts.push(new Int8Array(d));
+    }
+    var tail = enc.flush();
+    if (tail.length) parts.push(new Int8Array(tail));
+    return new Blob(parts, { type: "audio/mpeg" });
+  });
+}
+function convertAudio(file, target){
+  return decodeAudio(file).then(function(buf){
+    return target === "mp3" ? encodeMp3(buf) : encodeWav(buf);
+  });
+}
+
+// ---------- text / data ----------
+function parseCSV(text){
+  var rows = [], row = [], cur = "", inQ = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows;
+}
+function csvToJson(text){
+  var rows = parseCSV(text);
+  if (!rows.length) throw new Error("Empty CSV.");
+  var head = rows[0];
+  return JSON.stringify(rows.slice(1).map(function(r){
+    var o = {};
+    head.forEach(function(h, i){ o[h] = r[i] !== undefined ? r[i] : ""; });
+    return o;
+  }), null, 2);
+}
+function jsonToCsv(text){
+  var data = JSON.parse(text);
+  if (!Array.isArray(data) || !data.length) throw new Error("JSON must be an array of objects (a list of rows).");
+  var flat = data.map(function(item){
+    if (item === null || typeof item !== "object" || Array.isArray(item))
+      throw new Error("JSON must be an array of objects (a list of rows).");
+    var o = {};
+    Object.keys(item).forEach(function(k){
+      var v = item[k];
+      o[k] = (v !== null && typeof v === "object") ? JSON.stringify(v) : v;
+    });
+    return o;
+  });
+  var cols = [];
+  flat.forEach(function(o){
+    Object.keys(o).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); });
+  });
+  function cell(v){
+    var s = v === null || v === undefined ? "" : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var lines = [cols.map(cell).join(",")];
+  flat.forEach(function(o){
+    lines.push(cols.map(function(c){ return cell(o[c]); }).join(","));
+  });
+  return lines.join("\r\n");
+}
+function mdInline(s){
+  return s
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+function mdToHtml(md){
+  var lines = md.replace(/\r\n?/g, "\n").split("\n");
+  var html = [], i = 0;
+  while (i < lines.length) {
+    var line = lines[i];
+    if (/^```/.test(line)) {
+      var code = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
+      i++;
+      html.push("<pre><code>" + code.join("\n").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + "</code></pre>");
+      continue;
+    }
+    var h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { html.push("<h" + h[1].length + ">" + mdInline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+      var ordered = /^\s*\d+\./.test(line);
+      var tag = ordered ? "ol" : "ul";
+      var items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+        items.push("<li>" + mdInline(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, "")) + "</li>");
+        i++;
+      }
+      html.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      var q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      html.push("<blockquote>" + mdInline(q.join(" ")) + "</blockquote>");
+      continue;
+    }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+    if (/^\s*$/.test(line)) { i++; continue; }
+    var para = [line];
+    i++;
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^(#{1,6}\s|```|\s*([-*+]|\d+\.)\s|\s*>)/.test(lines[i])) {
+      para.push(lines[i]); i++;
+    }
+    html.push("<p>" + mdInline(para.join(" ")) + "</p>");
+  }
+  return '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Document</title>\n' +
+    '<style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:0 16px;line-height:1.5;color:#222}code,pre{background:#f0ead9;padding:2px 4px;border-radius:3px}pre{padding:10px;overflow-x:auto}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:12px;color:#555}</style>\n' +
+    "</head><body>\n" + html.join("\n") + "\n</body></html>";
+}
+function mdToTxt(md){
+  return md
+    .replace(/```[\s\S]*?```/g, function(m){ return m.replace(/```\w*\n?/g, ""); })
+    .replace(/^(#{1,6})\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "- ")
+    .replace(/^\s*(-{3,}|\*{3,})\s*$/gm, "---");
+}
+function htmlToTxt(html){
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  return (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function textToPdf(text, title){
+  var doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+  doc.setFont("courier", "normal");
+  doc.setFontSize(10);
+  var margin = 56, lineH = 14;
+  var lines = doc.splitTextToSize(text, 612 - margin * 2);
+  var y = margin;
+  doc.setFontSize(13);
+  if (title) { doc.text(title, margin, y); y += lineH * 1.6; doc.setFontSize(10); }
+  for (var i = 0; i < lines.length; i++) {
+    if (y > 792 - margin) { doc.addPage(); y = margin; }
+    doc.text(lines[i], margin, y);
+    y += lineH;
+  }
+  return doc.output("blob");
+}
+function convertText(file, ext, target){
+  return file.text().then(function(text){
+    var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "csv" && target === "json") return new Blob([csvToJson(text)], { type: "application/json" });
+    if (ext === "json" && target === "csv") return new Blob([jsonToCsv(text)], { type: "text/csv" });
+    if ((ext === "md" || ext === "markdown") && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "md" || ext === "markdown") && target === "txt") return new Blob([mdToTxt(text)], { type: "text/plain" });
+    if ((ext === "md" || ext === "markdown") && target === "pdf") return textToPdf(mdToTxt(text), base);
+    if (ext === "txt" && target === "pdf") return textToPdf(text, base);
+    if (ext === "txt" && target === "md") return new Blob([text], { type: "text/markdown" });
+    if (ext === "txt" && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "html" || ext === "htm") && target === "txt") return new Blob([htmlToTxt(text)], { type: "text/plain" });
+    throw new Error("That conversion pair is not supported.");
+  });
+}
+
+// ---------- dispatch ----------
+function convertFile(file, ext, target){
+  if (IMAGE_IN.indexOf(ext) >= 0) return convertImage(file, ext, target);
+  if (AUDIO_IN.indexOf(ext) >= 0) return convertAudio(file, target);
+  return convertText(file, ext, target);
+}
+function outExtFor(target){ return target === "jpeg" ? "jpg" : target; }
+
+// ---------- UI ----------
+var drop = document.getElementById("drop");
+var input = document.getElementById("fileInput");
+var list = document.getElementById("list");
+var convertAllBtn = document.getElementById("convertAll");
+var items = [];
+
+function addFiles(fileList){
+  Array.prototype.forEach.call(fileList, function(file){
+    var ext = extOf(file.name);
+    var targets = targetsFor(ext);
+    var li = document.createElement("li");
+
+    var name = document.createElement("span");
+    name.className = "fname"; name.textContent = file.name;
+    var size = document.createElement("span");
+    size.className = "fsize"; size.textContent = fmtSize(file.size);
+    li.appendChild(name); li.appendChild(size);
+
+    var status = document.createElement("div");
+    status.className = "status";
+
+    if (!targets.length) {
+      status.textContent = "Unsupported type (." + (ext || "?") + "). See the list below for what works.";
+      status.classList.add("err");
+      li.appendChild(status);
+      list.appendChild(li);
+      return;
+    }
+    var arrow = document.createElement("span");
+    arrow.className = "arrow"; arrow.textContent = "\u2192";
+    var sel = document.createElement("select");
+    targets.forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t; o.textContent = "." + outExtFor(t);
+      sel.appendChild(o);
+    });
+    var btn = document.createElement("button");
+    btn.className = "go"; btn.textContent = "Convert";
+    li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
+    list.appendChild(li);
+
+    var item = { file: file, ext: ext, sel: sel, btn: btn, status: status, li: li, done: false };
+    items.push(item);
+    btn.addEventListener("click", function(){ runItem(item); });
+  });
+  convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+}
+
+function runItem(item){
+  var target = item.sel.value;
+  item.btn.disabled = true;
+  item.status.className = "status";
+  item.status.textContent = "Working\u2026";
+  var old = item.li.querySelector("a.dl");
+  if (old) old.remove();
+  return convertFile(item.file, item.ext, target).then(function(blob){
+    var outName = item.file.name.replace(/\.[^.]+$/, "") + "." + outExtFor(target);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = outName;
+    a.className = "dl"; a.textContent = "Download " + outName + " (" + fmtSize(blob.size) + ")";
+    item.li.appendChild(a);
+    item.status.className = "status ok";
+    item.status.textContent = "Done. Converted locally, " + fmtSize(item.file.size) + " \u2192 " + fmtSize(blob.size) + ".";
+    item.done = true;
+  }).catch(function(err){
+    item.status.className = "status err";
+    item.status.textContent = err && err.message ? err.message : "Conversion failed.";
+  }).finally(function(){
+    item.btn.disabled = false;
+    convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+  });
+}
+
+convertAllBtn.addEventListener("click", function(){
+  items.filter(function(it){ return !it.done; }).reduce(function(p, it){
+    return p.then(function(){ return runItem(it); });
+  }, Promise.resolve());
+});
+
+drop.addEventListener("click", function(){ input.click(); });
+drop.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+input.addEventListener("change", function(){ addFiles(input.files); input.value = ""; });
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop", function(e){ if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+// exposed for automated checks
+window.__convert = {
+  convertFile: convertFile,
+  targetsFor: targetsFor,
+  csvToJson: csvToJson,
+  jsonToCsv: jsonToCsv,
+  mdToHtml: mdToHtml,
+  mdToTxt: mdToTxt,
+  htmlToTxt: htmlToTxt,
+  addFiles: addFiles
+};
+})();
+</script>
+</body>
+</html>
