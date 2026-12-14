@@ -151,7 +151,7 @@
       <p><b>In:</b> CSV, TSV, JSON<br><b>Out:</b> CSV, TSV, JSON</p>
     </div>
     <div class="card"><h3>3D meshes</h3><p>STL (binary or ASCII), OBJ, PLY and OFF. Convert between formats or rewrite STL as binary or ASCII.</p></div>
-    <div class="card"><h3>G-code preview</h3><p>Open text G-code from an FDM slicer and scrub through extrusion paths. This is a preview, not slicing or print validation.</p></div>
+    <div class="card"><h3>G-code to STL</h3><p>Rebuild deposited print paths as a downloadable binary STL, or preview the layers. Drop a .gcode, .gco or .gc file above.</p></div>
   </div>
 
   <h2>Honest limits</h2>
@@ -159,7 +159,7 @@
     <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory.</li>
     <li>No video conversion or PDF input in this version.</li>
     <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
-    <li>G-code preview is for millimeter FDM files with straight moves, not binary G-code or CNC files. It cannot verify a print or recover the original model. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
+    <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM text G-code. No binary G-code, CNC, arc moves or spiral vase mode. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
     <li>Animated GIFs convert as a still of the first frame.</li>
     <li>JPEG output flattens transparency onto white.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
@@ -177,6 +177,82 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
+// Reconstruct deposited paths as capped, overlapping beads, not the original mesh.
+const ReverseGcode = (() => {
+  const maxFile=24*1024*1024,maxBeads=80000, width=0.45, sides=8, facesPerBead=4*sides-4;
+  const num='[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const arg=new RegExp('([A-Z])\\s*('+num+')','gy');
+  const bad=(msg,line)=>{throw Error(msg+(line?` (line ${line})`:''));};
+  function paths(text){
+    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/.test(text))bad('Use plain-text G-code, not binary .bgcode.');
+    const rows=text.split(/\r\n?|\n/);let xyz=[NaN,NaN,NaN],off=[0,0,0],e=0,debt=0,abs=true,absE=null,tool=null,nominal=0;
+    const deposits=[],heights=new Set();
+    for(let i=0;i<rows.length;i++){
+      const raw=rows[i], layer=/^;\s*(?:layer_height|layer height)\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(raw);
+      if(layer&&Number(layer[1])>=.04&&Number(layer[1])<=1)nominal=Number(layer[1]);
+      let l=raw.split(';',1)[0].replace(/\([^()]*\)/g,' ').trim().toUpperCase().replace(/^N\d+\s*/,'').replace(/\s*\*\d+$/,'');
+      if(!l||l==='%')continue;
+      const m=/^([GMT])(\d+(?:\.\d+)?)/.exec(l);
+      if(!m)bad('Unrecognized command; use standard FDM slicer G-code',i+1);
+      const kind=m[1], c=Number(m[2]);l=l.slice(m[0].length).trim();
+      if(kind==='T'){if(tool===null)tool=c;else if(tool!==c)bad('Multiple tools are not supported',i+1);continue;}
+      if(kind==='M'){
+        if(c===82||c===83){absE=c===82;continue;}
+        if(c===200){if(/(?:^|\s)D\s*0(?:\.0*)?(?:\s|$)/.test(l)&&!/(?:^|\s)S\s*1(?:\s|$)/.test(l))continue;bad('Volumetric extrusion is not supported',i+1);}
+        if([6,92,132,163,164,165,218,221.1,290,428,600,605,808,900.1].includes(c))bad('This geometry-changing machine command is not supported',i+1);
+        continue;
+      }
+      if(c===20||c===2||c===3||c===5||c===10||c===11)bad('Inches, curved moves and firmware retraction are not supported. Export straight moves in millimeters',i+1);
+      if(c===21||c===4||c===29||c===80)continue;
+      if(c===90||c===91){abs=c===90;absE=null;continue;}
+      if(c===28){const axes=[...'XYZ'].map(k=>l.includes(k));xyz=xyz.map((x,a)=>axes[a]||!axes.some(Boolean)?NaN:x);off=off.map((x,a)=>axes[a]||!axes.some(Boolean)?0:x);continue;}
+      if(![0,1,92].includes(c))bad('Unsupported motion or coordinate command',i+1);
+      const args=Object.create(null);while(l.length){arg.lastIndex=0;const a=arg.exec(l);if(!a||!['X','Y','Z','E','F'].includes(a[1])||a[1] in args)bad('Unrecognized motion parameter',i+1);const v=Number(a[2]);if(!Number.isFinite(v)||Math.abs(v)>1000000)bad('Invalid motion value',i+1);args[a[1]]=v;l=l.slice(arg.lastIndex).trimStart();}
+      if(c===92){for(const [a,k] of [...'XYZ'].entries())if(k in args){if(!Number.isFinite(xyz[a]))bad('Cannot reset an unknown axis',i+1);off[a]=xyz[a]-args[k];}if('E' in args)e=args.E;continue;}
+      const next=[...'XYZ'].map((k,a)=>k in args?(abs?args[k]+off[a]:xyz[a]+args[k]):xyz[a]);
+      const ea=absE===null?abs:absE;let delta='E' in args?(ea?args.E-e:args.E):0;e+=delta;
+      if(delta<0)debt-=delta;else if(delta>0){
+        const paid=Math.min(delta,debt);debt-=paid;
+        const moved='X' in args||'Y' in args;
+        if(delta-paid>1e-7&&moved){
+          if(![...xyz,...next].every(Number.isFinite))bad('Extrusion starts before XYZ position is known',i+1);
+          if(Math.abs(next[2]-xyz[2])>.002)bad('Nonplanar extrusion is not supported',i+1);
+          const t=paid/delta, x=xyz[0]+t*(next[0]-xyz[0]),y=xyz[1]+t*(next[1]-xyz[1]);
+          if(Math.hypot(next[0]-x,next[1]-y)>1e-5){
+            const z=Math.round(next[2]*1000)/1000;heights.add(z);deposits.push([x,y,next[0],next[1],z]);
+            if(deposits.length>maxBeads)bad('This file has more than 80,000 extrusion segments. Try a smaller print.');
+          }
+        }
+      }
+      xyz=next;
+    }
+    if(!deposits.length)bad('No supported extrusion moves found. Use text G-code from a filament printer.');
+    const zs=[...heights].sort((a,b)=>a-b),ds=zs.slice(1).map((z,i)=>z-zs[i]).filter(d=>d>=.04&&d<=1).sort((a,b)=>a-b);
+    const typical=nominal||(ds.length?ds[Math.floor(ds.length/2)]:.2);
+    const layers=new Map(zs.map((z,i)=>{const h=i?z-zs[i-1]:z;return [z,h>=.04&&h<=1?h:typical];}));
+    return {deposits,layers};
+  }
+  function stl(model){
+    const triangles=model.deposits.length*facesPerBead,out=new ArrayBuffer(84+triangles*50), d=new DataView(out);
+    new Uint8Array(out).set(new TextEncoder().encode('Convert: deposited-path approximation, not the original model'));
+    d.setUint32(80,triangles,true);let o=84;
+    function tri(a,b,c){const u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],s=Math.hypot(...n)||1;[...n.map(x=>x/s),...a,...b,...c].forEach((x,i)=>d.setFloat32(o+i*4,x,true));o+=50;}
+    for(const [x,y,nx,ny,z] of model.deposits){
+      const len=Math.hypot(nx-x,ny-y),ux=(nx-x)/len,uy=(ny-y)/len,r=width/2,h=model.layers.get(z),mid=z-h/2,a=[],b=[];
+      // A small cap overlap closes visible gaps at corners. Individual beads are closed shells.
+      const overlap=Math.min(r/3,len/4);
+      for(let k=0;k<sides;k++){
+        const angle=k*Math.PI*2/sides, side=r*Math.cos(angle),zz=mid+h/2*Math.sin(angle);
+        a.push([x-ux*overlap-uy*side,y-uy*overlap+ux*side,zz]);b.push([nx+ux*overlap-uy*side,ny+uy*overlap+ux*side,zz]);
+      }
+      for(let k=0;k<sides;k++){const q=(k+1)%sides;tri(a[k],a[q],b[q]);tri(a[k],b[q],b[k]);}
+      for(let k=1;k<sides-1;k++){tri(a[0],a[k+1],a[k]);tri(b[0],b[k],b[k+1]);}
+    }
+    return new Blob([out],{type:'model/stl'});
+  }
+  return {paths,stl,maxFile};
+})();
+
 /* Mesh parse/write: STL (ascii+binary), OBJ, PLY (ascii+binary LE), OFF.
    Model: { pos: Float32Array triangle soup (9 floats/tri) } */
 var Mesh = (function(){
@@ -636,7 +712,7 @@ function targetsFor(ext){
   if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
   if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
   if (MODEL[ext]) return MODEL[ext].slice();
-  if (["gcode","gco","gc"].includes(ext)) return ["inspect"];
+  if (["gcode","gco","gc"].includes(ext)) return ["stl-rebuilt","inspect"];
   return [];
 }
 function fmtSize(n){
@@ -967,6 +1043,10 @@ function convertText(file, ext, target){
 
 // ---------- dispatch ----------
 async function convertFile(file, ext, target){
+  if (["gcode","gco","gc"].includes(ext) && target === "stl-rebuilt") {
+    if (file.size > ReverseGcode.maxFile) throw new Error("G-code files are limited to 24 MB.");
+    return ReverseGcode.stl(ReverseGcode.paths(await file.text()));
+  }
   if (MODEL[ext] && MODEL[ext].includes(target)) {
     if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
     const m = Mesh.parseAny(file.name, new Uint8Array(await file.arrayBuffer()));
@@ -1086,24 +1166,33 @@ function addFiles(fileList){
     sel.setAttribute("aria-label","Action for " + file.name);
     targets.forEach(function(t){
       var o = document.createElement("option");
-      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
       sel.appendChild(o);
     });
     var btn = document.createElement("button");
-    btn.className = "go"; btn.textContent = ext === "gcode" || targets[0] === "inspect" ? "Preview" : "Convert";
+    btn.className = "go"; btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
     li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
     list.appendChild(li);
 
     var item = { file: file, ext: ext, sel: sel, btn: btn, status: status, li: li, done: false };
     items.push(item);
     btn.addEventListener("click", function(){ runItem(item); });
+    sel.addEventListener("change", function(){
+      btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
+      item.done=false; convertAllBtn.hidden=false;
+      const old=li.querySelector("a.dl"), preview=li.querySelector(".inspect-panel");
+      if(old){URL.revokeObjectURL(old.href);old.remove();} if(preview)preview.remove();
+      status.className="status"; status.textContent="";
+    });
   });
   convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
 }
 
 function runItem(item){
   var target = item.sel.value;
+  if(item.btn.disabled) return Promise.resolve();
   item.btn.disabled = true;
+  item.sel.disabled = true;
   item.status.className = "status";
   item.status.textContent = "Working\u2026";
   var old = item.li.querySelector("a.dl");
@@ -1113,9 +1202,9 @@ function runItem(item){
     return item.file.text();
   }).then(function(text){
     renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
-  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
+  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
   return convertFile(item.file, item.ext, target).then(function(blob){
-    var outName = item.file.name.replace(/\.[^.]+$/, "") + "." + outExtFor(target);
+    var outName = item.file.name.replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url; a.download = outName;
@@ -1123,12 +1212,14 @@ function runItem(item){
     item.li.appendChild(a);
     item.status.className = "status ok";
     item.status.textContent = "Done. Converted locally, " + fmtSize(item.file.size) + " \u2192 " + fmtSize(blob.size) + ".";
+    if(target === "stl-rebuilt") item.status.textContent="Rebuilt locally as an STL. This mesh approximates the deposited paths.";
     item.done = true;
   }).catch(function(err){
     item.status.className = "status err";
     item.status.textContent = err && err.message ? err.message : "Conversion failed.";
   }).finally(function(){
     item.btn.disabled = false;
+    item.sel.disabled = false;
     convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
   });
 }
