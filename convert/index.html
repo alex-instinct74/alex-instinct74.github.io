@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Convert — files never leave your device</title>
+<title>Convert | Files never leave your device</title>
 <style>
   :root{
     --paper:#f4efe4;
@@ -78,6 +78,21 @@
   .status.ok{color:var(--ok)}
   .status.err{color:var(--err)}
   #convertAll{margin-top:4px;width:100%;padding:12px;font-size:16px}
+  .inspect-panel{
+    flex:1 1 100%;
+    border-top:1px dashed var(--line);
+    margin-top:4px;
+    padding-top:10px;
+    font-size:13.5px;
+  }
+  .inspect-panel .stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px}
+  .inspect-panel .stats b{color:var(--ink);font-weight:normal}
+  .inspect-panel canvas{
+    width:100%;max-width:340px;border:1px solid var(--line);border-radius:4px;
+    background:#fff;image-rendering:pixelated;
+  }
+  .inspect-panel input[type=range]{width:100%;max-width:340px}
+  a.dl{font-size:14px;padding:5px 9px;background:#3f6b3a;color:#fff;border-radius:4px;overflow-wrap:anywhere}
   h2{font-weight:normal;font-size:20px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:560px){.grid{grid-template-columns:1fr}}
@@ -115,7 +130,7 @@
   <input id="fileInput" type="file" multiple>
 
   <ul id="list"></ul>
-  <button id="convertAll" class="go" hidden>Convert all</button>
+  <button id="convertAll" class="go" hidden>Process all</button>
 
   <h2>What works here</h2>
   <div class="grid">
@@ -133,14 +148,18 @@
     </div>
     <div class="card">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data</h3>
-      <p><b>In:</b> CSV, JSON<br><b>Out:</b> CSV, JSON</p>
+      <p><b>In:</b> CSV, TSV, JSON<br><b>Out:</b> CSV, TSV, JSON</p>
     </div>
+    <div class="card"><h3>3D meshes</h3><p>STL (binary or ASCII), OBJ, PLY and OFF. Convert between formats or rewrite STL as binary or ASCII.</p></div>
+    <div class="card"><h3>G-code preview</h3><p>Open text G-code from an FDM slicer and scrub through extrusion paths. This is a preview, not slicing or print validation.</p></div>
   </div>
 
   <h2>Honest limits</h2>
   <ul class="notes">
     <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory.</li>
-    <li>No video conversion. That needs ffmpeg in the browser, which this host (GitHub Pages) can't support.</li>
+    <li>No video conversion or PDF input in this version.</li>
+    <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
+    <li>G-code preview is for millimeter FDM files with straight moves, not binary G-code or CNC files. It cannot verify a print or recover the original model. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
     <li>Animated GIFs convert as a still of the first frame.</li>
     <li>JPEG output flattens transparency onto white.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
@@ -158,6 +177,437 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
+/* Mesh parse/write: STL (ascii+binary), OBJ, PLY (ascii+binary LE), OFF.
+   Model: { pos: Float32Array triangle soup (9 floats/tri) } */
+var Mesh = (function(){
+  "use strict";
+
+  function parseSTL(buf){
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    // binary check: length == 84 + 50*count
+    if (u8.length >= 84) {
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var count = dv.getUint32(80, true);
+      if (84 + count * 50 === u8.length) {
+        var pos = new Float32Array(count * 9);
+        for (var i = 0; i < count; i++) {
+          var o = 84 + i * 50;
+          for (var v = 0; v < 9; v++) pos[i*9+v] = dv.getFloat32(o + 12 + v*4, true);
+        }
+        return { pos: pos };
+      }
+    }
+    // ascii
+    var text = new TextDecoder().decode(u8);
+    if (!/^\s*solid/i.test(text)) throw new Error("Not a valid STL file.");
+    var verts = [];
+    var re = /vertex\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)/g;
+    var m;
+    while ((m = re.exec(text))) {
+      verts.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+    }
+    if (!verts.length || verts.length % 9) throw new Error("Not a valid STL file.");
+    return { pos: new Float32Array(verts) };
+  }
+
+  function parseOBJ(text){
+    var verts = [], out = [];
+    var lines = text.split(/\r?\n/);
+    for (var li = 0; li < lines.length; li++) {
+      var line = lines[li].split("#",1)[0].trim().replace(/\s+/, " ");
+      if (line.startsWith("v ")) {
+        var p = line.slice(2).trim().split(/\s+/);
+        if (p.length < 3) throw new Error("Bad OBJ vertex on line " + (li+1));
+        verts.push(parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]));
+      } else if (line.startsWith("f ")) {
+        var parts = line.slice(2).trim().split(/\s+/);
+        if (parts.length < 3) throw new Error("Bad OBJ face on line " + (li+1));
+        var idx = parts.map(function(tok){
+          var n = Number(tok.split("/")[0]);
+          if (!Number.isInteger(n) || !n) throw new Error("Bad OBJ face index on line " + (li+1));
+          return n < 0 ? verts.length/3 + n : n - 1;
+        });
+        for (var i = 1; i + 1 < idx.length; i++) {
+          [0, i, i+1].forEach(function(k){
+            var b = idx[k] * 3;
+            out.push(verts[b], verts[b+1], verts[b+2]);
+          });
+        }
+      }
+    }
+    if (!out.length) throw new Error("No faces found in OBJ file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  function parseOFF(text){
+    var clean = text.split(/\r?\n/).map(function(l){ return l.replace(/#.*/, "").trim(); })
+      .filter(function(l){ return l.length; });
+    var i = 0;
+    var hdr = clean[i++];
+    if (!/^OFF/.test(hdr)) throw new Error("Not a valid OFF file.");
+    var rest = hdr.length > 3 ? hdr.slice(3).trim() : null;
+    var counts = rest ? rest.split(/\s+/) : clean[i++].split(/\s+/);
+    var nv = +counts[0], nf = +counts[1];
+    var verts = [];
+    for (var v = 0; v < nv; v++) {
+      var p = clean[i++].split(/\s+/);
+      verts.push(+p[0], +p[1], +p[2]);
+    }
+    var out = [];
+    for (var f = 0; f < nf; f++) {
+      var fp = clean[i++].split(/\s+/).map(Number);
+      var n = fp[0];
+      for (var k = 1; k + 1 < n; k++) {
+        [fp[1], fp[1+k], fp[1+k+1]].forEach(function(ix){
+          out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+        });
+      }
+    }
+    if (!out.length) throw new Error("No faces found in OFF file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  var PLY_SCALARS = { char:1, int8:1, uchar:1, uint8:1, short:2, int16:2, ushort:2, uint16:2, int:4, int32:4, uint:4, uint32:4, float:4, float32:4, double:8, float64:8 };
+
+  function parsePLY(buf){
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    // find end_header
+    var headEnd = -1, scan = Math.min(u8.length, 65536);
+    var dec = "";
+    for (var i = 0; i < scan; i++) dec += String.fromCharCode(u8[i]);
+    var m = /end_header\r?\n/.exec(dec);
+    if (!m || !/^ply\r?\n/.test(dec)) throw new Error("Not a valid PLY file.");
+    headEnd = m.index + m[0].length;
+    var head = dec.slice(0, headEnd).split(/\r?\n/);
+    var format = "ascii";
+    var elements = [];
+    var cur = null;
+    head.forEach(function(l){
+      var p = l.trim().split(/\s+/);
+      if (p[0] === "format") format = p[1];
+      else if (p[0] === "element") { cur = { name: p[1], count: +p[2], props: [] }; elements.push(cur); }
+      else if (p[0] === "property" && cur) {
+        if (p[1] === "list") cur.props.push({ list: true, countType: p[2], type: p[3], name: p[4] });
+        else cur.props.push({ list: false, type: p[1], name: p[2] });
+      }
+    });
+    if (elements.some(el => !Number.isInteger(el.count) || el.count < 0 || el.count > u8.length || !el.props.length || el.props.some(pr => !Object.hasOwn(PLY_SCALARS, pr.type) || (pr.list && !Object.hasOwn(PLY_SCALARS, pr.countType))))) throw new Error("Invalid PLY header.");
+    function listSize(n, left){ if (!Number.isSafeInteger(n) || n < 0 || n > left) throw new Error("Invalid PLY list."); return n; }
+    var verts = [], out = [];
+
+    function readScalarBin(dv, off, type, le){
+      switch (type) {
+        case "char": case "int8": return dv.getInt8(off);
+        case "uchar": case "uint8": return dv.getUint8(off);
+        case "short": case "int16": return dv.getInt16(off, le);
+        case "ushort": case "uint16": return dv.getUint16(off, le);
+        case "int": case "int32": return dv.getInt32(off, le);
+        case "uint": case "uint32": return dv.getUint32(off, le);
+        case "float": case "float32": return dv.getFloat32(off, le);
+        case "double": case "float64": return dv.getFloat64(off, le);
+      }
+      throw new Error("Unsupported PLY type " + type);
+    }
+
+    if (format === "ascii") {
+      var body = new TextDecoder().decode(u8.subarray(headEnd));
+      var toks = body.trim().split(/\s+/);
+      var ti = 0;
+      elements.forEach(function(el){
+        for (var e = 0; e < el.count; e++) {
+          if (el.name === "vertex") {
+            var rec = {};
+            el.props.forEach(function(pr){
+              if (pr.list) { var n = +toks[ti++]; listSize(n, toks.length-ti); for (var j=0;j<n;j++) ti++; }
+              else rec[pr.name] = parseFloat(toks[ti++]);
+            });
+            verts.push(rec.x, rec.y, rec.z);
+          } else if (el.name === "face") {
+            var faceIdx = [];
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n2 = +toks[ti++]; listSize(n2, toks.length-ti);
+                for (var j2 = 0; j2 < n2; j2++) {
+                  var val = +toks[ti++];
+                  if (pr.name === "vertex_indices" || pr.name === "vertex_index") faceIdx.push(val);
+                }
+              } else ti++;
+            });
+            for (var k = 1; k + 1 < faceIdx.length; k++) {
+              [faceIdx[0], faceIdx[k], faceIdx[k+1]].forEach(function(ix){
+                out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+              });
+            }
+          } else {
+            // skip unknown element
+            for (var s = 0; s < el.props.length; s++) {
+              var pr2 = el.props[s];
+              if (pr2.list) { var n3 = +toks[ti++]; listSize(n3, toks.length-ti); ti += n3; } else ti++;
+            }
+          }
+        }
+      });
+    } else if (format === "binary_little_endian" || format === "binary_big_endian") {
+      var le = format === "binary_little_endian";
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var off = headEnd;
+      elements.forEach(function(el){
+        for (var e = 0; e < el.count; e++) {
+          if (el.name === "vertex") {
+            var x, y, z;
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n, (u8.length-off) / PLY_SCALARS[pr.type]);
+                off += n * PLY_SCALARS[pr.type];
+              } else {
+                var val = readScalarBin(dv, off, pr.type, le); off += PLY_SCALARS[pr.type];
+                if (pr.name === "x") x = val; else if (pr.name === "y") y = val; else if (pr.name === "z") z = val;
+              }
+            });
+            verts.push(x, y, z);
+          } else if (el.name === "face") {
+            var faceIdx = [];
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n2 = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n2, (u8.length-off) / PLY_SCALARS[pr.type]);
+                for (var j2 = 0; j2 < n2; j2++) {
+                  var val2 = readScalarBin(dv, off, pr.type, le); off += PLY_SCALARS[pr.type];
+                  if (pr.name === "vertex_indices" || pr.name === "vertex_index") faceIdx.push(val2);
+                }
+              } else off += PLY_SCALARS[pr.type];
+            });
+            for (var k = 1; k + 1 < faceIdx.length; k++) {
+              [faceIdx[0], faceIdx[k], faceIdx[k+1]].forEach(function(ix){
+                out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+              });
+            }
+          } else {
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n3 = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n3, (u8.length-off) / PLY_SCALARS[pr.type]);
+                off += n3 * PLY_SCALARS[pr.type];
+              } else off += PLY_SCALARS[pr.type];
+            });
+          }
+        }
+      });
+    } else {
+      throw new Error("Unsupported PLY format: " + format);
+    }
+    if (!out.length) throw new Error("No faces found in PLY file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  function writeSTLascii(mesh){
+    var p = mesh.pos, n = p.length / 9;
+    var lines = ["solid mesh"];
+    for (var i = 0; i < n; i++) {
+      var o = i * 9;
+      var nx=0, ny=0, nz=0;
+      var ux=p[o+3]-p[o], uy=p[o+4]-p[o+1], uz=p[o+5]-p[o+2];
+      var vx=p[o+6]-p[o], vy=p[o+7]-p[o+1], vz=p[o+8]-p[o+2];
+      nx=uy*vz-uz*vy; ny=uz*vx-ux*vz; nz=ux*vy-uy*vx;
+      var l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+      lines.push(" facet normal " + (nx/l) + " " + (ny/l) + " " + (nz/l));
+      lines.push("  outer loop");
+      for (var v = 0; v < 3; v++)
+        lines.push("   vertex " + p[o+v*3] + " " + p[o+v*3+1] + " " + p[o+v*3+2]);
+      lines.push("  endloop", " endfacet");
+    }
+    lines.push("endsolid mesh");
+    return lines.join("\n") + "\n";
+  }
+
+  function writeSTLbinary(mesh){
+    var p = mesh.pos, n = p.length / 9;
+    var out = new Uint8Array(84 + n * 50);
+    var dv = new DataView(out.buffer);
+    dv.setUint32(80, n, true);
+    for (var i = 0; i < n; i++) {
+      var o84 = 84 + i * 50, o = i * 9;
+      var ux=p[o+3]-p[o], uy=p[o+4]-p[o+1], uz=p[o+5]-p[o+2];
+      var vx=p[o+6]-p[o], vy=p[o+7]-p[o+1], vz=p[o+8]-p[o+2];
+      var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      var l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+      dv.setFloat32(o84, nx/l, true); dv.setFloat32(o84+4, ny/l, true); dv.setFloat32(o84+8, nz/l, true);
+      for (var v = 0; v < 9; v++) dv.setFloat32(o84 + 12 + v*4, p[o+v], true);
+    }
+    return out;
+  }
+
+  function dedupe(mesh){
+    var p = mesh.pos, map = {}, verts = [], idx = new Uint32Array(p.length/3);
+    for (var i = 0; i < p.length; i += 3) {
+      var key = p[i] + "," + p[i+1] + "," + p[i+2];
+      var id = map[key];
+      if (id === undefined) { id = verts.length/3; map[key] = id; verts.push(p[i], p[i+1], p[i+2]); }
+      idx[i/3] = id;
+    }
+    return { verts: new Float32Array(verts), idx: idx };
+  }
+
+  function writeOBJ(mesh){
+    var d = dedupe(mesh);
+    var lines = ["# converted"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push("v " + d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("f " + (d.idx[f]+1) + " " + (d.idx[f+1]+1) + " " + (d.idx[f+2]+1));
+    return lines.join("\n") + "\n";
+  }
+
+  function writePLY(mesh){
+    var d = dedupe(mesh);
+    var lines = ["ply","format ascii 1.0","comment converted",
+      "element vertex " + d.verts.length/3,
+      "property float x","property float y","property float z",
+      "element face " + d.idx.length/3,
+      "property list uchar int vertex_indices","end_header"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push(d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("3 " + d.idx[f] + " " + d.idx[f+1] + " " + d.idx[f+2]);
+    return lines.join("\n") + "\n";
+  }
+
+  function writeOFF(mesh){
+    var d = dedupe(mesh);
+    var lines = ["OFF", (d.verts.length/3) + " " + (d.idx.length/3) + " 0"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push(d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("3 " + d.idx[f] + " " + d.idx[f+1] + " " + d.idx[f+2]);
+    return lines.join("\n") + "\n";
+  }
+
+  function parseAny(name, buf){
+    if(buf.byteLength > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    var ext = (name.match(/\.([a-z0-9]+)$/i) || [,""])[1].toLowerCase();
+    var m;
+    if (ext === "stl") m = parseSTL(buf);
+    if (ext === "obj") m = parseOBJ(new TextDecoder().decode(buf));
+    if (ext === "off") m = parseOFF(new TextDecoder().decode(buf));
+    if (ext === "ply") m = parsePLY(buf);
+    if (!m || !m.pos.length || m.pos.length%9 || !m.pos.every(Number.isFinite)) throw new Error("Invalid or empty mesh.");
+    return m;
+  }
+
+  return {
+    parseSTL: parseSTL, parseOBJ: parseOBJ, parseOFF: parseOFF, parsePLY: parsePLY,
+    parseAny: parseAny, writeSTLascii: writeSTLascii, writeSTLbinary: writeSTLbinary,
+    writeOBJ: writeOBJ, writePLY: writePLY, writeOFF: writeOFF, dedupe: dedupe
+  };
+})();
+/* G-code inspection: stats + 2D layer paths for preview. Read-only analysis,
+   not a conversion to a mesh. */
+var GCodeInspect = (function(){
+  "use strict";
+  function parse(text){
+    var lines = text.split(/\r?\n/);
+    var absE = true, absPos = true;
+    var pos = { x: 0, y: 0, z: 0, e: 0 };
+    var feed = 1800; // default mm/min if no F seen
+    var filament = 0, timeSec = 0, moves = 0, extrudeMoves = 0;
+    var minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+    var layerZ = {}, tools = {}, fans = 0;
+    var layers = []; // {z, paths: [ [x0,y0,x1,y1,extruding], ... ]}
+    var curLayer = null;
+    var slicer = null;
+    var num = function(s){ return parseFloat(s); };
+    var argRe = /([A-Z])([-+]?[0-9]*\.?[0-9]+)/g;
+    var maxSeg = 300000; // cap stored preview segments for huge files
+    var stored = 0;
+
+    for (var li = 0; li < lines.length; li++) {
+      var raw = lines[li];
+      var line = raw.split(";")[0].replace(/\([^)]*\)/g, "").trim().toUpperCase().replace(/^N\d+\s*/, "");
+      if (!line) {
+        if (li < 40 && /;/.test(raw)) {
+          if (!slicer) {
+            var sm = /generated by ([^;\n]+)/i.exec(raw) || /(PrusaSlicer|Cura|SuperSlicer|Kiri|Kiri:Moto|Slic3r|OrcaSlicer|Bambu)/i.exec(raw);
+            if (sm) slicer = (sm[1] || sm[0]).trim();
+          }
+        }
+        continue;
+      }
+      var word = /^([GMT]\d+)/.exec(line);
+      if (!word) continue;
+      var cmd = word[1][0] + Number(word[1].slice(1));
+      if (cmd === "G20" || cmd === "G2" || cmd === "G3" || cmd === "M200") throw new Error("Preview supports millimeter FDM files with straight moves and non-volumetric extrusion only.");
+      var args = {}, m;
+      argRe.lastIndex = 0;
+      while ((m = argRe.exec(line))) args[m[1].toUpperCase()] = num(m[2]);
+
+      if (cmd === "M82") { absE = true; continue; }
+      if (cmd === "M83") { absE = false; continue; }
+      if (cmd === "G90") { absPos = true; absE = true; continue; }
+      if (cmd === "G91") { absPos = false; absE = false; continue; }
+      if (cmd === "G92") {
+        if (args.E !== undefined) pos.e = args.E;
+        if (args.X !== undefined) pos.x = args.X;
+        if (args.Y !== undefined) pos.y = args.Y;
+        if (args.Z !== undefined) pos.z = args.Z;
+        continue;
+      }
+      if (cmd === "M106") { fans++; continue; }
+      if (/^T\d+/.test(cmd)) { tools[cmd] = true; continue; }
+      if (cmd !== "G0" && cmd !== "G1" && cmd !== "G2" && cmd !== "G3") continue;
+
+      var nx = args.X !== undefined ? (absPos ? args.X : pos.x + args.X) : pos.x;
+      var ny = args.Y !== undefined ? (absPos ? args.Y : pos.y + args.Y) : pos.y;
+      var nz = args.Z !== undefined ? (absPos ? args.Z : pos.z + args.Z) : pos.z;
+      var de = 0;
+      if (args.E !== undefined) {
+        de = absE ? args.E - pos.e : args.E;
+        pos.e = absE ? args.E : pos.e + args.E;
+      }
+      if (args.F !== undefined) feed = Math.abs(args.F);
+
+      var dist = Math.sqrt((nx-pos.x)*(nx-pos.x) + (ny-pos.y)*(ny-pos.y) + (nz-pos.z)*(nz-pos.z));
+      moves++;
+      if (feed > 0 && dist > 0) timeSec += dist / (feed / 60);
+      var extruding = de > 0 && (args.X !== undefined || args.Y !== undefined);
+      if (extruding) {
+        extrudeMoves++;
+        filament += de;
+        if (nz !== (curLayer && curLayer.z)) {
+          layerZ[nz] = true;
+          curLayer = { z: nz, paths: [] };
+          layers.push(curLayer);
+        }
+        if (curLayer && stored < maxSeg) {
+          curLayer.paths.push([pos.x, pos.y, nx, ny]);
+          stored++;
+        }
+        minX = Math.min(minX, pos.x, nx); maxX = Math.max(maxX, pos.x, nx);
+        minY = Math.min(minY, pos.y, ny); maxY = Math.max(maxY, pos.y, ny);
+        if (nz < minZ) minZ = nz; if (nz > maxZ) maxZ = nz;
+      }
+      pos.x = nx; pos.y = ny; pos.z = nz;
+    }
+    if (!extrudeMoves) throw new Error("No FDM extrusion paths found. Use text G-code from a filament printer slicer.");
+    return {
+      moves: moves,
+      extrudeMoves: extrudeMoves,
+      filamentMm: filament,
+      layers: layers,
+      layerCount: layers.length,
+      height: maxZ > -1e8 ? maxZ : 0,
+      bounds: maxX > -1e8 ? { minX: minX, maxX: maxX, minY: minY, maxY: maxY, maxZ: maxZ } : null,
+      timeSec: timeSec,
+      tools: Object.keys(tools),
+      slicer: slicer,
+      truncatedPreview: stored >= maxSeg
+    };
+  }
+  function fmtTime(sec){
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (m === 60) { h++; m = 0; }
+    return h ? h + "h " + m + "m" : m + "m";
+  }
+  return { parse: parse, fmtTime: fmtTime };
+})();
+
 (function(){
 "use strict";
 
@@ -166,14 +616,15 @@ var IMAGE_IN = ["png","jpg","jpeg","webp","gif","bmp","ico","svg","heic","heif"]
 var IMAGE_OUT = ["png","jpeg","webp","ico"];
 var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
 var AUDIO_OUT = ["wav","mp3"];
-var DOC_PAIRS = {
+var DOC_PAIRS = { __proto__:null,
   txt:  ["pdf","md","html"],
   md:   ["html","txt","pdf"],
   markdown: ["html","txt","pdf"],
   html: ["txt"],
   htm:  ["txt"]
 };
-var DATA_PAIRS = { csv:["json"], json:["csv"] };
+var DATA_PAIRS = { __proto__:null, csv:["json","tsv"], tsv:["csv","json"], json:["csv","tsv"] };
+var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"] };
 
 function extOf(name){
   var m = /\.([a-z0-9]+)$/i.exec(name || "");
@@ -184,6 +635,8 @@ function targetsFor(ext){
   if (AUDIO_IN.indexOf(ext) >= 0) return AUDIO_OUT.filter(function(o){ return o !== ext; });
   if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
   if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
+  if (MODEL[ext]) return MODEL[ext].slice();
+  if (["gcode","gco","gc"].includes(ext)) return ["inspect"];
   return [];
 }
 function fmtSize(n){
@@ -343,7 +796,7 @@ function convertAudio(file, target){
 }
 
 // ---------- text / data ----------
-function parseCSV(text){
+function parseCSV(text, delimiter = ","){
   var rows = [], row = [], cur = "", inQ = false;
   for (var i = 0; i < text.length; i++) {
     var c = text[i];
@@ -353,7 +806,7 @@ function parseCSV(text){
         else inQ = false;
       } else cur += c;
     } else if (c === '"') inQ = true;
-    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === delimiter) { row.push(cur); cur = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(cur); cur = "";
@@ -365,23 +818,24 @@ function parseCSV(text){
   if (row.length > 1 || row[0] !== "") rows.push(row);
   return rows;
 }
-function csvToJson(text){
-  var rows = parseCSV(text);
+function csvToJson(text, delimiter){
+  var rows = parseCSV(text, delimiter);
   if (!rows.length) throw new Error("Empty CSV.");
   var head = rows[0];
+  if (new Set(head).size !== head.length || rows.some(r=>r.length>head.length)) throw new Error("Use unique column names and the same number of fields per row.");
   return JSON.stringify(rows.slice(1).map(function(r){
-    var o = {};
+    var o = Object.create(null);
     head.forEach(function(h, i){ o[h] = r[i] !== undefined ? r[i] : ""; });
     return o;
   }), null, 2);
 }
-function jsonToCsv(text){
+function jsonToCsv(text, delimiter = ","){
   var data = JSON.parse(text);
   if (!Array.isArray(data) || !data.length) throw new Error("JSON must be an array of objects (a list of rows).");
   var flat = data.map(function(item){
     if (item === null || typeof item !== "object" || Array.isArray(item))
       throw new Error("JSON must be an array of objects (a list of rows).");
-    var o = {};
+    var o = Object.create(null);
     Object.keys(item).forEach(function(k){
       var v = item[k];
       o[k] = (v !== null && typeof v === "object") ? JSON.stringify(v) : v;
@@ -394,11 +848,11 @@ function jsonToCsv(text){
   });
   function cell(v){
     var s = v === null || v === undefined ? "" : String(v);
-    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    return (s.includes(delimiter) || /["\n\r]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
-  var lines = [cols.map(cell).join(",")];
+  var lines = [cols.map(cell).join(delimiter)];
   flat.forEach(function(o){
-    lines.push(cols.map(function(c){ return cell(o[c]); }).join(","));
+    lines.push(cols.map(function(c){ return cell(o[c]); }).join(delimiter));
   });
   return lines.join("\r\n");
 }
@@ -490,6 +944,14 @@ function textToPdf(text, title){
 function convertText(file, ext, target){
   return file.text().then(function(text){
     var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "tsv" && target === "json") return new Blob([csvToJson(text, "\t")], {type:"application/json"});
+    if (ext === "json" && target === "tsv") return new Blob([jsonToCsv(text,"\t")], {type:"text/tab-separated-values"});
+    if ((ext === "csv" || ext === "tsv") && (target === "csv" || target === "tsv")) {
+      const d = target === "tsv" ? "\t" : ",";
+      const rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+      const output = rows.map(r => r.map(v => (v.includes(d) || /["\r\n]/.test(v)) ? '"' + v.replace(/"/g,'""') + '"' : v).join(d)).join("\r\n");
+      return new Blob([output], {type:target === "tsv" ? "text/tab-separated-values" : "text/csv"});
+    }
     if (ext === "csv" && target === "json") return new Blob([csvToJson(text)], { type: "application/json" });
     if (ext === "json" && target === "csv") return new Blob([jsonToCsv(text)], { type: "text/csv" });
     if ((ext === "md" || ext === "markdown") && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
@@ -504,12 +966,90 @@ function convertText(file, ext, target){
 }
 
 // ---------- dispatch ----------
-function convertFile(file, ext, target){
+async function convertFile(file, ext, target){
+  if (MODEL[ext] && MODEL[ext].includes(target)) {
+    if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    const m = Mesh.parseAny(file.name, new Uint8Array(await file.arrayBuffer()));
+    const f = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii};
+    return new Blob([f[target](m)], {type:target.startsWith("stl") ? "model/stl" : "text/plain"});
+  }
   if (IMAGE_IN.indexOf(ext) >= 0) return convertImage(file, ext, target);
   if (AUDIO_IN.indexOf(ext) >= 0) return convertAudio(file, target);
   return convertText(file, ext, target);
 }
-function outExtFor(target){ return target === "jpeg" ? "jpg" : target; }
+function outExtFor(target){ return target === "jpeg" ? "jpg" : target.startsWith("stl-") ? "stl" : target; }
+
+function renderInspect(item, text){
+  var res = GCodeInspect.parse(text);
+  var old = item.li.querySelector(".inspect-panel");
+  if (old) old.remove();
+  var panel = document.createElement("div");
+  panel.className = "inspect-panel";
+
+  var stats = document.createElement("div");
+  stats.className = "stats";
+  var bits = [];
+
+  bits.push(["Layers", String(res.layerCount)]);
+
+
+
+
+  if (res.tools.length) bits.push(["Tools", res.tools.join(", ")]);
+  bits.forEach(function(b){
+    var s = document.createElement("span");
+    var strong = document.createElement("b");
+    strong.textContent = b[0] + ": ";
+    s.appendChild(strong);
+    s.appendChild(document.createTextNode(b[1]));
+    stats.appendChild(s);
+  });
+  panel.appendChild(stats);
+  if (res.truncatedPreview) {
+    var note = document.createElement("div");
+    note.style.fontSize = "12.5px";
+    note.style.color = "var(--ink-soft)";
+    note.textContent = "Preview shows the first part of a very large file; stats cover the whole file.";
+    panel.appendChild(note);
+  }
+
+  var canvas = document.createElement("canvas");
+  canvas.width = 340; canvas.height = 340;
+  var slider = document.createElement("input");
+  slider.type = "range"; slider.min = "1"; slider.max = String(res.layers.filter(l=>l.paths.length).length); slider.value = "1";
+  slider.setAttribute("aria-label", "Extrusion layer");
+  var layerLabel = document.createElement("div");
+  layerLabel.style.fontSize = "12.5px";
+
+  function drawLayer(ix){
+    var layer = res.layers[ix - 1];
+    layerLabel.textContent = layer ? ("Layer " + ix + " of " + res.layerCount + "  (z = " + layer.z.toFixed(2) + " mm)") : "No extrusion layers";
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 340, 340);
+    if (!layer || !layer.paths.length || !res.bounds) { layerLabel.textContent = "No supported extrusion paths in this layer."; return; }
+    var b = res.bounds;
+    var span = Math.max(b.maxX - b.minX, b.maxY - b.minY) || 1;
+    var scale = 320 / span;
+    var ox = 10 - b.minX * scale + (340 - 20 - (b.maxX - b.minX) * scale) / 2;
+    var oy = 10 - b.minY * scale + (340 - 20 - (b.maxY - b.minY) * scale) / 2;
+    ctx.strokeStyle = "#7a4a1f"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (var i = 0; i < layer.paths.length; i++) {
+      var p = layer.paths[i];
+      ctx.moveTo(ox + p[0] * scale, 340 - (oy + p[1] * scale));
+      ctx.lineTo(ox + p[2] * scale, 340 - (oy + p[3] * scale));
+    }
+    ctx.stroke();
+  }
+  slider.addEventListener("input", function(){ drawLayer(+slider.value); });
+  panel.appendChild(canvas);
+  panel.appendChild(slider);
+  panel.appendChild(layerLabel);
+  item.li.appendChild(panel);
+  drawLayer(1);
+  return res;
+}
+
 
 // ---------- UI ----------
 var drop = document.getElementById("drop");
@@ -543,13 +1083,14 @@ function addFiles(fileList){
     var arrow = document.createElement("span");
     arrow.className = "arrow"; arrow.textContent = "\u2192";
     var sel = document.createElement("select");
+    sel.setAttribute("aria-label","Action for " + file.name);
     targets.forEach(function(t){
       var o = document.createElement("option");
-      o.value = t; o.textContent = "." + outExtFor(t);
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
       sel.appendChild(o);
     });
     var btn = document.createElement("button");
-    btn.className = "go"; btn.textContent = "Convert";
+    btn.className = "go"; btn.textContent = ext === "gcode" || targets[0] === "inspect" ? "Preview" : "Convert";
     li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
     list.appendChild(li);
 
@@ -566,7 +1107,13 @@ function runItem(item){
   item.status.className = "status";
   item.status.textContent = "Working\u2026";
   var old = item.li.querySelector("a.dl");
-  if (old) old.remove();
+  if (old) { URL.revokeObjectURL(old.href); old.remove(); }
+  if (target === "inspect") return Promise.resolve().then(function(){
+    if (item.file.size > 24*1024*1024) throw new Error("G-code files are limited to 24 MB.");
+    return item.file.text();
+  }).then(function(text){
+    renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
+  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
   return convertFile(item.file, item.ext, target).then(function(blob){
     var outName = item.file.name.replace(/\.[^.]+$/, "") + "." + outExtFor(target);
     var url = URL.createObjectURL(blob);
