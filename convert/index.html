@@ -162,11 +162,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2, XPS, LaTeX<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from TXT/Markdown)</div>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2, MOBI/AZW3, XPS, LaTeX, EML, MBOX, LOG<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from TXT/Markdown)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX, ODS, PY/MD (notebooks)</div>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI/CONF/ENV, XML, PLIST, JSONL, XLSX, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), DBF (dBase), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX, ODS, PY/MD (notebooks)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
@@ -174,7 +174,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9 h18 M10 4 v5 h4 V4"/></svg>Archives<span class="chev">&#9656;</span></summary>
-      <div class="body">Extract ZIP, JAR, APK, CBZ, TAR, TGZ/TAR.GZ, 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO, and single-file GZ/BZ2/XZ/LZMA/Z. Drop two or more files and a "Bundle all as .zip" button appears.</div>
+      <div class="body">Extract ZIP, JAR, APK, CBZ/CBT/CB7/CBG, TAR, TGZ/TAR.GZ, 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO, and single-file GZ/BZ2/XZ/LZMA/Z. Drop two or more files and a "Bundle all as .zip" button appears.</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M5 20 L12 4 l7 16 M7.5 14 h9"/></svg>Fonts<span class="chev">&#9656;</span></summary>
@@ -183,6 +183,10 @@
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
       <div class="body">STL (binary or ASCII), OBJ, PLY, OFF, 3MF, COLLADA (dae) and glTF/GLB meshes, converted between formats or rewritten as binary/ASCII STL. G-code (.gcode, .gco, .gc) and Prusa binary .bgcode become a rebuilt-path STL or a layer preview.</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="10" r="3"/><path d="M12 21 c-4 -5 -7 -8 -7 -11 a7 7 0 0 1 14 0 c0 3 -3 6 -7 11"/></svg>Maps and CAD<span class="chev">&#9656;</span></summary>
+      <div class="body">GeoJSON to KML or GPX, KML and GPX back to GeoJSON, and WKT to GeoJSON. DXF drawings (lines, polylines, circles, arcs, points) become SVG.</div>
     </details>
   </div>
 
@@ -200,6 +204,8 @@
     <li>Subtitle and lyric conversion keeps text and timing, not styling or positioning. LRC cues get each next line's time as their end; the last line gets three seconds. MicroDVD assumes 25 fps unless the file declares one.</li>
     <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO and single-file GZ/BZ2/XZ use a small engine that downloads once. Encrypted archives fail cleanly. Extracted files keep their folder paths in their names.</li>
     <li>SQLite databases convert to one CSV per table or a single JSON object. PSD input uses the flattened preview saved in the file (layer data is not converted).</li>
+    <li>Email conversion reads the subject, addresses, date and the plain-text body (or an HTML body reduced to text); attachments are not extracted. MOBI/AZW3 becomes plain text (formatting and images are not kept).</li>
+    <li>Map conversions keep geometry and a name property only. DXF to SVG draws lines, polylines, circles, arcs and points; other entities are skipped.</li>
     <li>LaTeX to text is a plain-text approximation: sections, bold/italic and lists survive; math, tables and references do not.</li>
     <li>Word, OpenDocument, PowerPoint, EPUB, FB2 and XPS input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order. DOCX output keeps text and simple headings/lists only.</li>
     <li>3MF, COLLADA and glTF meshes convert geometry only (no materials, textures or scene hierarchy; glTF node transforms are applied). COLLADA input supports plain triangle meshes. glTF input needs a GLB or an embedded buffer, not external .bin files.</li>
@@ -974,6 +980,9 @@ var DOC_PAIRS = { __proto__:null,
   pdf:  ["txt"],
   tex:  ["txt"]
 };
+DOC_PAIRS.log = ["pdf","md","html","rtf","docx"];
+DATA_PAIRS.conf = ["json"]; DATA_PAIRS.env = ["json"];
+DATA_PAIRS.geojson = ["kml","gpx"]; DATA_PAIRS.wkt = ["geojson"];
 DOC_PAIRS.txt.push("docx"); DOC_PAIRS.md.push("docx"); DOC_PAIRS.markdown.push("docx");
 var DATA_PAIRS = { __proto__:null,
   csv:  ["json","tsv","xlsx"],
@@ -986,12 +995,17 @@ var DATA_PAIRS = { __proto__:null,
 var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
 var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json","ods"], ods:["csv","tsv","json","xlsx"] };
 var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"],
-  "7z":["extract"], rar:["extract"], "tar.bz2":["extract"], tbz2:["extract"], tbz:["extract"], "tar.xz":["extract"], txz:["extract"], cab:["extract"], iso:["extract"], gz:["extract"], bz2:["extract"], xz:["extract"], lzma:["extract"], z:["extract"] };
-var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], db:["csv","json"] };
+  "7z":["extract"], rar:["extract"], "tar.bz2":["extract"], tbz2:["extract"], tbz:["extract"], "tar.xz":["extract"], txz:["extract"], cab:["extract"], iso:["extract"], gz:["extract"], bz2:["extract"], xz:["extract"], lzma:["extract"], z:["extract"],
+  cbt:["extract"], cb7:["extract"], cbg:["extract"] };
+var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], db:["csv","json"], dbf:["csv"] };
 var NB_PAIRS = { __proto__:null, ipynb:["py","md"] };
 var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], eot:["sfnt"], ttc:["extract"] };
 var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
-var CARD_PAIRS = { __proto__:null, vcf:["csv"], ics:["csv"] };
+var CARD_PAIRS = { __proto__:null, vcf:["csv","json"], ics:["csv","json"] };
+var MAIL_PAIRS = { __proto__:null, eml:["txt"], mbox:["txt"] };
+var GEO_PAIRS = { __proto__:null, geojson:["kml","gpx"], kml:["geojson"], gpx:["geojson"], wkt:["geojson"] };
+var CAD_PAIRS = { __proto__:null, dxf:["svg"] };
+var EBOOK2_PAIRS = { __proto__:null, mobi:["txt"], azw3:["txt"], azw:["txt"], prc:["txt"] };
 DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
 DATA_PAIRS.bib = ["json","csv"]; DATA_PAIRS.ris = ["json","csv"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
@@ -2593,7 +2607,7 @@ function sqliteConvert(file, target, onStatus){
           }
           return { name: t.replace(/[\\/:*?"<>|]/g, "_") + ".csv", blob: new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }) };
         });
-        return { multi: multi, kind: "extract" };
+        return { multi: multi, kind: "convert" };
       } finally { db.close(); }
     });
 }
@@ -2755,6 +2769,397 @@ function entriesToOut(entries, target){
   return new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
 }
 
+// ---------- batch 7: eml/mbox, dbf, geo transforms, dxf, mobi, comic aliases, misc ----------
+
+// ---------- eml / mbox -> txt ----------
+function decodeMimeWords(s){
+  return s.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=/gi, function(m, cs, enc, text){
+    try {
+      var bytes;
+      if (enc.toUpperCase() === "B") {
+        var bin = atob(text);
+        bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      } else {
+        var qp = text.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, function(m2, h){ return String.fromCharCode(parseInt(h, 16)); });
+        bytes = new Uint8Array(qp.length);
+        for (var j = 0; j < qp.length; j++) bytes[j] = qp.charCodeAt(j);
+      }
+      return new TextDecoder(cs.toLowerCase() === "utf-8" ? "utf-8" : "windows-1252").decode(bytes);
+    } catch (e) { return m; }
+  });
+}
+function decodeBodyStr(text, encoding, charset){
+  var s = text;
+  var enc = (encoding || "").toLowerCase();
+  if (enc === "base64") {
+    s = atob(s.replace(/\s+/g, "")).split("").map(function(c){ return c; }).join("");
+  } else if (enc === "quoted-printable") {
+    s = s.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); });
+  }
+  var raw = new Uint8Array(s.length);
+  for (var j = 0; j < s.length; j++) raw[j] = s.charCodeAt(j);
+  var cs = /utf-?8/i.test(charset || "") ? "utf-8" : "windows-1252";
+  try { return new TextDecoder(cs).decode(raw); } catch (e) { return new TextDecoder("utf-8").decode(raw); }
+}
+function emlToText(text){
+  // split head/body on first blank line
+  var m = /\r?\n\r?\n/.exec(text);
+  if (!m) throw new Error("Not an email file.");
+  var head = text.slice(0, m.index);
+  var body = text.slice(m.index + m[0].length);
+  // unfold headers
+  head = head.replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+  function hdr(name){
+    var re = new RegExp("^" + name + ":\\s*(.*)$", "mi");
+    var h = re.exec(head);
+    return h ? decodeMimeWords(h[1].trim()) : "";
+  }
+  var ctype = hdr("Content-Type");
+  var encoding = hdr("Content-Transfer-Encoding");
+  var out = "";
+  ["From","To","Cc","Date","Subject"].forEach(function(h){
+    var v = hdr(h);
+    if (v) out += h + ": " + v + "\n";
+  });
+  out += "\n";
+  var csMatch = /charset="?([^";]+)"?/i.exec(ctype);
+  var charset = csMatch ? csMatch[1] : "utf-8";
+  if (/^multipart\//i.test(ctype)) {
+    var bMatch = /boundary="?([^";]+)"?/i.exec(ctype);
+    if (!bMatch) throw new Error("Multipart email without a boundary.");
+    var boundary = bMatch[1];
+    var parts = body.split("--" + boundary);
+    var plain = "", html = "";
+    parts.forEach(function(part){
+      var pm = /\r?\n\r?\n/.exec(part);
+      if (!pm) return;
+      var phead = part.slice(0, pm.index).replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+      var pbody = part.slice(pm.index + pm[0].length).replace(/\r?\n--[^\n]*$/, "");
+      var pct = /^Content-Type:\s*([^\s;]+)/mi.exec(phead);
+      var pen = /^Content-Transfer-Encoding:\s*([^\s]+)/mi.exec(phead);
+      var pcs = /charset="?([^";\s]+)"?/i.exec(phead);
+      var type = pct ? pct[1].toLowerCase() : "text/plain";
+      if (type !== "text/plain" && type !== "text/html") return;
+      var dec = decodeBodyStr(pbody, pen ? pen[1] : "", pcs ? pcs[1] : charset);
+      if (type === "text/plain" && !plain) plain = dec;
+      if (type === "text/html" && !html) html = dec;
+    });
+    var chosen = plain || html;
+    if (!chosen) throw new Error("No readable text part in that email.");
+    out += (plain ? plain : htmlToTxt(html)).trim() + "\n";
+  } else {
+    var decoded = decodeBodyStr(body, encoding, charset);
+    out += (/^text\/html/i.test(ctype) ? htmlToTxt(decoded) : decoded).trim() + "\n";
+  }
+  return out;
+}
+function mboxToText(text){
+  var msgs = text.split(/^From [^\n]*$/m).slice(1);
+  if (!msgs.length) throw new Error("No messages found in that mbox file.");
+  return msgs.map(function(m2, i){
+    try { return "=== Message " + (i + 1) + " ===\n" + emlToText(m2.replace(/^\n+/, "")); }
+    catch (e) { return "=== Message " + (i + 1) + " (unreadable) ==="; }
+  }).join("\n\n") + "\n";
+}
+
+// ---------- dbf -> csv ----------
+function dbfToCsv(buf){
+  var dv = new DataView(buf);
+  var b = new Uint8Array(buf);
+  if (b.length < 32) throw new Error("Not a DBF file.");
+  var numRecs = dv.getUint32(4, true);
+  var headerLen = dv.getUint16(8, true);
+  var recLen = dv.getUint16(10, true);
+  if (!recLen || headerLen < 33) throw new Error("Not a DBF file (bad header).");
+  var fields = [];
+  for (var off = 32; off + 32 <= headerLen; off += 32) {
+    if (b[off] === 0x0D) break;
+    var name = "";
+    for (var i = 0; i < 11 && b[off + i]; i++) name += String.fromCharCode(b[off + i]);
+    fields.push({ name: name.trim(), type: String.fromCharCode(b[off + 11]), len: b[off + 16] });
+  }
+  if (!fields.length) throw new Error("No fields found in that DBF file.");
+  var lines = [fields.map(function(f){ return csvEsc(f.name); }).join(",")];
+  var pos = headerLen;
+  for (var r = 0; r < numRecs && pos + recLen <= b.length; r++, pos += recLen) {
+    if (b[pos] === 0x2A) continue; // deleted record
+    var row = [], p = pos + 1;
+    fields.forEach(function(f){
+      var raw = new TextDecoder("windows-1252").decode(b.subarray(p, p + f.len)).trim();
+      p += f.len;
+      row.push(csvEsc(raw));
+    });
+    lines.push(row.join(","));
+  }
+  return new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
+// ---------- geo transforms ----------
+function geoCoordsText(coords){
+  return coords.map(function(c){ return c[0] + "," + c[1] + ",0"; }).join(" ");
+}
+function geojsonToKml(json){
+  function geomKml(g){
+    if (!g) return "";
+    if (g.type === "Point") return "<Point><coordinates>" + g.coordinates[0] + "," + g.coordinates[1] + ",0</coordinates></Point>";
+    if (g.type === "LineString") return "<LineString><coordinates>" + geoCoordsText(g.coordinates) + "</coordinates></LineString>";
+    if (g.type === "Polygon") return "<Polygon>" + g.coordinates.map(function(ring, i){
+      var tag = i === 0 ? "outerBoundaryIs" : "innerBoundaryIs";
+      return "<" + tag + "><LinearRing><coordinates>" + geoCoordsText(ring) + "</coordinates></LinearRing></" + tag + ">";
+    }).join("") + "</Polygon>";
+    if (g.type === "MultiPoint") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"Point", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "MultiLineString") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"LineString", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "MultiPolygon") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"Polygon", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "GeometryCollection") return "<MultiGeometry>" + (g.geometries || []).map(geomKml).join("") + "</MultiGeometry>";
+    return "";
+  }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  var feats = json.type === "FeatureCollection" ? json.features : json.type === "Feature" ? [json] : [{ type: "Feature", geometry: json, properties: {} }];
+  var places = feats.map(function(f){
+    var name = f.properties && (f.properties.name || f.properties.title || f.properties.Name);
+    return "<Placemark>" + (name ? "<name>" + esc(name) + "</name>" : "") + geomKml(f.geometry) + "</Placemark>";
+  }).join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n' + places + "\n</Document></kml>\n";
+}
+function kmlToGeojson(text){
+  var doc = xmlDoc(text);
+  function numArr(s){
+    return s.trim().split(/\s+/).map(function(t){ var p = t.split(","); return [parseFloat(p[0]), parseFloat(p[1])]; }).filter(function(c){ return !isNaN(c[0]) && !isNaN(c[1]); });
+  }
+  var feats = [];
+  var pms = doc.getElementsByTagNameNS("*", "Placemark");
+  for (var i = 0; i < pms.length; i++) {
+    var pm = pms[i];
+    var nameEl = pm.getElementsByTagNameNS("*", "name")[0];
+    var props = {};
+    if (nameEl) props.name = nameEl.textContent;
+    function coordsOf(tag){
+      var els = pm.getElementsByTagNameNS("*", tag);
+      for (var j = 0; j < els.length; j++) {
+        var c = els[j].getElementsByTagNameNS("*", "coordinates")[0];
+        if (c) return numArr(c.textContent);
+      }
+      return null;
+    }
+    var pt = coordsOf("Point");
+    var ls = coordsOf("LineString");
+    var rings = pm.getElementsByTagNameNS("*", "LinearRing");
+    var geom = null;
+    if (rings.length) {
+      var ringsArr = [];
+      for (var r = 0; r < rings.length; r++) {
+        var c2 = rings[r].getElementsByTagNameNS("*", "coordinates")[0];
+        if (c2) ringsArr.push(numArr(c2.textContent));
+      }
+      geom = { type: "Polygon", coordinates: ringsArr };
+    } else if (ls) geom = { type: "LineString", coordinates: ls };
+    else if (pt) geom = { type: "Point", coordinates: pt[0] };
+    if (geom) feats.push({ type: "Feature", geometry: geom, properties: props });
+  }
+  if (!feats.length) throw new Error("No placemarks with coordinates found in that KML file.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+function geojsonToGpx(json){
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  var feats = json.type === "FeatureCollection" ? json.features : json.type === "Feature" ? [json] : [{ type: "Feature", geometry: json, properties: {} }];
+  var parts = [];
+  feats.forEach(function(f){
+    var g = f.geometry || {};
+    var name = f.properties && (f.properties.name || f.properties.title);
+    var nm = name ? "<name>" + esc(name) + "</name>" : "";
+    if (g.type === "Point") parts.push('<wpt lat="' + g.coordinates[1] + '" lon="' + g.coordinates[0] + '">' + nm + "</wpt>");
+    else if (g.type === "LineString") parts.push("<trk>" + nm + "<trkseg>" + g.coordinates.map(function(c){ return '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>'; }).join("") + "</trkseg></trk>");
+    else if (g.type === "Polygon") parts.push("<trk>" + nm + "<trkseg>" + (g.coordinates[0] || []).map(function(c){ return '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>'; }).join("") + "</trkseg></trk>");
+  });
+  if (!parts.length) throw new Error("No points, lines or polygons to put in the GPX.");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Convert" xmlns="http://www.topografix.com/GPX/1/1">\n' + parts.join("\n") + "\n</gpx>\n";
+}
+function gpxToGeojson(text){
+  var doc = xmlDoc(text);
+  var feats = [];
+  function num(el, attr){ return parseFloat(el.getAttribute(attr)); }
+  var wpts = doc.getElementsByTagNameNS("*", "wpt");
+  for (var i = 0; i < wpts.length; i++) {
+    var props = {};
+    var nm = wpts[i].getElementsByTagNameNS("*", "name")[0];
+    if (nm) props.name = nm.textContent;
+    feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [num(wpts[i], "lon"), num(wpts[i], "lat")] }, properties: props });
+  }
+  var trks = doc.getElementsByTagNameNS("*", "trk");
+  for (var t = 0; t < trks.length; t++) {
+    var coords = [];
+    var pts = trks[t].getElementsByTagNameNS("*", "trkpt");
+    for (var p = 0; p < pts.length; p++) coords.push([num(pts[p], "lon"), num(pts[p], "lat")]);
+    var props2 = {};
+    var nm2 = trks[t].getElementsByTagNameNS("*", "name")[0];
+    if (nm2) props2.name = nm2.textContent;
+    if (coords.length) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: props2 });
+  }
+  var rtes = doc.getElementsByTagNameNS("*", "rte");
+  for (var r = 0; r < rtes.length; r++) {
+    var rc = [];
+    var rpts = rtes[r].getElementsByTagNameNS("*", "rtept");
+    for (var q = 0; q < rpts.length; q++) rc.push([num(rpts[q], "lon"), num(rpts[q], "lat")]);
+    if (rc.length) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: rc }, properties: {} });
+  }
+  if (!feats.length) throw new Error("No waypoints, tracks or routes found in that GPX file.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+function wktToGeojson(text){
+  var t = text.trim();
+  function coords(str){
+    return str.trim().split(",").map(function(pair){
+      var p = pair.trim().split(/\s+/).map(parseFloat);
+      return [p[0], p[1]];
+    });
+  }
+  var geom = null;
+  var m;
+  if ((m = /^POINT\s*\(([^)]*)\)/i.exec(t))) geom = { type: "Point", coordinates: coords(m[1])[0] };
+  else if ((m = /^LINESTRING\s*\(([^)]*)\)/i.exec(t))) geom = { type: "LineString", coordinates: coords(m[1]) };
+  else if ((m = /^POLYGON\s*\(\((.*)\)\)\s*$/i.exec(t))) {
+    geom = { type: "Polygon", coordinates: m[1].split(/\)\s*,\s*\(/).map(coords) };
+  }
+  else if ((m = /^MULTIPOINT\s*\(([^)]*)\)/i.exec(t))) geom = { type: "MultiPoint", coordinates: coords(m[1].replace(/[()]/g, "")) };
+  if (!geom) throw new Error("Unsupported or invalid WKT (POINT, LINESTRING, POLYGON and MULTIPOINT work).");
+  return JSON.stringify({ type: "Feature", geometry: geom, properties: {} }, null, 2) + "\n";
+}
+
+// ---------- dxf -> svg ----------
+function dxfToSvg(text){
+  var lines = text.replace(/\r\n?/g, "\n").split("\n");
+  var ents = [];
+  var inEnt = false, cur = null;
+  function group(line){ return /^\s*\d{1,3}\s*$/.test(line) ? parseInt(line.trim(), 10) : -1; }
+  for (var i = 0; i + 1 < lines.length; i += 2) {
+    var code = group(lines[i]);
+    var val = lines[i + 1] !== undefined ? lines[i + 1].trim() : "";
+    if (code === 0 && val === "SECTION" && lines[i + 2] !== undefined && /^\s*2\s*$/.test(lines[i + 2]) && lines[i + 3] === "ENTITIES") { inEnt = true; i += 2; continue; }
+    if (!inEnt) continue;
+    if (code === 0 && val === "ENDSEC") break;
+    if (code === 0) {
+      if (cur) ents.push(cur);
+      cur = ["LINE","LWPOLYLINE","CIRCLE","ARC","POINT","POLYLINE"].indexOf(val) >= 0 ? { type: val, xs: [], ys: [], extra: {} } : null;
+      continue;
+    }
+    if (!cur) continue;
+    if (code === 10) cur.xs.push(parseFloat(val));
+    else if (code === 20) cur.ys.push(parseFloat(val));
+    else if (code === 40) cur.extra.radius = parseFloat(val);
+    else if (code === 50) cur.extra.a0 = parseFloat(val);
+    else if (code === 51) cur.extra.a1 = parseFloat(val);
+  }
+  if (cur) ents.push(cur);
+  if (!ents.length) throw new Error("No drawable entities (LINE, LWPOLYLINE, CIRCLE, ARC, POINT) found in that DXF.");
+  var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  ents.forEach(function(e){
+    var xs = e.xs, ys = e.ys;
+    if (e.type === "CIRCLE" || e.type === "ARC") {
+      var r = e.extra.radius || 0;
+      xs = [e.xs[0] - r, e.xs[0] + r]; ys = [e.ys[0] - r, e.ys[0] + r];
+    }
+    xs.forEach(function(x){ if (x < minX) minX = x; if (x > maxX) maxX = x; });
+    ys.forEach(function(y){ if (y < minY) minY = y; if (y > maxY) maxY = y; });
+  });
+  if (maxX <= minX) { maxX = minX + 1; }
+  if (maxY <= minY) { maxY = minY + 1; }
+  var W = 800, pad = 20;
+  var scale = (W - pad * 2) / Math.max(maxX - minX, maxY - minY);
+  var H = Math.ceil((maxY - minY) * scale + pad * 2);
+  function X(x){ return (x - minX) * scale + pad; }
+  function Y(y){ return H - ((y - minY) * scale + pad); } // DXF y is up
+  var parts = [];
+  ents.forEach(function(e){
+    if (e.type === "LINE") parts.push('<line x1="' + X(e.xs[0]) + '" y1="' + Y(e.ys[0]) + '" x2="' + X(e.xs[1]) + '" y2="' + Y(e.ys[1]) + '"/>');
+    else if (e.type === "LWPOLYLINE" || e.type === "POLYLINE") {
+      var pts = e.xs.map(function(x, i2){ return X(x) + "," + Y(e.ys[i2]); }).join(" ");
+      parts.push('<polyline points="' + pts + '" fill="none"/>');
+    } else if (e.type === "CIRCLE") parts.push('<circle cx="' + X(e.xs[0]) + '" cy="' + Y(e.ys[0]) + '" r="' + (e.extra.radius * scale) + '" fill="none"/>');
+    else if (e.type === "ARC") {
+      var r = e.extra.radius * scale;
+      var a0 = (e.extra.a0 || 0) * Math.PI / 180, a1 = (e.extra.a1 || 360) * Math.PI / 180;
+      var x0 = X(e.xs[0]) + r * Math.cos(a0), y0 = Y(e.ys[0]) - r * Math.sin(a0);
+      var x1 = X(e.xs[0]) + r * Math.cos(a1), y1 = Y(e.ys[0]) - r * Math.sin(a1);
+      var large = ((a1 - a0) % (2 * Math.PI)) > Math.PI ? 1 : 0;
+      parts.push('<path d="M ' + x0 + " " + y0 + " A " + r + " " + r + " 0 " + large + " 0 " + x1 + " " + y1 + '" fill="none"/>');
+    } else if (e.type === "POINT") parts.push('<circle cx="' + X(e.xs[0]) + '" cy="' + Y(e.ys[0]) + '" r="2"/>');
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '"><g stroke="#000000" stroke-width="1.5">' + parts.join("") + "</g></svg>\n";
+}
+
+// ---------- mobi/azw3 -> txt ----------
+function palmdocDecompress(data){
+  var out = [];
+  var i = 0;
+  while (i < data.length) {
+    var c = data[i++];
+    if (c >= 1 && c <= 8) { while (c-- > 0 && i < data.length) out.push(data[i++]); }
+    else if (c < 128) out.push(c);
+    else if (c >= 192) { out.push(32, c ^ 128); }
+    else {
+      if (i >= data.length) break;
+      var c2 = data[i++];
+      var dist = (((c & 0x3F) >> 3) << 8) + c2 + 1; // PalmDOC LZ77 back-reference distance
+      var len = (c & 7) + 3;
+      for (var k = 0; k < len; k++) out.push(out[out.length - dist]);
+    }
+  }
+  return Uint8Array.from(out);
+}
+function mobiToTxt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (b.length < 78) throw new Error("Not a MOBI file.");
+  var numRecs = dv.getUint16(76, false);
+  if (numRecs < 1) throw new Error("Not a MOBI file.");
+  var recOff = [];
+  for (var i = 0; i < numRecs; i++) recOff.push(dv.getUint32(78 + i * 8, false));
+  var r0 = recOff[0];
+  var compression = dv.getUint16(r0 + 0, false);
+  if (compression !== 1 && compression !== 2) throw new Error("That MOBI uses an unsupported compression (not PalmDOC).");
+  var textLen = dv.getUint32(r0 + 4, false);
+  var recCount = dv.getUint16(r0 + 8, false);
+  var encoding = dv.getUint32(r0 + 28, false);
+  var cs = encoding === 65001 ? "utf-8" : "windows-1252";
+  var parts = [];
+  var last = Math.min(1 + recCount, numRecs);
+  for (var r = 1; r < last; r++) {
+    var data = b.slice(recOff[r], r + 1 < numRecs ? recOff[r + 1] : b.length);
+    parts.push(compression === 2 ? palmdocDecompress(data) : data);
+  }
+  var all = parts.length === 1 ? parts[0] : (function(){
+    var total = parts.reduce(function(a, p){ return a + p.length; }, 0);
+    var u = new Uint8Array(total), o = 0;
+    parts.forEach(function(p){ u.set(p, o); o += p.length; });
+    return u;
+  })();
+  if (textLen && textLen < all.length) all = all.slice(0, textLen);
+  var text = new TextDecoder(cs).decode(all);
+  text = htmlToTxt(text.replace(/<mbp:pagebreak[^>]*>/gi, "\n\n"));
+  if (!text.trim()) throw new Error("No readable text in that MOBI file.");
+  return text;
+}
+
+// ---------- vcf / ics -> json ----------
+function vcfToJson(text){
+  var cards = unfoldIcals(text).split(/BEGIN:VCARD/i).slice(1);
+  if (!cards.length) throw new Error("No contacts found in that vCard file.");
+  var out = cards.map(function(c){
+    var n = vcardProp(c, "N").split(";");
+    return { name: vcardProp(c, "FN"), first: n[1] || "", last: n[0] || "", phone: vcardProp(c, "TEL"), email: vcardProp(c, "EMAIL"), org: vcardProp(c, "ORG"), title: vcardProp(c, "TITLE") };
+  });
+  return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+}
+function icsToJson(text){
+  var events = unfoldIcals(text).split(/BEGIN:VEVENT/i).slice(1);
+  if (!events.length) throw new Error("No events found in that calendar file.");
+  var out = events.map(function(e){
+    return { summary: vcardProp(e, "SUMMARY"), start: vcardProp(e, "DTSTART"), end: vcardProp(e, "DTEND"), location: vcardProp(e, "LOCATION"), description: vcardProp(e, "DESCRIPTION") };
+  });
+  return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+}
+
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
@@ -2780,6 +3185,10 @@ function targetsFor(ext){
   if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
   if (DB_PAIRS[ext]) return DB_PAIRS[ext].slice();
   if (NB_PAIRS[ext]) return NB_PAIRS[ext].slice();
+  if (MAIL_PAIRS[ext]) return MAIL_PAIRS[ext].slice();
+  if (GEO_PAIRS[ext]) return GEO_PAIRS[ext].slice();
+  if (CAD_PAIRS[ext]) return CAD_PAIRS[ext].slice();
+  if (EBOOK2_PAIRS[ext]) return EBOOK2_PAIRS[ext].slice();
   if (CARD_PAIRS[ext]) return CARD_PAIRS[ext].slice();
   if (FONT_PAIRS[ext]) return FONT_PAIRS[ext].slice();
   if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
@@ -3151,6 +3560,18 @@ function gcodeText(file, ext){
 var _progressCb = null;
 async function convertFile(file, ext, target){
   if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
+  if (ext === "dbf" && target === "csv") return file.arrayBuffer().then(dbfToCsv);
+  if (MAIL_PAIRS[ext] && target === "txt") return file.text().then(function(t){ return new Blob([ext === "eml" ? emlToText(t) : mboxToText(t)], { type: "text/plain" }); });
+  if (ext === "geojson" && target === "kml") return file.text().then(function(t){ return new Blob([geojsonToKml(JSON.parse(t))], { type: "application/vnd.google-earth.kml+xml" }); });
+  if (ext === "geojson" && target === "gpx") return file.text().then(function(t){ return new Blob([geojsonToGpx(JSON.parse(t))], { type: "application/gpx+xml" }); });
+  if (ext === "kml" && target === "geojson") return file.text().then(function(t){ return new Blob([kmlToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "gpx" && target === "geojson") return file.text().then(function(t){ return new Blob([gpxToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "wkt" && target === "geojson") return file.text().then(function(t){ return new Blob([wktToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "dxf" && target === "svg") return file.text().then(function(t){ return new Blob([dxfToSvg(t)], { type: "image/svg+xml" }); });
+  if (EBOOK2_PAIRS[ext] && target === "txt") {
+    if (file.size > 48*1024*1024) throw new Error("Ebooks are limited to 48 MB.");
+    return file.arrayBuffer().then(function(ab){ return new Blob([mobiToTxt(ab)], { type: "text/plain" }); });
+  }
   if (DB_PAIRS[ext] && DB_PAIRS[ext].indexOf(target) >= 0) return sqliteConvert(file, target, _progressCb);
   if (SEVENZ_IN.indexOf(ext) >= 0 && target === "extract") return sevenZConvert(file, _progressCb);
   if (NB_PAIRS[ext] && NB_PAIRS[ext].indexOf(target) >= 0) return file.text().then(function(t){ return ipynbConvert(t, target); });
@@ -3158,6 +3579,8 @@ async function convertFile(file, ext, target){
   if ((ext === "bib" || ext === "ris") && (target === "json" || target === "csv")) {
     return file.text().then(function(t){ return entriesToOut(ext === "bib" ? parseBib(t) : parseRis(t), target); });
   }
+  if (ext === "cbt" && target === "extract") return extractTar(file, false);
+  if (ext === "cbg" && target === "extract") return extractTar(file, true);
   if (ARCHIVE_PAIRS[ext] && target === "extract") {
     if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
     if (ext === "tar") return extractTar(file, false);
@@ -3170,6 +3593,7 @@ async function convertFile(file, ext, target){
     return officeToTxt(file, ext);
   }
   if (CARD_PAIRS[ext] && target === "csv") return file.text().then(function(t){ return ext === "vcf" ? vcfToCsv(t) : icsToCsv(t); });
+  if (CARD_PAIRS[ext] && target === "json") return file.text().then(function(t){ return ext === "vcf" ? vcfToJson(t) : icsToJson(t); });
   if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "docx") {
     if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
     return file.text().then(function(t){ return ext === "txt" ? txtToDocx(t) : mdToDocx(t); });
@@ -3195,7 +3619,7 @@ async function convertFile(file, ext, target){
     return convertSubtitle(file, ext, target);
   }
   if (ext === "toml" || (ext === "json" && target === "toml")) return convertToml(file, ext, target);
-  if (ext === "ini" && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
+  if ((ext === "ini" || ext === "conf" || ext === "env") && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
   if (ext === "json" && target === "ini") return file.text().then(function(t){ return new Blob([jsonToIni(t)], { type: "text/plain" }); });
   if ((ext === "jsonl" || ext === "ndjson") && target === "json") return file.text().then(function(t){ return new Blob([jsonlToJson(t)], { type: "application/json" }); });
   if (ext === "json" && target === "jsonl") return file.text().then(function(t){ return new Blob([jsonToJsonl(t)], { type: "application/json" }); });
@@ -3477,4 +3901,4 @@ window.__convert = {
 })();
 </script>
 </body>
-      </html>
+  </html>
