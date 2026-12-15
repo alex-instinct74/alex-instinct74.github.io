@@ -2294,9 +2294,12 @@ function makeDocx(paragraphs){
   });
 }
 function txtToDocx(text){
-  return makeDocx(text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
-    return new window.docx.Paragraph({ text: line });
-  }));
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    var d = window.docx;
+    return makeDocx(text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
+      return new d.Paragraph({ text: line });
+    }));
+  });
 }
 function mdToDocx(text){
   var d;
@@ -2360,6 +2363,12 @@ function daeToMesh(text){
   for (var i = 0; i < fa.length; i++) {
     var id = fa[i].getAttribute("id");
     if (id) srcs["#" + id] = fa[i].textContent.trim().split(/\s+/).map(parseFloat);
+  }
+  var sEls = doc.getElementsByTagNameNS("*", "source");
+  for (var s = 0; s < sEls.length; s++) {
+    var sid = sEls[s].getAttribute("id");
+    var inner = sEls[s].getElementsByTagNameNS("*", "float_array")[0];
+    if (sid && inner) srcs["#" + sid] = inner.textContent.trim().split(/\s+/).map(parseFloat);
   }
   function floatSource(verticesEl){
     var inputs = verticesEl.getElementsByTagNameNS("*", "input");
@@ -2953,7 +2962,7 @@ async function convertFile(file, ext, target){
     const t = await file.text();
     return new Blob([ext === "xml" ? xmlToJson(t) : jsonToXml(t)], { type: ext === "xml" ? "application/json" : "text/xml" });
   }
-  if (SHEET_PAIRS[ext] && SHEET_PAIRS[ext].indexOf(target) >= 0) {
+  if (SHEET_PAIRS[ext] && ["csv","tsv","json"].indexOf(target) >= 0) {
     if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
     return sheetToOut(file, target);
   }
@@ -3225,4 +3234,4 @@ window.__convert = {
 })();
 </script>
 </body>
-  </html>
+                                         </html>
