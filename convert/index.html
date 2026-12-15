@@ -178,7 +178,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M5 20 L12 4 l7 16 M7.5 14 h9"/></svg>Fonts<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TTF, OTF, WOFF, WOFF2, EOT, TTC<br><b>Out:</b> WOFF, TTF/OTF. TTC collections extract into their individual fonts.</div>
+      <div class="body"><b>In:</b> TTF, OTF, WOFF, EOT, TTC<br><b>Out:</b> WOFF, TTF/OTF. TTC collections extract into their individual fonts.</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
@@ -1915,7 +1915,7 @@ function eotToSfnt(buf){
 }
 function convertFont(file, ext, target){
   if (file.size > FONT_MAX) return Promise.reject(new Error("Font files are limited to 30 MB."));
-  var needsPako = (ext === "woff") || ((ext === "ttf" || ext === "otf") && target === "woff") || (ext === "woff2" && target === "woff");
+  var needsPako = (ext === "woff") || ((ext === "ttf" || ext === "otf") && target === "woff");
   var ready = needsPako
     ? loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; })
     : Promise.resolve();
@@ -1929,19 +1929,6 @@ function convertFont(file, ext, target){
     if (ext === "eot") {
       var r2 = eotToSfnt(ab);
       return { multi: [{ name: base + "." + r2.ext, blob: new Blob([r2.bytes], { type: "font/" + r2.ext }) }], kind: "convert" };
-    }
-    if (ext === "woff2") {
-      if (!_libCache.woff2) _libCache.woff2 = import(SRC_WAWOFF2).catch(function(){
-        delete _libCache.woff2;
-        throw new Error("Could not load the woff2 library. Check your connection and try again.");
-      });
-      return _libCache.woff2.then(function(m){ return m.decompress(new Uint8Array(ab)); }).then(function(sfnt){
-        var buf = sfnt.buffer.slice(sfnt.byteOffset, sfnt.byteOffset + sfnt.byteLength);
-        if (target === "woff") return sfntToWoff(buf);
-        var flavor = new DataView(buf).getUint32(0, false);
-        var e2 = flavor === 0x4F54544F ? "otf" : "ttf";
-        return { multi: [{ name: base + "." + e2, blob: new Blob([buf], { type: "font/" + e2 }) }], kind: "convert" };
-      });
     }
     return sfntToWoff(ab);
   });
@@ -4227,7 +4214,6 @@ function pdfToImages(file, target, onStatus){
 (function(){
   ARCHIVE_PAIRS.zst = ["extract"];
   DATA_PAIRS.har = ["json"]; DATA_PAIRS.opml = ["json"]; DATA_PAIRS.parquet = ["csv","json"];
-  FONT_PAIRS.woff2 = ["sfnt","woff"];
   AUDIO_FF_IN.push("latm","weba");
   DOC_PAIRS.txt.push("epub"); DOC_PAIRS.md.push("epub"); DOC_PAIRS.markdown.push("epub");
   DATA_PAIRS.jsonl.push("csv","tsv"); DATA_PAIRS.ndjson.push("csv","tsv");
@@ -4283,8 +4269,6 @@ function parquetToOut(file, target){
   });
 }
 
-// ---------- woff2 -> sfnt/woff (wawoff2 wasm, ESM) ----------
-var SRC_WAWOFF2 = "https://cdn.jsdelivr.net/npm/wawoff2@2.0.1/+esm";
 
 // ---------- har / opml -> json ----------
 function harToJson(text){
@@ -4517,12 +4501,14 @@ async function convertFile(file, ext, target){
     }
     return convertSubtitle(file, ext, target);
   }
+  if (ext === "toml" && target === "yaml") return file.text().then(tomlToYamlOut);
   if (ext === "toml" || (ext === "json" && target === "toml")) return convertToml(file, ext, target);
   if ((ext === "ini" || ext === "conf" || ext === "env") && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
   if (ext === "json" && target === "ini") return file.text().then(function(t){ return new Blob([jsonToIni(t)], { type: "text/plain" }); });
   if ((ext === "jsonl" || ext === "ndjson") && target === "json") return file.text().then(function(t){ return new Blob([jsonlToJson(t)], { type: "application/json" }); });
   if (ext === "json" && target === "jsonl") return file.text().then(function(t){ return new Blob([jsonToJsonl(t)], { type: "application/json" }); });
   if (ext === "plist" && target === "json") return file.text().then(function(t){ return new Blob([plistToJson(t)], { type: "application/json" }); });
+  if ((ext === "yaml" || ext === "yml") && target === "toml") return file.text().then(yamlToTomlOut);
   if (ext === "yaml" || ext === "yml" || (ext === "json" && target === "yaml")) return convertYaml(file, ext, target);
   if ((ext === "xml" && target === "json") || (ext === "json" && target === "xml")) {
     const t = await file.text();
@@ -4602,8 +4588,6 @@ async function convertFile(file, ext, target){
   if ((ext === "jsonl" || ext === "ndjson") && (target === "csv" || target === "tsv")) {
     return file.text().then(function(t){ return jsonlToTable(t, target); });
   }
-  if ((ext === "yaml" || ext === "yml") && target === "toml") return file.text().then(yamlToTomlOut);
-  if (ext === "toml" && target === "yaml") return file.text().then(tomlToYamlOut);
   if (ext === "xml" && target === "yaml") return file.text().then(xmlToYamlOut);
   if (AUDIO_IN.indexOf(ext) >= 0 && (target === "ogg" || target === "opus")) return ffmpegConvert(file, target, ext, _progressCb);
   if (ext === "gif" && target === "mp4") return ffmpegConvert(file, target, ext, _progressCb);
