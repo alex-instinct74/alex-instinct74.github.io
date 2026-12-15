@@ -150,7 +150,7 @@
   <div class="grid">
     <details class="card" open>
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18 l5 -5 3 3 3 -3 5 5"/></svg>Images<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, SVG, HEIC, TIFF, AVIF<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP</div>
+      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, CUR, SVG, SVGZ, HEIC, TIFF, AVIF, APNG, QOI, PPM/PGM/PBM, TGA, PCX<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP, GIF</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
@@ -173,6 +173,10 @@
       <div class="body">Extract ZIP, JAR, APK, CBZ, TAR and gzipped TAR (tgz / tar.gz) into their files. Drop two or more files and a "Bundle all as .zip" button appears.</div>
     </details>
     <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M5 20 L12 4 l7 16 M7.5 14 h9"/></svg>Fonts<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> TTF, OTF, WOFF, EOT, TTC<br><b>Out:</b> WOFF, TTF/OTF. TTC collections extract into their individual fonts.</div>
+    </details>
+    <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
       <div class="body">STL (binary or ASCII), OBJ, PLY and OFF meshes, converted between formats or rewritten as binary/ASCII STL. G-code (.gcode, .gco, .gc) and Prusa binary .bgcode become a rebuilt-path STL or a layer preview.</div>
     </details>
@@ -191,6 +195,8 @@
     <li>Subtitle and lyric conversion keeps text and timing, not styling or positioning. LRC cues get each next line's time as their end; the last line gets three seconds. MicroDVD assumes 25 fps unless the file declares one.</li>
     <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. RAR, 7z, tar.bz2 and tar.xz are not supported yet. Extracted files keep their folder paths in their names.</li>
     <li>Word, OpenDocument, PowerPoint, EPUB and FB2 input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order.</li>
+    <li>Font conversion repackages the same font data: TTF and OTF become WOFF, WOFF and plain EOT become TTF or OTF (whichever flavor is inside), and TTC collections split into separate fonts. It does not convert between TrueType and OpenType outlines. Compressed or obfuscated EOT, and WOFF2, are not supported yet.</li>
+    <li>QOI, PPM/PGM/PBM, TGA and PCX images decode on-device to PNG and friends. GIF output is a still image with a 256-color palette, so gradients get simpler.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
     <li>HEIC works on devices that can decode it here; very large HEIC files can take a few seconds.</li>
     <li>JSON to CSV needs a flat array of objects (a list of rows).</li>
@@ -946,8 +952,8 @@ var GCodeInspect = (function(){
 "use strict";
 
 // ---------- format tables ----------
-var IMAGE_IN = ["png","jpg","jpeg","webp","gif","bmp","ico","svg","heic","heif","tif","tiff","avif"];
-var IMAGE_OUT = ["png","jpeg","webp","ico","bmp"];
+var IMAGE_IN = ["png","jpg","jpeg","jfif","webp","gif","bmp","ico","cur","svg","svgz","heic","heif","tif","tiff","avif","apng","qoi","ppm","pgm","pbm","pnm","tga","pcx"];
+var IMAGE_OUT = ["png","jpeg","webp","ico","bmp","gif"];
 var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
 var AUDIO_OUT = ["wav","mp3"];
 var DOC_PAIRS = { __proto__:null,
@@ -970,6 +976,7 @@ var DATA_PAIRS = { __proto__:null,
 var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
 var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json"] };
 var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"] };
+var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], eot:["sfnt"], ttc:["extract"] };
 var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"] };
 DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
@@ -1728,6 +1735,389 @@ function plistToJson(text){
   return JSON.stringify(val(first), null, 2) + "\n";
 }
 
+// ---------- batch 3: fonts (woff<->ttf/otf, ttc, eot), more images (qoi, pnm, tga, pcx, gif out, svgz, cur, apng, jfif) ----------
+var SRC_OMGGIF = "https://cdn.jsdelivr.net/npm/omggif@1.0.10/omggif.js";
+var FONT_MAX = 30 * 1024 * 1024;
+
+// ---------- sfnt <-> woff ----------
+function sfntFlavor(u32){
+  return u32 === 0x00010000 || u32 === 0x74727565 ? "ttf" : u32 === 0x4F54544F ? "otf" : null; // 1.0/'true' -> ttf, 'OTTO' -> otf
+}
+function woffToSfnt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x774F4646) throw new Error("Not a WOFF file."); // 'wOFF'
+  var flavor = dv.getUint32(4, false);
+  var ext = sfntFlavor(flavor);
+  if (!ext) throw new Error("Unknown font flavor in that WOFF.");
+  var numTables = dv.getUint16(12, false);
+  var tables = [];
+  for (var i = 0; i < numTables; i++) {
+    var o = 44 + i * 20;
+    var tag = dv.getUint32(o, false);
+    var off = dv.getUint32(o + 4, false);
+    var compLen = dv.getUint32(o + 8, false);
+    var origLen = dv.getUint32(o + 12, false);
+    var sum = dv.getUint32(o + 16, false);
+    var data = b.slice(off, off + compLen);
+    if (compLen !== origLen) {
+      data = window.pako.inflate(data);
+      if (data.length !== origLen) throw new Error("Corrupt WOFF table data.");
+    }
+    tables.push({ tag: tag, data: data, sum: sum });
+  }
+  return { bytes: buildSfnt(flavor, tables), ext: ext };
+}
+function buildSfnt(flavor, tables){
+  tables.sort(function(a, b){ return a.tag < b.tag ? -1 : 1; });
+  var n = tables.length;
+  var maxPow = 1, entrySelector = 0;
+  while (maxPow * 2 <= n) { maxPow *= 2; entrySelector++; }
+  var searchRange = maxPow * 16, rangeShift = n * 16 - searchRange;
+  var dirLen = 12 + n * 16;
+  var offsets = [], pos = dirLen;
+  tables.forEach(function(t){
+    pos = (pos + 3) & ~3;
+    offsets.push(pos);
+    pos += t.data.length;
+  });
+  var out = new Uint8Array(pos);
+  var dv = new DataView(out.buffer);
+  dv.setUint32(0, flavor >>> 0, false);
+  dv.setUint16(4, n, false); dv.setUint16(6, searchRange, false); dv.setUint16(8, entrySelector, false); dv.setUint16(10, rangeShift, false);
+  tables.forEach(function(t, i){
+    var o = 12 + i * 16;
+    dv.setUint32(o, t.tag, false);
+    dv.setUint32(o + 4, t.sum >>> 0, false);
+    dv.setUint32(o + 8, offsets[i], false);
+    dv.setUint32(o + 12, t.data.length, false);
+    out.set(t.data, offsets[i]);
+  });
+  return out;
+}
+function sfntToWoff(buf, forcedExt){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  var flavor = dv.getUint32(0, false);
+  if (sfntFlavor(flavor) === null) throw new Error("Not a TTF/OTF font (bad sfnt header).");
+  var n = dv.getUint16(4, false);
+  var tables = [];
+  for (var i = 0; i < n; i++) {
+    var o = 12 + i * 16;
+    tables.push({
+      tag: dv.getUint32(o, false),
+      sum: dv.getUint32(o + 4, false),
+      off: dv.getUint32(o + 8, false),
+      len: dv.getUint32(o + 12, false)
+    });
+  }
+  var packed = tables.map(function(t){
+    var raw = b.slice(t.off, t.off + t.len);
+    var comp = window.pako.deflate(raw);
+    return { tag: t.tag, sum: t.sum, raw: raw, comp: comp.length < raw.length ? comp : null };
+  });
+  var dirLen = 44 + n * 20, pos = dirLen;
+  packed.forEach(function(t){
+    pos = (pos + 3) & ~3;
+    t.woffOff = pos;
+    pos += (t.comp || t.raw).length;
+  });
+  var out = new Uint8Array(pos);
+  var odv = new DataView(out.buffer);
+  odv.setUint32(0, 0x774F4646, false);       // 'wOFF'
+  odv.setUint32(4, flavor >>> 0, false);
+  odv.setUint32(8, out.length, false);
+  odv.setUint16(12, n, false);
+  odv.setUint16(14, 0, false);
+  odv.setUint32(16, 0, false);
+  odv.setUint16(20, 1, false); odv.setUint16(22, 0, false);
+  odv.setUint32(24, 0, false); odv.setUint32(28, 0, false);
+  odv.setUint32(32, 0, false); odv.setUint32(36, 0, false); odv.setUint32(40, 0, false);
+  packed.forEach(function(t, i){
+    var o = 44 + i * 20;
+    odv.setUint32(o, t.tag, false);
+    odv.setUint32(o + 4, t.woffOff, false);
+    odv.setUint32(o + 8, (t.comp || t.raw).length, false);
+    odv.setUint32(o + 12, t.raw.length, false);
+    odv.setUint32(o + 16, t.sum >>> 0, false);
+    out.set(t.comp || t.raw, t.woffOff);
+  });
+  return new Blob([out], { type: "font/woff" });
+}
+function ttcExtract(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x74746366) throw new Error("Not a TrueType Collection."); // 'ttcf'
+  var n = dv.getUint32(8, false);
+  if (n < 1 || n > 64) throw new Error("That collection has an odd font count.");
+  var out = [];
+  for (var i = 0; i < n; i++) {
+    var off = dv.getUint32(12 + i * 4, false);
+    var flavor = dv.getUint32(off, false);
+    var ext = sfntFlavor(flavor) || "ttf";
+    var numTables = dv.getUint16(off + 4, false);
+    var tables = [];
+    for (var j = 0; j < numTables; j++) {
+      var o = off + 12 + j * 16;
+      var toff = dv.getUint32(o + 8, false), tlen = dv.getUint32(o + 12, false);
+      tables.push({ tag: dv.getUint32(o, false), sum: dv.getUint32(o + 4, false), data: b.slice(toff, toff + tlen) });
+    }
+    out.push({ name: "font-" + (i + 1) + "." + ext, blob: new Blob([buildSfnt(flavor, tables)]) });
+  }
+  return out;
+}
+function eotToSfnt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf, 0, Math.min(buf.byteLength, 82));
+  var eotSize = dv.getUint32(0, true);
+  var fontDataSize = dv.getUint32(4, true);
+  var flags = dv.getUint32(12, true);
+  if (eotSize !== buf.byteLength || fontDataSize > buf.byteLength) throw new Error("Not an EOT file (bad header sizes).");
+  if (flags & 0x00000004) throw new Error("That EOT is compressed (MicroType Express); only plain EOT fonts can be converted here.");
+  if (flags & 0x10000000) throw new Error("That EOT is XOR-obfuscated; only plain EOT fonts can be converted here.");
+  var data = b.slice(buf.byteLength - fontDataSize);
+  var dv2 = new DataView(data.buffer, data.byteOffset, 4);
+  var ext = sfntFlavor(dv2.getUint32(0, false));
+  if (!ext) throw new Error("No readable font inside that EOT.");
+  return { bytes: data, ext: ext };
+}
+function convertFont(file, ext, target){
+  if (file.size > FONT_MAX) return Promise.reject(new Error("Font files are limited to 30 MB."));
+  var needsPako = (ext === "woff") || ((ext === "ttf" || ext === "otf") && target === "woff");
+  var ready = needsPako
+    ? loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; })
+    : Promise.resolve();
+  return ready.then(function(){ return file.arrayBuffer(); }).then(function(ab){
+    var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "woff") {
+      var r = woffToSfnt(ab);
+      return { multi: [{ name: base + "." + r.ext, blob: new Blob([r.bytes], { type: "font/" + r.ext }) }], kind: "convert" };
+    }
+    if (ext === "ttc") return { multi: ttcExtract(ab), kind: "extract" };
+    if (ext === "eot") {
+      var r2 = eotToSfnt(ab);
+      return { multi: [{ name: base + "." + r2.ext, blob: new Blob([r2.bytes], { type: "font/" + r2.ext }) }], kind: "convert" };
+    }
+    return sfntToWoff(ab);
+  });
+}
+
+// ---------- image decoders producing RGBA canvases ----------
+function rgbaCanvas(w, h, rgba){
+  var canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer ? rgba.buffer.slice(0) : rgba), w, h), 0, 0);
+  return canvas;
+}
+function decodeQoi(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x716F6966) throw new Error("Not a QOI file."); // 'qoif'
+  var w = dv.getUint32(4, false), h = dv.getUint32(8, false);
+  if (!w || !h || w * h > 67108864) throw new Error("That QOI image is too large.");
+  var px = new Uint8Array(w * h * 4);
+  var index = new Uint8Array(64 * 4);
+  var r = 0, g = 0, bl = 0, a = 255, run = 0, p = 14, out = 0;
+  function emit(){ px[out++] = r; px[out++] = g; px[out++] = bl; px[out++] = a; }
+  for (var i = 0; i < w * h; i++) {
+    if (run > 0) { run--; emit(); continue; }
+    var b1 = b[p++];
+    if (b1 === 0xFE) { r = b[p++]; g = b[p++]; bl = b[p++]; }
+    else if (b1 === 0xFF) { r = b[p++]; g = b[p++]; bl = b[p++]; a = b[p++]; }
+    else if ((b1 & 0xC0) === 0x00) { var ix = b1 * 4; r = index[ix]; g = index[ix + 1]; bl = index[ix + 2]; a = index[ix + 3]; emit(); continue; }
+    else if ((b1 & 0xC0) === 0x40) {
+      r = (r + ((b1 >> 4 & 3) - 2)) & 255; g = (g + ((b1 >> 2 & 3) - 2)) & 255; bl = (bl + ((b1 & 3) - 2)) & 255;
+    } else if ((b1 & 0xC0) === 0x80) {
+      var b2 = b[p++];
+      var dg = (b1 & 0x3F) - 32;
+      g = (g + dg) & 255;
+      r = (r + dg + ((b2 >> 4) - 8)) & 255;
+      bl = (bl + dg + ((b2 & 15) - 8)) & 255;
+    } else { run = b1 & 0x3F; emit(); continue; }
+    var ii = (r * 3 + g * 5 + bl * 7 + a * 11) % 64 * 4;
+    index[ii] = r; index[ii + 1] = g; index[ii + 2] = bl; index[ii + 3] = a;
+    emit();
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodePnm(buf){
+  var b = new Uint8Array(buf);
+  var p = 0;
+  function tok(){
+    while (p < b.length) {
+      var c = b[p];
+      if (c === 35) { while (p < b.length && b[p] !== 10) p++; }
+      else if (c === 32 || c === 9 || c === 13 || c === 10) p++;
+      else break;
+    }
+    var s = "";
+    while (p < b.length && b[p] > 32 && b[p] !== 35) s += String.fromCharCode(b[p++]);
+    return s;
+  }
+  var magic = String.fromCharCode(b[0], b[1]);
+  if (!/^P[1-6]$/.test(magic)) throw new Error("Not a PNM file (P1-P6).");
+  p = 2;
+  var w = parseInt(tok(), 10), h = parseInt(tok(), 10);
+  if (!w || !h || w * h > 67108864) throw new Error("That image is too large.");
+  var maxval = magic === "P1" || magic === "P4" ? 1 : parseInt(tok(), 10);
+  if (!maxval) throw new Error("Bad PNM header.");
+  p++; // single whitespace after header
+  var px = new Uint8Array(w * h * 4);
+  var o = 0;
+  function put(r, g, bl){ px[o++] = r; px[o++] = g; px[o++] = bl; px[o++] = 255; }
+  function scale(v){ return Math.round(v * 255 / maxval); }
+  if (magic === "P6") {
+    var step = maxval > 255 ? 2 : 1;
+    for (var i = 0; i < w * h; i++) {
+      if (step === 2) put(scale((b[p] << 8) | b[p + 1]), scale((b[p + 2] << 8) | b[p + 3]), scale((b[p + 4] << 8) | b[p + 5])), p += 6;
+      else put(scale(b[p]), scale(b[p + 1]), scale(b[p + 2])), p += 3;
+    }
+  } else if (magic === "P5") {
+    var st5 = maxval > 255 ? 2 : 1;
+    for (var i5 = 0; i5 < w * h; i5++) {
+      var v = st5 === 2 ? scale((b[p] << 8) | b[p + 1]) : scale(b[p]);
+      p += st5; put(v, v, v);
+    }
+  } else if (magic === "P4") {
+    var rowBytes = Math.ceil(w / 8);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var bit = (b[p + y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1;
+      put(bit ? 0 : 255, bit ? 0 : 255, bit ? 0 : 255);
+    }
+  } else { // P1/P2/P3 ascii
+    for (var ia = 0; ia < w * h; ia++) {
+      if (magic === "P3") put(scale(+tok()), scale(+tok()), scale(+tok()));
+      else if (magic === "P2") { var v2 = scale(+tok()); put(v2, v2, v2); }
+      else { var bit2 = +tok(); put(bit2 ? 0 : 255, bit2 ? 0 : 255, bit2 ? 0 : 255); }
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodeTga(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  var idLen = b[0], cmap = b[1], type = b[2];
+  if (cmap !== 0 || (type !== 2 && type !== 3 && type !== 10 && type !== 11)) throw new Error("Only uncompressed or RLE true-color/grayscale TGA is supported.");
+  var w = dv.getUint16(12, true), h = dv.getUint16(14, true), depth = b[16], desc = b[17];
+  if (!w || !h || w * h > 67108864) throw new Error("That TGA is too large.");
+  var bpp = depth / 8;
+  if (bpp !== 3 && bpp !== 4 && bpp !== 1 && bpp !== 2) throw new Error("Unsupported TGA pixel depth: " + depth + ".");
+  var p = 18 + idLen;
+  var px = new Uint8Array(w * h * 4);
+  var topDown = !(desc & 0x20);
+  function pos(i){
+    var x = i % w, y = Math.floor(i / w);
+    var row = topDown ? h - 1 - y : y;
+    return (row * w + x) * 4;
+  }
+  function readPix(){
+    var o;
+    if (bpp === 1) { var v = b[p++]; o = [v, v, v, 255]; }
+    else if (bpp === 2) { var c = b[p] | (b[p + 1] << 8); p += 2; o = [((c >> 10) & 31) * 8, ((c >> 5) & 31) * 8, (c & 31) * 8, (c & 0x8000) ? 255 : 0]; }
+    else if (bpp === 3) { o = [b[p + 2], b[p + 1], b[p], 255]; p += 3; }
+    else { o = [b[p + 2], b[p + 1], b[p], b[p + 3]]; p += 4; }
+    return o;
+  }
+  var total = w * h, i = 0;
+  while (i < total) {
+    var c;
+    if (type === 10 || type === 11) {
+      var header = b[p++], count = (header & 0x7F) + 1;
+      if (header & 0x80) {
+        c = readPix();
+        for (var k = 0; k < count; k++) { var o2 = pos(i++); px[o2] = c[0]; px[o2 + 1] = c[1]; px[o2 + 2] = c[2]; px[o2 + 3] = c[3]; }
+      } else {
+        for (var k2 = 0; k2 < count; k2++) { c = readPix(); var o3 = pos(i++); px[o3] = c[0]; px[o3 + 1] = c[1]; px[o3 + 2] = c[2]; px[o3 + 3] = c[3]; }
+      }
+    } else {
+      c = readPix();
+      var o4 = pos(i++);
+      px[o4] = c[0]; px[o4 + 1] = c[1]; px[o4 + 2] = c[2]; px[o4 + 3] = c[3];
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodePcx(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  if (b[0] !== 0x0A) throw new Error("Not a PCX file.");
+  var xmin = dv.getUint16(4, true), ymin = dv.getUint16(6, true), xmax = dv.getUint16(8, true), ymax = dv.getUint16(10, true);
+  var w = xmax - xmin + 1, h = ymax - ymin + 1;
+  var bpp = b[3], planes = b[65], bytesPerLine = dv.getUint16(66, true);
+  if (!w || !h || w * h > 67108864) throw new Error("That PCX is too large.");
+  if (bpp !== 8) throw new Error("Only 8-bit PCX files are supported.");
+  if (planes !== 1 && planes !== 3) throw new Error("Only 1- and 3-plane PCX files are supported.");
+  var p = 128;
+  var raw = new Uint8Array(planes * bytesPerLine * h);
+  var o = 0;
+  while (o < raw.length && p < b.length) {
+    var c = b[p++];
+    if ((c & 0xC0) === 0xC0) {
+      var count = c & 0x3F, v = b[p++];
+      for (var k = 0; k < count && o < raw.length; k++) raw[o++] = v;
+    } else raw[o++] = c;
+  }
+  var px = new Uint8Array(w * h * 4);
+  var palette = null;
+  if (planes === 1) {
+    var palOff = b.length - 769;
+    if (palOff >= 0 && b[palOff] === 12) palette = b.subarray(palOff + 1);
+    else {
+      palette = new Uint8Array(768);
+      for (var g = 0; g < 256; g++) palette[g * 3] = palette[g * 3 + 1] = palette[g * 3 + 2] = g;
+    }
+  }
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var oo = (y * w + x) * 4;
+    if (planes === 3) {
+      var base = y * 3 * bytesPerLine + x;
+      px[oo] = raw[base]; px[oo + 1] = raw[base + bytesPerLine]; px[oo + 2] = raw[base + 2 * bytesPerLine]; px[oo + 3] = 255;
+    } else {
+      var idx = raw[y * bytesPerLine + x] * 3;
+      px[oo] = palette[idx]; px[oo + 1] = palette[idx + 1]; px[oo + 2] = palette[idx + 2]; px[oo + 3] = 255;
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+// ---------- gif output (omggif) ----------
+function canvasToGif(canvas){
+  return loadLib("GIF", SRC_OMGGIF, function(){ return !!(window.omggif || window.GifWriter); }).then(function(){
+    var lib = window.omggif || window;
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width, h = canvas.height;
+    var data = ctx.getImageData(0, 0, w, h).data;
+    // simple popularity palette over 15-bit color bins
+    var bins = Object.create(null);
+    for (var i = 0; i < data.length; i += 4) {
+      var key = (data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | (data[i + 2] >> 3);
+      bins[key] = (bins[key] || 0) + 1;
+    }
+    var keys = Object.keys(bins).sort(function(a, b){ return bins[b] - bins[a]; }).slice(0, 256);
+    var palette = keys.map(function(k){ k = +k; return ((k >> 10) & 31) << 3 | ((k >> 5) & 31) << 11 | (k & 31) << 19; });
+    var map = Object.create(null);
+    keys.forEach(function(k, idx){ map[k] = idx; });
+    if (!palette.length) { palette.push(0); map["0"] = 0; }
+    function nearest(r, g, bl){
+      var key = (r >> 3) << 10 | (g >> 3) << 5 | (bl >> 3);
+      if (map[key] !== undefined) return map[key];
+      var best = 0, bestD = 1e9;
+      for (var p = 0; p < keys.length; p++) {
+        var k = +keys[p];
+        var dr = r - (((k >> 10) & 31) << 3), dg = g - (((k >> 5) & 31) << 3), db = bl - ((k & 31) << 3);
+        var d = dr * dr + dg * dg + db * db;
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      return best;
+    }
+    var indexed = new Uint8Array(w * h);
+    for (var p2 = 0, j = 0; j < data.length; j += 4) {
+      if (data[j + 3] < 128) { indexed[p2++] = 0; continue; } // transparency -> palette slot 0
+      indexed[p2++] = nearest(data[j], data[j + 1], data[j + 2]);
+    }
+    var buf = new Uint8Array(w * h * 2 + 2048);
+    var gw = new lib.GifWriter(buf, w, h, { palette: palette });
+    gw.addFrame(0, 0, w, h, indexed, { transparent: 0, delay: 0 });
+    return new Blob([buf.slice(0, gw.end())], { type: "image/gif" });
+  });
+}
+
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
@@ -1742,6 +2132,7 @@ function targetsFor(ext){
   if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
   if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
   if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
+  if (FONT_PAIRS[ext]) return FONT_PAIRS[ext].slice();
   if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
   if (MODEL[ext]) return MODEL[ext].slice();
   if (["gcode","gco","gc","bgcode"].includes(ext)) return ["stl-rebuilt","inspect"];
@@ -1757,6 +2148,27 @@ function fmtSize(n){
 function loadDrawable(blob, ext){
   if (ext === "svg") blob = new Blob([blob], { type: "image/svg+xml" });
   if (ext === "avif") blob = new Blob([blob], { type: "image/avif" });
+  if (ext === "apng") blob = new Blob([blob], { type: "image/png" });
+  if (ext === "jfif") blob = new Blob([blob], { type: "image/jpeg" });
+  if (ext === "svgz") {
+    return loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; }).then(function(){ return blob.arrayBuffer(); }).then(function(ab){
+      var svg = window.pako.ungzip(new Uint8Array(ab));
+      return blobToImage(new Blob([svg], { type: "image/svg+xml" }));
+    });
+  }
+  if (ext === "cur") {
+    return blob.arrayBuffer().then(function(ab){
+      var b = new Uint8Array(ab);
+      var dv = new DataView(ab);
+      if (dv.getUint16(2, true) !== 2) throw new Error("Not a cursor file.");
+      dv.setUint16(2, 1, true); // CUR and ICO share a container; ICO renders in browsers
+      return blobToImage(new Blob([b], { type: "image/x-icon" }));
+    });
+  }
+  if (ext === "qoi") return blob.arrayBuffer().then(decodeQoi);
+  if (["ppm","pgm","pbm","pnm"].indexOf(ext) >= 0) return blob.arrayBuffer().then(decodePnm);
+  if (ext === "tga") return blob.arrayBuffer().then(decodeTga);
+  if (ext === "pcx") return blob.arrayBuffer().then(decodePcx);
   if (ext === "tif" || ext === "tiff") return tiffToCanvas(blob);
   if ((ext === "heic" || ext === "heif") && window.heic2any) {
     return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
@@ -1823,6 +2235,7 @@ function convertImage(file, ext, target){
       return canvasToBlob(canvas, "image/png").then(function(b){ return pngToIco(b, w); });
     }
     if (target === "bmp") return Promise.resolve(canvasToBmp(canvas));
+    if (target === "gif") return canvasToGif(canvas);
     var mime = target === "jpeg" ? "image/jpeg" : "image/" + target;
     var q = target === "png" ? undefined : 0.92;
     return canvasToBlob(canvas, mime, q);
@@ -2086,6 +2499,7 @@ function gcodeText(file, ext){
 
 // ---------- dispatch ----------
 async function convertFile(file, ext, target){
+  if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
   if (ARCHIVE_PAIRS[ext] && target === "extract") {
     if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
     if (ext === "tar") return extractTar(file, false);
@@ -2249,7 +2663,7 @@ function addFiles(fileList){
     sel.setAttribute("aria-label","Action for " + file.name);
     targets.forEach(function(t){
       var o = document.createElement("option");
-      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "extract" ? "Extract files" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "extract" ? "Extract files" : t === "sfnt" ? ".ttf/.otf (auto)" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
       sel.appendChild(o);
     });
     var btn = document.createElement("button");
@@ -2315,7 +2729,9 @@ function runItem(item){
         item.li.appendChild(a2);
       });
       item.status.className = "status ok";
-      item.status.textContent = "Extracted " + blob.multi.length + " file" + (blob.multi.length === 1 ? "" : "s") + " locally.";
+      item.status.textContent = blob.kind === "convert"
+        ? "Done. Converted locally."
+        : "Extracted " + blob.multi.length + " file" + (blob.multi.length === 1 ? "" : "s") + " locally.";
       item.done = true;
       return;
     }
@@ -2371,4 +2787,4 @@ window.__convert = {
 })();
 </script>
 </body>
-</html>
+  </html>
