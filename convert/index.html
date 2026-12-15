@@ -78,6 +78,7 @@
   .status.ok{color:var(--ok)}
   .status.err{color:var(--err)}
   #convertAll{margin-top:4px;width:100%;padding:12px;font-size:16px}
+  #zipAll{margin-top:8px;width:100%;padding:12px;font-size:16px}
   .inspect-panel{
     flex:1 1 100%;
     border-top:1px dashed var(--line);
@@ -143,6 +144,7 @@
 
   <ul id="list"></ul>
   <button id="convertAll" class="go" hidden>Process all</button>
+  <button id="zipAll" class="go" hidden>Bundle all as .zip</button>
 
   <h2>What works here</h2>
   <div class="grid">
@@ -155,16 +157,20 @@
       <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A<br><b>Out:</b> WAV, MP3</div>
     </details>
     <details class="card">
-      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF</div>
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, XML, XLSX<br><b>Out:</b> CSV, TSV, JSON, YAML, XML, XLSX</div>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX</div>
     </details>
     <details class="card">
-      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> SRT, WebVTT, ASS/SSA<br><b>Out:</b> SRT, WebVTT</div>
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> SRT, WebVTT, ASS/SSA, LRC, SBV, MicroDVD SUB<br><b>Out:</b> SRT, WebVTT</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9 h18 M10 4 v5 h4 V4"/></svg>Archives<span class="chev">&#9656;</span></summary>
+      <div class="body">Extract ZIP, JAR, APK, CBZ, TAR and gzipped TAR (tgz / tar.gz) into their files. Drop two or more files and a "Bundle all as .zip" button appears.</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
@@ -182,7 +188,9 @@
     <li>JPEG and BMP output flatten transparency onto white. AVIF input works where the browser can decode it (most current browsers).</li>
     <li>Spreadsheets convert the first sheet, values only (no formulas, styling or charts). Excel files are limited to 24 MB, PDFs to 48 MB.</li>
     <li>XML to JSON preserves attributes under "@attributes"; JSON to XML renames invalid tag names to "item". YAML and JSON conversions keep data, not comments.</li>
-    <li>Subtitle conversion keeps text and timing, not styling or positioning.</li>
+    <li>Subtitle and lyric conversion keeps text and timing, not styling or positioning. LRC cues get each next line's time as their end; the last line gets three seconds. MicroDVD assumes 25 fps unless the file declares one.</li>
+    <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. RAR, 7z, tar.bz2 and tar.xz are not supported yet. Extracted files keep their folder paths in their names.</li>
+    <li>Word, OpenDocument, PowerPoint, EPUB and FB2 input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
     <li>HEIC works on devices that can decode it here; very large HEIC files can take a few seconds.</li>
     <li>JSON to CSV needs a flat array of objects (a list of rows).</li>
@@ -959,8 +967,12 @@ var DATA_PAIRS = { __proto__:null,
   yml:  ["json"],
   xml:  ["json"]
 };
-var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"] };
+var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
 var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json"] };
+var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"] };
+var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"] };
+DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
+DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
 var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"] };
 
 // ---------- batch 1: subtitles, xml/json, yaml, rtf, bmp, tiff, avif, pdf-in, xlsx ----------
@@ -1353,7 +1365,372 @@ function tableToXlsx(file, ext){
   });
 }
 
+// ---------- batch 2: archives (zip/tar/tgz), office docs (docx/odt/epub/pptx/fb2), more subtitles, more data ----------
+var SRC_JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+var SRC_PAKO = "https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js";
+
+// ---------- tar parsing (ustar + gnu longname) ----------
+function parseTar(bytes){
+  var files = [], pos = 0, longName = null;
+  function octal(arr, off, len){
+    var s = "";
+    for (var i = 0; i < len; i++) { var c = arr[off + i]; if (c === 0 || c === 32) { if (s) break; continue; } s += String.fromCharCode(c); }
+    return s ? parseInt(s, 8) : 0;
+  }
+  function str(arr, off, len){
+    var s = "";
+    for (var i = 0; i < len && arr[off + i] !== 0; i++) s += String.fromCharCode(arr[off + i]);
+    return s;
+  }
+  while (pos + 512 <= bytes.length) {
+    if (bytes[pos] === 0 && bytes[pos + 1] === 0) break; // zero block = end
+    var name = str(bytes, pos, 100);
+    var size = octal(bytes, pos + 124, 12);
+    var type = String.fromCharCode(bytes[pos + 156]);
+    var prefix = str(bytes, pos + 345, 155);
+    if (prefix) name = prefix + "/" + name;
+    var bodyStart = pos + 512;
+    if (bodyStart + size > bytes.length) throw new Error("Truncated tar archive.");
+    if (type === "L") { // GNU longname: applies to next entry
+      longName = new TextDecoder().decode(bytes.subarray(bodyStart, bodyStart + size)).replace(/\0+$/, "");
+    } else if (type === "0" || type === "\0" || type === "") {
+      files.push({ name: longName || name, data: bytes.slice(bodyStart, bodyStart + size) });
+      longName = null;
+    } else {
+      longName = null; // directories, links, pax headers: skip
+    }
+    pos = bodyStart + Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+
+// ---------- archive extraction ----------
+var ARCHIVE_MAX_FILE = 64 * 1024 * 1024;      // compressed input cap
+var ARCHIVE_MAX_TOTAL = 192 * 1024 * 1024;    // decompressed total cap
+var ARCHIVE_MAX_COUNT = 200;
+
+function extractFiles(entries){
+  var out = [], total = 0;
+  entries.sort(function(a, b){ return a.name < b.name ? -1 : 1; });
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    if (!e.name || /\/$/.test(e.name) || e.name.indexOf("__MACOSX/") === 0) continue;
+    total += e.data.length;
+    if (out.length >= ARCHIVE_MAX_COUNT) throw new Error("More than " + ARCHIVE_MAX_COUNT + " files inside; only the first " + ARCHIVE_MAX_COUNT + " would be safe to extract here.");
+    if (total > ARCHIVE_MAX_TOTAL) throw new Error("The archive unpacks to more than 192 MB; too big for an in-browser extract.");
+    var clean = e.name.split("/").map(function(p){ return p.replace(/[\\/:*?"<>|]/g, "_"); }).join("/");
+    out.push({ name: clean, blob: new Blob([e.data]) });
+  }
+  if (!out.length) throw new Error("No files found in that archive.");
+  return out;
+}
+
+function extractZip(file){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var entries = [];
+    zip.forEach(function(rel, entry){
+      if (!entry.dir) entries.push(entry);
+    });
+    return Promise.all(entries.map(function(e){
+      return e.async("uint8array").then(function(d){ return { name: e.name, data: d }; });
+    })).then(function(list){ return { multi: extractFiles(list), kind: "extract" }; });
+  });
+}
+
+function extractTar(file, gzipped){
+  var work = gzipped
+    ? loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+        try { return window.pako.ungzip(new Uint8Array(ab)); }
+        catch (e) { throw new Error("That gzip stream could not be decompressed."); }
+      })
+    : file.arrayBuffer().then(function(ab){ return new Uint8Array(ab); });
+  return work.then(function(bytes){
+    return { multi: extractFiles(parseTar(bytes)), kind: "extract" };
+  });
+}
+
+// ---------- zip creation ----------
+function bundleZip(files){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    var zip = new window.JSZip();
+    var seen = {};
+    files.forEach(function(f){
+      var name = f.name || "file";
+      if (seen[name]) {
+        var base = name.replace(/(\.[^.]*)?$/, ""), ext = (name.match(/\.[^.]*$/) || [""])[0], i = 2;
+        while (seen[base + "-" + i + ext]) i++;
+        name = base + "-" + i + ext;
+      }
+      seen[name] = true;
+      zip.file(name, f);
+    });
+    return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  });
+}
+
+// ---------- office docs -> txt (via JSZip + XML) ----------
+function xmlDoc(text){
+  var doc = new DOMParser().parseFromString(text, "text/xml");
+  if (doc.querySelector("parsererror")) throw new Error("That document's XML could not be parsed.");
+  return doc;
+}
+function tagText(el, ns, tag){
+  // collect text of descendant nodes named ns:tag (or local-name match)
+  var out = "";
+  var all = el.getElementsByTagNameNS("*", tag);
+  for (var i = 0; i < all.length; i++) out += all[i].textContent;
+  return out;
+}
+function parasOf(doc, tagNames){
+  var paras = [];
+  function walk(node){
+    if (node.nodeType !== 1) return;
+    if (tagNames.indexOf(node.localName) >= 0) {
+      var t = node.textContent.replace(/\s+/g, " ").trim();
+      if (t) paras.push(t);
+      return;
+    }
+    for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+  }
+  walk(doc.documentElement);
+  return paras;
+}
+function docxToTxt(zip){
+  var f = zip.file("word/document.xml");
+  if (!f) throw new Error("Not a Word document (word/document.xml missing).");
+  return f.async("text").then(function(text){
+    var paras = parasOf(xmlDoc(text), ["p"]);
+    if (!paras.length) throw new Error("No text found in that document.");
+    return paras.join("\n\n") + "\n";
+  });
+}
+function odtToTxt(zip){
+  var f = zip.file("content.xml");
+  if (!f) throw new Error("Not an OpenDocument text file (content.xml missing).");
+  return f.async("text").then(function(text){
+    var paras = parasOf(xmlDoc(text), ["p", "h"]);
+    if (!paras.length) throw new Error("No text found in that document.");
+    return paras.join("\n\n") + "\n";
+  });
+}
+function pptxToTxt(zip){
+  var names = Object.keys(zip.files).filter(function(n){
+    return /^ppt\/slides\/slide\d+\.xml$/.test(n);
+  }).sort(function(a, b){
+    return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10);
+  });
+  if (!names.length) throw new Error("Not a PowerPoint file (no slides found).");
+  return Promise.all(names.map(function(n){ return zip.file(n).async("text"); })).then(function(texts){
+    return texts.map(function(text, i){
+      var paras = parasOf(xmlDoc(text), ["p"]);
+      return "Slide " + (i + 1) + "\n" + paras.join("\n");
+    }).join("\n\n") + "\n";
+  });
+}
+function epubToTxt(zip){
+  var container = zip.file("META-INF/container.xml");
+  if (!container) throw new Error("Not an EPUB (container.xml missing).");
+  return container.async("text").then(function(c){
+    var cdoc = xmlDoc(c);
+    var roots = cdoc.getElementsByTagNameNS("*", "rootfile");
+    if (!roots.length) throw new Error("Not an EPUB (no rootfile).");
+    var opfPath = roots[0].getAttribute("full-path");
+    var opf = zip.file(opfPath);
+    if (!opf) throw new Error("Not an EPUB (package file missing).");
+    var base = opfPath.replace(/[^/]*$/, "");
+    return opf.async("text").then(function(o){
+      var odoc = xmlDoc(o);
+      var manifest = {};
+      var items = odoc.getElementsByTagNameNS("*", "item");
+      for (var i = 0; i < items.length; i++) manifest[items[i].getAttribute("id")] = items[i].getAttribute("href");
+      var title = "";
+      var t = odoc.getElementsByTagNameNS("*", "title");
+      if (t.length) title = t[0].textContent.trim();
+      var refs = odoc.getElementsByTagNameNS("*", "itemref");
+      var paths = [];
+      for (var r = 0; r < refs.length; r++) {
+        var href = manifest[refs[r].getAttribute("idref")];
+        if (href) paths.push(base + href);
+      }
+      if (!paths.length) throw new Error("That EPUB has no readable chapters.");
+      return Promise.all(paths.map(function(p){
+        var f = zip.file(p);
+        return f ? f.async("text") : Promise.resolve("");
+      })).then(function(chapters){
+        var body = chapters.map(function(ch){
+          try {
+            var d = new DOMParser().parseFromString(ch, "text/html");
+            return (d.body ? d.body.textContent : "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
+          } catch (e) { return ""; }
+        }).filter(function(s){ return s; }).join("\n\n");
+        if (!body) throw new Error("No readable text found in that EPUB.");
+        return (title ? title + "\n\n" : "") + body + "\n";
+      });
+    });
+  });
+}
+function officeToTxt(file, ext){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("Office documents are limited to 48 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var p = ext === "docx" ? docxToTxt(zip) : ext === "odt" ? odtToTxt(zip) : ext === "pptx" ? pptxToTxt(zip) : epubToTxt(zip);
+    return p.then(function(txt){ return new Blob([txt], { type: "text/plain" }); });
+  }, function(){ throw new Error("That file is not a readable " + ext.toUpperCase() + " (it should be a ZIP-based document)."); });
+}
+function fb2ToTxt(file){
+  return file.text().then(function(text){
+    var doc = xmlDoc(text);
+    var title = tagText(doc, null, "book-title");
+    var paras = parasOf(doc, ["p"]);
+    if (!paras.length) throw new Error("No text found in that FB2 book.");
+    return new Blob([(title ? title + "\n\n" : "") + paras.join("\n\n") + "\n"], { type: "text/plain" });
+  });
+}
+
+// ---------- more subtitles: lrc, sbv, microdvd sub ----------
+function lrcToCues(text){
+  var cues = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^\[(\d+):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/.exec(line.trim());
+    if (!m) return;
+    var ms = (+m[1]) * 60000 + (+m[2]) * 1000 + (m[3] ? +m[3].padEnd(3, "0") : 0);
+    if (m[4]) cues.push({ start: ms, body: m[4] });
+  });
+  cues.sort(function(a, b){ return a.start - b.start; });
+  if (!cues.length) throw new Error("No timed lyrics found. LRC lines look like: [01:23.45] words");
+  cues.forEach(function(c, i){
+    c.end = i + 1 < cues.length ? cues[i + 1].start : c.start + 3000;
+  });
+  return cues;
+}
+function sbvToCues(text){
+  var cues = [];
+  subBlocks(text).forEach(function(block){
+    var lines = block.split("\n");
+    var m = /^(\d+):(\d{2}):(\d{2})\.(\d{3}),(\d+):(\d{2}):(\d{2})\.(\d{3})$/.exec(lines[0].trim());
+    if (!m) return;
+    var st = ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000 + (+m[4]);
+    var en = ((+m[5]) * 3600 + (+m[6]) * 60 + (+m[7])) * 1000 + (+m[8]);
+    var body = lines.slice(1).join("\n").trim();
+    if (body) cues.push({ start: st, end: en, body: body });
+  });
+  if (!cues.length) throw new Error("No SBV cues found. SBV cues look like: 0:01:00.000,0:01:02.000");
+  return cues;
+}
+function microdvdToCues(text){
+  var fps = 25, cues = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^\{(\d+)\}\{(\d*)\}(.*)$/.exec(line.trim());
+    if (!m) return;
+    var st = +m[1], en = m[2] ? +m[2] : st + 50;
+    if (st === 1 && /^\d+(\.\d+)?$/.test(m[3].trim())) { fps = parseFloat(m[3]); return; } // fps declaration line
+    var body = m[3].split("|").join("\n").replace(/\{[^}]*\}/g, "").trim();
+    if (body) cues.push({ start: Math.round(st / fps * 1000), end: Math.round(en / fps * 1000), body: body });
+  });
+  if (!cues.length) throw new Error("No MicroDVD cues found. They look like: {100}{150} words");
+  return cues;
+}
+function cuesToSrt(cues){
+  return cues.map(function(c, i){
+    return (i + 1) + "\n" + msToSrtTime(c.start) + " --> " + msToSrtTime(c.end) + "\n" + c.body;
+  }).join("\n\n") + "\n";
+}
+
+// ---------- more data: toml (via smol-toml), ini, jsonl, plist ----------
+var SRC_TOML = "https://cdn.jsdelivr.net/npm/smol-toml@1.3.1/+esm";
+function convertToml(file, ext, target){
+  if (!_libCache.toml) _libCache.toml = import(SRC_TOML).catch(function(){
+    delete _libCache.toml;
+    throw new Error("Could not load the TOML library. Check your connection and try again.");
+  });
+  return _libCache.toml.then(function(lib){
+    return file.text().then(function(text){
+      if (target === "json") return new Blob([JSON.stringify(lib.parse(text), null, 2) + "\n"], { type: "application/json" });
+      return new Blob([lib.stringify(JSON.parse(text))], { type: "text/plain" });
+    });
+  });
+}
+function iniToJson(text){
+  var root = Object.create(null), cur = root;
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var t = line.trim();
+    if (!t || t[0] === ";" || t[0] === "#") return;
+    var s = /^\[(.*)\]$/.exec(t);
+    if (s) { cur = root[s[1].trim()] = Object.create(null); return; }
+    var kv = /^([^=:]+)[=:](.*)$/.exec(t);
+    if (kv) cur[kv[1].trim()] = kv[2].trim();
+  });
+  return JSON.stringify(root, null, 2) + "\n";
+}
+function jsonToIni(text){
+  var data = JSON.parse(text);
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON to INI needs an object at the top level.");
+  var scalars = [], sections = [];
+  Object.keys(data).forEach(function(k){
+    var v = data[k];
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+      var sec = ["[" + k + "]"];
+      Object.keys(v).forEach(function(k2){ sec.push(k2 + "=" + (v[k2] === null ? "" : String(v[k2]))); });
+      sections.push(sec.join("\n"));
+    } else if (!Array.isArray(v)) scalars.push(k + "=" + (v === null ? "" : String(v)));
+  });
+  return scalars.concat(sections).join("\n\n") + "\n";
+}
+function jsonlToJson(text){
+  var arr = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line, i){
+    if (!line.trim()) return;
+    try { arr.push(JSON.parse(line)); }
+    catch (e) { throw new Error("Line " + (i + 1) + " is not valid JSON."); }
+  });
+  if (!arr.length) throw new Error("Empty JSONL file.");
+  return JSON.stringify(arr, null, 2) + "\n";
+}
+function jsonToJsonl(text){
+  var data = JSON.parse(text);
+  if (!Array.isArray(data)) throw new Error("JSON to JSONL needs an array at the top level.");
+  return data.map(function(d){ return JSON.stringify(d); }).join("\n") + "\n";
+}
+function plistToJson(text){
+  var doc = xmlDoc(text);
+  function val(el){
+    switch (el.localName) {
+      case "dict": {
+        var o = Object.create(null);
+        var kids = []; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 1) kids.push(el.childNodes[i]);
+        for (var k = 0; k + 1 < kids.length; k += 2) o[kids[k].textContent] = val(kids[k + 1]);
+        return o;
+      }
+      case "array": {
+        var a = []; for (var j = 0; j < el.childNodes.length; j++) if (el.childNodes[j].nodeType === 1) a.push(val(el.childNodes[j]));
+        return a;
+      }
+      case "string": case "data": case "date": return el.textContent;
+      case "integer": return parseInt(el.textContent, 10);
+      case "real": return parseFloat(el.textContent);
+      case "true": return true;
+      case "false": return false;
+      default: return el.textContent;
+    }
+  }
+  var plist = doc.getElementsByTagNameNS("*", "plist")[0];
+  if (!plist) throw new Error("Not a plist file.");
+  var first = null;
+  for (var i = 0; i < plist.childNodes.length; i++) if (plist.childNodes[i].nodeType === 1) { first = plist.childNodes[i]; break; }
+  if (!first) throw new Error("Empty plist.");
+  return JSON.stringify(val(first), null, 2) + "\n";
+}
+
 function extOf(name){
+  var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
+  if (compound) return "tar." + compound[1].toLowerCase();
   var m = /\.([a-z0-9]+)$/i.exec(name || "");
   return m ? m[1].toLowerCase() : "";
 }
@@ -1364,6 +1741,8 @@ function targetsFor(ext){
   if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
   if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
   if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
+  if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
+  if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
   if (MODEL[ext]) return MODEL[ext].slice();
   if (["gcode","gco","gc","bgcode"].includes(ext)) return ["stl-rebuilt","inspect"];
   return [];
@@ -1707,7 +2086,29 @@ function gcodeText(file, ext){
 
 // ---------- dispatch ----------
 async function convertFile(file, ext, target){
-  if (SUB_PAIRS[ext] && SUB_PAIRS[ext].indexOf(target) >= 0) return convertSubtitle(file, ext, target);
+  if (ARCHIVE_PAIRS[ext] && target === "extract") {
+    if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
+    if (ext === "tar") return extractTar(file, false);
+    if (ext === "tgz" || ext === "tar.gz") return extractTar(file, true);
+    return extractZip(file);
+  }
+  if (OFFICE_PAIRS[ext] && target === "txt") return ext === "fb2" ? fb2ToTxt(file) : officeToTxt(file, ext);
+  if (SUB_PAIRS[ext] && SUB_PAIRS[ext].indexOf(target) >= 0) {
+    if (ext === "lrc" || ext === "sbv" || ext === "sub") {
+      return file.text().then(function(text){
+        var cues = ext === "lrc" ? lrcToCues(text) : ext === "sbv" ? sbvToCues(text) : microdvdToCues(text);
+        var srt = cuesToSrt(cues);
+        return new Blob([target === "vtt" ? srtToVtt(srt) : srt], { type: target === "vtt" ? "text/vtt" : "text/plain" });
+      });
+    }
+    return convertSubtitle(file, ext, target);
+  }
+  if (ext === "toml" || (ext === "json" && target === "toml")) return convertToml(file, ext, target);
+  if (ext === "ini" && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
+  if (ext === "json" && target === "ini") return file.text().then(function(t){ return new Blob([jsonToIni(t)], { type: "text/plain" }); });
+  if ((ext === "jsonl" || ext === "ndjson") && target === "json") return file.text().then(function(t){ return new Blob([jsonlToJson(t)], { type: "application/json" }); });
+  if (ext === "json" && target === "jsonl") return file.text().then(function(t){ return new Blob([jsonToJsonl(t)], { type: "application/json" }); });
+  if (ext === "plist" && target === "json") return file.text().then(function(t){ return new Blob([plistToJson(t)], { type: "application/json" }); });
   if (ext === "yaml" || ext === "yml" || (ext === "json" && target === "yaml")) return convertYaml(file, ext, target);
   if ((ext === "xml" && target === "json") || (ext === "json" && target === "xml")) {
     const t = await file.text();
@@ -1848,11 +2249,11 @@ function addFiles(fileList){
     sel.setAttribute("aria-label","Action for " + file.name);
     targets.forEach(function(t){
       var o = document.createElement("option");
-      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "extract" ? "Extract files" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
       sel.appendChild(o);
     });
     var btn = document.createElement("button");
-    btn.className = "go"; btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
+    btn.className = "go"; btn.textContent = sel.value === "inspect" ? "Preview" : sel.value === "extract" ? "Extract" : "Convert";
     li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
     list.appendChild(li);
 
@@ -1860,15 +2261,35 @@ function addFiles(fileList){
     items.push(item);
     btn.addEventListener("click", function(){ runItem(item); });
     sel.addEventListener("change", function(){
-      btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
+      btn.textContent = sel.value === "inspect" ? "Preview" : sel.value === "extract" ? "Extract" : "Convert";
       item.done=false; convertAllBtn.hidden=false;
-      const old=li.querySelector("a.dl"), preview=li.querySelector(".inspect-panel");
-      if(old){URL.revokeObjectURL(old.href);old.remove();} if(preview)preview.remove();
+      li.querySelectorAll("a.dl").forEach(function(old){ URL.revokeObjectURL(old.href); old.remove(); });
+      const preview=li.querySelector(".inspect-panel");
+      if(preview)preview.remove();
       status.className="status"; status.textContent="";
+      updateZipAll();
     });
   });
   convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+  updateZipAll();
 }
+
+var zipAllBtn = document.getElementById("zipAll");
+function updateZipAll(){
+  zipAllBtn.hidden = items.length < 2;
+}
+zipAllBtn.addEventListener("click", function(){
+  zipAllBtn.disabled = true;
+  bundleZip(items.map(function(it){ return it.file; })).then(function(blob){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "bundle.zip";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(err){
+    alert(err && err.message ? err.message : "Could not build the zip.");
+  }).finally(function(){ zipAllBtn.disabled = false; });
+});
 
 function runItem(item){
   var target = item.sel.value;
@@ -1877,8 +2298,7 @@ function runItem(item){
   item.sel.disabled = true;
   item.status.className = "status";
   item.status.textContent = "Working\u2026";
-  var old = item.li.querySelector("a.dl");
-  if (old) { URL.revokeObjectURL(old.href); old.remove(); }
+  item.li.querySelectorAll("a.dl").forEach(function(old){ URL.revokeObjectURL(old.href); old.remove(); });
   if (target === "inspect") return Promise.resolve().then(function(){
     if (item.file.size > 24*1024*1024) throw new Error("G-code files are limited to 24 MB.");
     return gcodeText(item.file, item.ext);
@@ -1886,6 +2306,19 @@ function runItem(item){
     renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
   }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
   return convertFile(item.file, item.ext, target).then(function(blob){
+    if (blob && blob.multi) {
+      blob.multi.forEach(function(f){
+        var url2 = URL.createObjectURL(f.blob);
+        var a2 = document.createElement("a");
+        a2.href = url2; a2.download = f.name;
+        a2.className = "dl"; a2.textContent = "Download " + f.name + " (" + fmtSize(f.blob.size) + ")";
+        item.li.appendChild(a2);
+      });
+      item.status.className = "status ok";
+      item.status.textContent = "Extracted " + blob.multi.length + " file" + (blob.multi.length === 1 ? "" : "s") + " locally.";
+      item.done = true;
+      return;
+    }
     var outName = item.file.name.replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
