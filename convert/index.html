@@ -3552,6 +3552,14 @@ function convertText(file, ext, target){
     if (ext === "txt" && target === "md") return new Blob([text], { type: "text/markdown" });
     if (ext === "txt" && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
     if ((ext === "html" || ext === "htm") && target === "txt") return new Blob([htmlToTxt(text)], { type: "text/plain" });
+    if (DOC_PAIRS[ext] && DOC_PAIRS[ext].indexOf(target) >= 0) {
+      if (target === "pdf") return textToPdf(text, base);
+      if (target === "rtf") return new Blob([txtToRtf(text)], { type: "application/rtf" });
+      if (target === "md") return new Blob([text], { type: "text/markdown" });
+      if (target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+      if (target === "txt") return new Blob([text], { type: "text/plain" });
+      if (target === "docx") return txtToDocx(text);
+    }
     throw new Error("That conversion pair is not supported.");
   });
 }
@@ -3694,6 +3702,12 @@ function lz4BlockDecompress(src){
     for (var k = 0; k < ml; k++) out.push(out[start + k]);
   }
   return Uint8Array.from(out);
+}
+function extractLz4(file){
+  return file.arrayBuffer().then(function(ab){
+    var out = lz4FrameDecompress(new Uint8Array(ab));
+    return { multi: [{ name: file.name.replace(/\.lz4$/i, "") || "file", blob: new Blob([out]) }], kind: "extract" };
+  });
 }
 function lz4FrameDecompress(b){
   var dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -4222,6 +4236,7 @@ async function convertFile(file, ext, target){
     if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
     if (ext === "tar") return extractTar(file, false);
     if (ext === "tgz" || ext === "tar.gz") return extractTar(file, true);
+    if (ext === "lz4") return extractLz4(file);
     return extractZip(file);
   }
   if (OFFICE_PAIRS[ext] && target === "txt") {
@@ -4318,13 +4333,6 @@ async function convertFile(file, ext, target){
   }
   if (ext === "bson" && target === "json") {
     return file.arrayBuffer().then(function(ab){ return new Blob([JSON.stringify(bsonDecode(ab), null, 2) + "\n"], { type: "application/json" }); });
-  }
-  if (ext === "lz4" && target === "extract") {
-    if (file.size > 64*1024*1024) throw new Error("Archives are limited to 64 MB.");
-    return file.arrayBuffer().then(function(ab){
-      var out = lz4FrameDecompress(new Uint8Array(ab));
-      return { multi: [{ name: file.name.replace(/\.lz4$/i, "") || "file", blob: new Blob([out]) }], kind: "extract" };
-    });
   }
   if (ext === "topojson" && target === "geojson") return file.text().then(function(t){ return new Blob([topojsonToGeojson(JSON.parse(t))], { type: "application/geo+json" }); });
   if (ext === "osm" && target === "geojson") return file.text().then(function(t){ return new Blob([osmToGeojson(t)], { type: "application/geo+json" }); });
@@ -4578,4 +4586,4 @@ window.__convert = {
 })();
 </script>
 </body>
-  </html>
+          </html>
