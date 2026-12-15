@@ -2126,59 +2126,71 @@ function canvasToGif(canvas){
   });
 }
 
-// ---------- batch 4: audio/video conversion via ffmpeg.wasm (lazy, single-thread core) ----------
-var SRC_FFMPEG = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/+esm";
-var SRC_FFMPEG_CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
+// ---------- batch 4: audio/video conversion via ffmpeg.wasm (lazy, single-thread core, main thread) ----------
+var SRC_FFCORE_JS = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js";
+var SRC_FFCORE_WASM = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm";
 var FF_MAX = 25 * 1024 * 1024;
 
 var AUDIO_FF_IN = ["aiff","aif","amr","ape","au","caf","mp2","m4b","ac3","dts","voc","wv","mka","opus","spx"];
 var VIDEO_FF_IN = ["mp4","mov","mkv","avi","webm","flv","wmv","m4v","3gp","mpg","mpeg","vob","ogv","ts","mts","m2ts"];
 
-var _ffmpeg = null, _ffmpegLoading = null;
+var _ffcore = null, _ffLoading = null;
 function ffmpegReady(onStatus){
-  if (_ffmpeg) return Promise.resolve(_ffmpeg);
-  if (_ffmpegLoading) return _ffmpegLoading;
-  if (onStatus) onStatus("Loading the audio/video engine (one-time, about 30 MB)…");
-  _ffmpegLoading = import(SRC_FFMPEG).then(function(mod){
-    var ffmpeg = new mod.FFmpeg();
-    return ffmpeg.load({
-      coreURL: SRC_FFMPEG_CORE + "/ffmpeg-core.js",
-      wasmURL: SRC_FFMPEG_CORE + "/ffmpeg-core.wasm"
-    }).then(function(){ return (_ffmpeg = ffmpeg); });
+  if (_ffcore) return Promise.resolve(_ffcore);
+  if (_ffLoading) return _ffLoading;
+  if (onStatus) onStatus("Loading the audio/video engine (one-time, about 30 MB)\u2026");
+  _ffLoading = Promise.all([
+    fetch(SRC_FFCORE_JS).then(function(r){ if (!r.ok) throw new Error("bad core"); return r.text(); }),
+    fetch(SRC_FFCORE_WASM).then(function(r){ if (!r.ok) throw new Error("bad wasm"); return r.arrayBuffer(); })
+  ]).then(function(parts){
+    return new Promise(function(res, rej){
+      var s = document.createElement("script");
+      s.src = URL.createObjectURL(new Blob([parts[0]], { type: "text/javascript" }));
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    }).then(function(){
+      return window.createFFmpegCore({ wasmBinary: new Uint8Array(parts[1]) });
+    });
+  }).then(function(core){
+    return (_ffcore = core);
   }).catch(function(e){
-    _ffmpegLoading = null;
+    _ffLoading = null;
     throw new Error("Could not load the audio/video engine. Check your connection and try again.");
   });
-  return _ffmpegLoading;
+  return _ffLoading;
 }
 
 function ffmpegConvert(file, target, inExt, onStatus){
   if (file.size > FF_MAX) return Promise.reject(new Error("Audio and video files are limited to 25 MB for on-device conversion."));
-  return ffmpegReady(onStatus).then(function(ffmpeg){
-    return file.arrayBuffer().then(function(ab){
-      var inName = "input." + inExt;
-      var outName = "output." + target;
-      return ffmpeg.writeFile(inName, new Uint8Array(ab)).then(function(){
-        if (onStatus) onStatus("Converting on this device…");
-        var args;
-        if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
-        else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
-        else if (target === "opus") args = ["-i", inName, "-vn", "-codec:a", "libopus", "-b:a", "160k", outName];
-        else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
-        else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
-        else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
-        else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
-        return ffmpeg.exec(args).then(function(code){
-          if (code !== 0) throw new Error("That file could not be converted (the engine rejected it).");
-          return ffmpeg.readFile(outName);
-        });
-      }).then(function(data){
-        var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
-        return new Blob([data.buffer ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data], { type: mimes[target] || "application/octet-stream" });
-      }).finally(function(){
-        ffmpeg.deleteFile(inName).catch(function(){});
-        ffmpeg.deleteFile("output." + target).catch(function(){});
-      });
+  return ffmpegReady(onStatus).then(function(core){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var core = _ffcore;
+    var inName = "input." + inExt;
+    var outName = "output." + target;
+    core.FS.writeFile(inName, new Uint8Array(ab));
+    if (onStatus) onStatus("Converting on this device. The page may pause while it works\u2026");
+    // Let the status paint before the engine blocks the tab.
+    return new Promise(function(r){ setTimeout(r, 80); }).then(function(){
+      var args;
+      if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
+      else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
+      else if (target === "opus") args = ["-i", inName, "-vn", "-codec:a", "libopus", "-b:a", "160k", outName];
+      else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
+      else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
+      else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
+      else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
+      var code = core.exec.apply(core, args);
+      try { core.FS.unlink(inName); } catch (e) {}
+      var data = null;
+      if (code === 0) {
+        try { data = core.FS.readFile(outName); } catch (e) { data = null; }
+        try { core.FS.unlink(outName); } catch (e2) {}
+      }
+      try { core.reset(); } catch (e3) {}
+      if (code !== 0 || !data || !data.length) throw new Error("That file could not be converted (the engine rejected it).");
+      var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
+      return new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)], { type: mimes[target] || "application/octet-stream" });
     });
   });
 }
@@ -2877,4 +2889,4 @@ window.__convert = {
 })();
 </script>
 </body>
-  </html>
+ </html>
