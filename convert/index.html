@@ -162,11 +162,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF</div>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2, XPS<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from TXT/Markdown)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX</div>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX, ODS, VCF (contacts), ICS (calendar)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX, ODS</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
@@ -182,7 +182,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
-      <div class="body">STL (binary or ASCII), OBJ, PLY and OFF meshes, converted between formats or rewritten as binary/ASCII STL. G-code (.gcode, .gco, .gc) and Prusa binary .bgcode become a rebuilt-path STL or a layer preview.</div>
+      <div class="body">STL (binary or ASCII), OBJ, PLY, OFF, 3MF, COLLADA (dae) and glTF/GLB meshes, converted between formats or rewritten as binary/ASCII STL. G-code (.gcode, .gco, .gc) and Prusa binary .bgcode become a rebuilt-path STL or a layer preview.</div>
     </details>
   </div>
 
@@ -199,7 +199,8 @@
     <li>XML to JSON preserves attributes under "@attributes"; JSON to XML renames invalid tag names to "item". YAML and JSON conversions keep data, not comments.</li>
     <li>Subtitle and lyric conversion keeps text and timing, not styling or positioning. LRC cues get each next line's time as their end; the last line gets three seconds. MicroDVD assumes 25 fps unless the file declares one.</li>
     <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. RAR, 7z, tar.bz2 and tar.xz are not supported yet. Extracted files keep their folder paths in their names.</li>
-    <li>Word, OpenDocument, PowerPoint, EPUB and FB2 input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order.</li>
+    <li>Word, OpenDocument, PowerPoint, EPUB, FB2 and XPS input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order. DOCX output keeps text and simple headings/lists only.</li>
+    <li>3MF, COLLADA and glTF meshes convert geometry only (no materials, textures or scene hierarchy; glTF node transforms are applied). COLLADA input supports plain triangle meshes. glTF input needs a GLB or an embedded buffer, not external .bin files.</li>
     <li>Font conversion repackages the same font data: TTF and OTF become WOFF, WOFF and plain EOT become TTF or OTF (whichever flavor is inside), and TTC collections split into separate fonts. It does not convert between TrueType and OpenType outlines. Compressed or obfuscated EOT, and WOFF2, are not supported yet.</li>
     <li>QOI, PPM/PGM/PBM, TGA and PCX images decode on-device to PNG and friends. GIF output is a still image with a 256-color palette, so gradients get simpler.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
@@ -970,6 +971,7 @@ var DOC_PAIRS = { __proto__:null,
   rtf:  ["txt"],
   pdf:  ["txt"]
 };
+DOC_PAIRS.txt.push("docx"); DOC_PAIRS.md.push("docx"); DOC_PAIRS.markdown.push("docx");
 var DATA_PAIRS = { __proto__:null,
   csv:  ["json","tsv","xlsx"],
   tsv:  ["csv","json","xlsx"],
@@ -979,13 +981,15 @@ var DATA_PAIRS = { __proto__:null,
   xml:  ["json"]
 };
 var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
-var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json"] };
+var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json","ods"], ods:["csv","tsv","json","xlsx"] };
 var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"] };
 var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], eot:["sfnt"], ttc:["extract"] };
-var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"] };
+var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
+var CARD_PAIRS = { __proto__:null, vcf:["csv"], ics:["csv"] };
 DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
-var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"] };
+var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
+var MODEL_ASYNC = { __proto__:null, "3mf":1, dae:1, glb:1, gltf:1 };
 
 // ---------- batch 1: subtitles, xml/json, yaml, rtf, bmp, tiff, avif, pdf-in, xlsx ----------
 
@@ -1356,7 +1360,8 @@ function sheetToOut(file, target){
     return new Blob([JSON.stringify(rows, null, 2) + "\n"], { type: "application/json" });
   });
 }
-function tableToXlsx(file, ext){
+function tableToXlsx(file, ext, bookType){
+  bookType = bookType || "xlsx";
   return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){
     return file.text();
   }).then(function(text){
@@ -1372,8 +1377,8 @@ function tableToXlsx(file, ext){
     }
     var wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    var out = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    return new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var out = window.XLSX.write(wb, { bookType: bookType, type: "array" });
+    return new Blob([out], { type: bookType === "ods" ? "application/vnd.oasis.opendocument.spreadsheet" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   });
 }
 
@@ -2205,6 +2210,309 @@ function ffTargetsFor(ext){
   return [];
 }
 
+// ---------- batch 5: xps, ods, vcf, ics, docx output, 3mf/dae/glb/gltf meshes ----------
+var SRC_DOCX = "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js";
+
+// ---------- xps -> txt (zip of XAML pages) ----------
+function xpsToTxt(file){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("XPS files are limited to 48 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var names = Object.keys(zip.files).filter(function(n){
+      return /\.fpage$/i.test(n);
+    }).sort();
+    if (!names.length) throw new Error("Not an XPS document (no pages found).");
+    return Promise.all(names.map(function(n){ return zip.file(n).async("text"); })).then(function(pages){
+      var text = pages.map(function(p){
+        var out = [];
+        var re = /UnicodeString="([^"]*)"/g, m;
+        while ((m = re.exec(p))) out.push(m[1]);
+        return out.join(" ").replace(/\s+/g, " ").trim();
+      }).filter(function(s){ return s; }).join("\n\n");
+      if (!text) throw new Error("No text found in that XPS file.");
+      return new Blob([text + "\n"], { type: "text/plain" });
+    });
+  }, function(){ throw new Error("That file is not a readable XPS (it should be a ZIP-based document)."); });
+}
+
+// ---------- vcf / ics -> csv ----------
+function csvLine(vals){
+  return vals.map(function(v){
+    v = v === null || v === undefined ? "" : String(v);
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }).join(",");
+}
+function unfoldIcals(text){ // iCalendar/vCard line folding: continuation lines start with space/tab
+  return text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "");
+}
+function vcardProp(card, name){
+  var re = new RegExp("^" + name + "(?:;[^:]*)?:(.*)$", "mi");
+  var m = re.exec(card);
+  return m ? m[1].trim() : "";
+}
+function vcfToCsv(text){
+  var cards = unfoldIcals(text).split(/BEGIN:VCARD/i).slice(1);
+  if (!cards.length) throw new Error("No contacts found in that vCard file.");
+  var rows = [["name","first","last","phone","email","org","title"].join(",")];
+  cards.forEach(function(c){
+    var fn = vcardProp(c, "FN");
+    var n = vcardProp(c, "N").split(";");
+    var tel = vcardProp(c, "TEL");
+    var email = vcardProp(c, "EMAIL");
+    rows.push(csvLine([fn, n[1] || "", n[0] || "", tel, email, vcardProp(c, "ORG"), vcardProp(c, "TITLE")]));
+  });
+  return new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+function icsToCsv(text){
+  var events = unfoldIcals(text).split(/BEGIN:VEVENT/i).slice(1);
+  if (!events.length) throw new Error("No events found in that calendar file.");
+  function dt(v){ // 20261214T170000Z -> 2026-12-14 17:00 UTC
+    var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/.exec(v);
+    return m ? m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5] : v;
+  }
+  var rows = [["summary","start","end","location","description"].join(",")];
+  events.forEach(function(e){
+    rows.push(csvLine([
+      vcardProp(e, "SUMMARY"), dt(vcardProp(e, "DTSTART")), dt(vcardProp(e, "DTEND")),
+      vcardProp(e, "LOCATION"), vcardProp(e, "DESCRIPTION").replace(/\\n/gi, " ").replace(/\\,/g, ",")
+    ]));
+  });
+  return new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
+// ---------- docx output (docx.js) ----------
+function makeDocx(paragraphs){
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    var d = window.docx;
+    var doc = new d.Document({
+      sections: [{ properties: {}, children: paragraphs }]
+    });
+    return d.Packer.toBlob(doc);
+  });
+}
+function txtToDocx(text){
+  return makeDocx(text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
+    return new window.docx.Paragraph({ text: line });
+  }));
+}
+function mdToDocx(text){
+  var d;
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    d = window.docx;
+    var paras = [];
+    text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (h) {
+        var level = d.HeadingLevel["HEADING_" + h[1].length];
+        paras.push(new d.Paragraph({ text: h[2].replace(/[*`]/g, ""), heading: level }));
+      } else if (/^\s*[-*+]\s+/.test(line)) {
+        paras.push(new d.Paragraph({ text: line.replace(/^\s*[-*+]\s+/, "").replace(/[*`]/g, ""), bullet: { level: 0 } }));
+      } else if (/^\s*\d+\.\s+/.test(line)) {
+        paras.push(new d.Paragraph({ text: line.replace(/^\s*\d+\.\s+/, "").replace(/[*`]/g, "") }));
+      } else {
+        paras.push(new d.Paragraph({ text: line.replace(/(\*\*|__)(.*?)\1/g, "$2").replace(/`/g, "") }));
+      }
+    });
+    var doc = new d.Document({ sections: [{ properties: {}, children: paras }] });
+    return d.Packer.toBlob(doc);
+  });
+}
+
+// ---------- 3mf -> mesh (zip of XML) ----------
+function threeMfToMesh(file){
+  if (file.size > 24 * 1024 * 1024) return Promise.reject(new Error("Mesh files are limited to 24 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var names = Object.keys(zip.files).filter(function(n){ return /\.model$/i.test(n); });
+    if (!names.length) throw new Error("Not a 3MF file (no model found).");
+    return zip.file(names[0]).async("text");
+  }).then(function(text){
+    var doc = xmlDoc(text);
+    var verts = [];
+    var vEls = doc.getElementsByTagNameNS("*", "vertex");
+    for (var i = 0; i < vEls.length; i++) {
+      verts.push(parseFloat(vEls[i].getAttribute("x")), parseFloat(vEls[i].getAttribute("y")), parseFloat(vEls[i].getAttribute("z")));
+    }
+    var out = [];
+    var tEls = doc.getElementsByTagNameNS("*", "triangle");
+    for (var t = 0; t < tEls.length; t++) {
+      [1, 2, 3].forEach(function(k){
+        var idx = parseInt(tEls[t].getAttribute("v" + k), 10) * 3;
+        out.push(verts[idx], verts[idx + 1], verts[idx + 2]);
+      });
+    }
+    if (!out.length) throw new Error("No triangles found in that 3MF file.");
+    return { pos: new Float32Array(out) };
+  });
+}
+
+// ---------- dae (COLLADA) -> mesh ----------
+function daeToMesh(text){
+  var doc = xmlDoc(text);
+  var srcs = {};
+  var fa = doc.getElementsByTagNameNS("*", "float_array");
+  for (var i = 0; i < fa.length; i++) {
+    var id = fa[i].getAttribute("id");
+    if (id) srcs["#" + id] = fa[i].textContent.trim().split(/\s+/).map(parseFloat);
+  }
+  function floatSource(verticesEl){
+    var inputs = verticesEl.getElementsByTagNameNS("*", "input");
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].getAttribute("semantic") === "POSITION") {
+        var arr = srcs[inputs[i].getAttribute("source")];
+        if (!arr) throw new Error("Bad COLLADA reference.");
+        return arr;
+      }
+    }
+    throw new Error("No POSITION source in COLLADA file.");
+  }
+  var out = [];
+  var tris = doc.getElementsByTagNameNS("*", "triangles");
+  for (var t = 0; t < tris.length; t++) {
+    var verts = null, vOff = 0, maxOff = 1;
+    var inputs = tris[t].getElementsByTagNameNS("*", "input");
+    for (var k = 0; k < inputs.length; k++) {
+      var off = parseInt(inputs[k].getAttribute("offset") || "0", 10);
+      if (inputs[k].getAttribute("semantic") === "VERTEX") { vOff = off; }
+      maxOff = Math.max(maxOff, off + 1);
+    }
+    var vEls = tris[t].getElementsByTagNameNS("*", "vertices");
+    // resolve VERTEX semantic through the referenced <vertices> element
+    var vref = null;
+    for (var k2 = 0; k2 < inputs.length; k2++) {
+      if (inputs[k2].getAttribute("semantic") === "VERTEX") vref = inputs[k2].getAttribute("source");
+    }
+    if (vref) {
+      var vEl = doc.getElementById(vref.slice(1));
+      if (vEl) verts = floatSource(vEl);
+    }
+    if (!verts) continue;
+    var p = tris[t].getElementsByTagNameNS("*", "p")[0];
+    if (!p) continue;
+    var idx = p.textContent.trim().split(/\s+/).map(Number);
+    var count = parseInt(tris[t].getAttribute("count"), 10);
+    for (var tri = 0; tri < count; tri++) {
+      for (var v = 0; v < 3; v++) {
+        var vi = idx[(tri * 3 + v) * maxOff + vOff] * 3;
+        out.push(verts[vi], verts[vi + 1], verts[vi + 2]);
+      }
+    }
+  }
+  if (!out.length) throw new Error("No triangles found in that COLLADA file (only plain <triangles> meshes are supported).");
+  return { pos: new Float32Array(out) };
+}
+
+// ---------- glb/gltf -> mesh ----------
+var GLTF_COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+var GLTF_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+function gltfAccessors(json, bin){
+  return function(ai){
+    var acc = json.accessors[ai];
+    var bv = json.bufferViews[acc.bufferView];
+    var T = GLTF_COMP[acc.componentType];
+    if (!T) throw new Error("Unsupported glTF accessor type.");
+    var byteOffset = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    var count = acc.count * GLTF_SIZE[acc.type];
+    return new T(bin.slice(byteOffset, byteOffset + count * T.BYTES_PER_ELEMENT));
+  };
+}
+function gltfMeshFromJson(json, bin){
+  if (!json.meshes || !json.meshes.length) throw new Error("No meshes in that glTF file.");
+  var read = gltfAccessors(json, bin);
+  var out = [];
+  // node world transforms (matrix or TRS), default identity
+  function matIdentity(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
+  function matMul(a, b){
+    var r = new Array(16);
+    for (var c = 0; c < 4; c++) for (var row = 0; row < 4; row++) {
+      r[c*4+row] = a[row]*b[c*4] + a[4+row]*b[c*4+1] + a[8+row]*b[c*4+2] + a[12+row]*b[c*4+3];
+    }
+    return r;
+  }
+  function trsToMat(n){
+    if (n.matrix) return n.matrix;
+    var t = n.translation || [0,0,0], q = n.rotation || [0,0,0,1], s = n.scale || [1,1,1];
+    var x=q[0], y=q[1], z=q[2], w=q[3];
+    return [
+      (1-2*(y*y+z*z))*s[0], (2*(x*y+z*w))*s[0], (2*(x*z-y*w))*s[0], 0,
+      (2*(x*y-z*w))*s[1], (1-2*(x*x+z*z))*s[1], (2*(y*z+x*w))*s[1], 0,
+      (2*(x*z+y*w))*s[2], (2*(y*z-x*w))*s[2], (1-2*(x*x+y*y))*s[2], 0,
+      t[0], t[1], t[2], 1
+    ];
+  }
+  function applyMat(m, x, y, z){
+    return [m[0]*x + m[4]*y + m[8]*z + m[12], m[1]*x + m[5]*y + m[9]*z + m[13], m[2]*x + m[6]*y + m[10]*z + m[14]];
+  }
+  function emitMesh(mi, world){
+    json.meshes[mi].primitives.forEach(function(prim){
+      if (prim.mode !== undefined && prim.mode !== 4) return; // triangles only
+      var pos = read(prim.attributes.POSITION);
+      if (!pos) return;
+      var idx = prim.indices !== undefined ? read(prim.indices) : null;
+      var n = idx ? idx.length : pos.length / 3;
+      for (var i = 0; i < n; i++) {
+        var vi = idx ? idx[i] : i;
+        var p = applyMat(world, pos[vi*3], pos[vi*3+1], pos[vi*3+2]);
+        out.push(p[0], p[1], p[2]);
+      }
+    });
+  }
+  function walk(ni, parent){
+    var n = json.nodes[ni];
+    var world = matMul(parent, trsToMat(n));
+    if (n.mesh !== undefined) emitMesh(n.mesh, world);
+    (n.children || []).forEach(function(c){ walk(c, world); });
+  }
+  var scenes = json.scenes || [];
+  var sceneIdx = json.scene || 0;
+  var roots = scenes[sceneIdx] ? scenes[sceneIdx].nodes : [];
+  if (!roots.length && json.nodes) roots = json.nodes.map(function(n, i){ return i; });
+  if (!roots.length) {
+    // No scene graph: emit every mesh untransformed.
+    json.meshes.forEach(function(m, mi){ emitMesh(mi, matIdentity()); });
+  } else {
+    roots.forEach(function(r){ walk(r, matIdentity()); });
+  }
+  if (!out.length) throw new Error("No triangle geometry found in that glTF file.");
+  return { pos: new Float32Array(out) };
+}
+function glbToMesh(buf){
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error("Not a GLB file."); // 'glTF'
+  var jsonLen = dv.getUint32(12, true);
+  if (dv.getUint32(16, true) !== 0x4E4F534A) throw new Error("Bad GLB (no JSON chunk)."); // 'JSON'
+  var json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+  var binStart = 20 + jsonLen;
+  var bin = new ArrayBuffer(0);
+  if (binStart + 8 <= buf.byteLength) {
+    var binLen = dv.getUint32(binStart, true);
+    if (dv.getUint32(binStart + 4, true) === 0x004E4942) { // 'BIN\0'
+      bin = buf.slice(binStart + 8, binStart + 8 + binLen);
+    }
+  }
+  return gltfMeshFromJson(json, bin);
+}
+function gltfToMesh(text){
+  var json = JSON.parse(text);
+  var bin = new ArrayBuffer(0);
+  var uri = json.buffers && json.buffers[0] && json.buffers[0].uri;
+  if (uri) {
+    var m = /^data:.*?;base64,(.*)$/.exec(uri);
+    if (!m) throw new Error("glTF with external .bin files is not supported; use a GLB or embed the buffer.");
+    var raw = atob(m[1]);
+    var u = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+    bin = u.buffer;
+  }
+  return gltfMeshFromJson(json, bin);
+}
+
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
@@ -2228,6 +2536,7 @@ function targetsFor(ext){
   if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
   if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
   if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
+  if (CARD_PAIRS[ext]) return CARD_PAIRS[ext].slice();
   if (FONT_PAIRS[ext]) return FONT_PAIRS[ext].slice();
   if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
   if (MODEL[ext]) return MODEL[ext].slice();
@@ -2603,7 +2912,26 @@ async function convertFile(file, ext, target){
     if (ext === "tgz" || ext === "tar.gz") return extractTar(file, true);
     return extractZip(file);
   }
-  if (OFFICE_PAIRS[ext] && target === "txt") return ext === "fb2" ? fb2ToTxt(file) : officeToTxt(file, ext);
+  if (OFFICE_PAIRS[ext] && target === "txt") {
+    if (ext === "fb2") return fb2ToTxt(file);
+    if (ext === "xps") return xpsToTxt(file);
+    return officeToTxt(file, ext);
+  }
+  if (CARD_PAIRS[ext] && target === "csv") return file.text().then(function(t){ return ext === "vcf" ? vcfToCsv(t) : icsToCsv(t); });
+  if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "docx") {
+    if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
+    return file.text().then(function(t){ return ext === "txt" ? txtToDocx(t) : mdToDocx(t); });
+  }
+  if (MODEL_ASYNC[ext] && MODEL[ext].indexOf(target) >= 0) {
+    if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    var m;
+    if (ext === "3mf") m = await threeMfToMesh(file);
+    else if (ext === "dae") m = daeToMesh(await file.text());
+    else if (ext === "gltf") m = gltfToMesh(await file.text());
+    else m = glbToMesh(await file.arrayBuffer());
+    var wf = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii};
+    return new Blob([wf[target](m)], {type:target.startsWith("stl") ? "model/stl" : "text/plain"});
+  }
   if (SUB_PAIRS[ext] && SUB_PAIRS[ext].indexOf(target) >= 0) {
     if (ext === "lrc" || ext === "sbv" || ext === "sub") {
       return file.text().then(function(text){
@@ -2629,9 +2957,17 @@ async function convertFile(file, ext, target){
     if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
     return sheetToOut(file, target);
   }
-  if (target === "xlsx") {
+  if (target === "xlsx" || target === "ods") {
     if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
-    return tableToXlsx(file, ext);
+    if (ext === "xlsx" || ext === "ods") {
+      // repackage between spreadsheet formats: read then rewrite
+      return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+        var wb = window.XLSX.read(ab, { type: "array" });
+        var out = window.XLSX.write(wb, { bookType: target, type: "array" });
+        return new Blob([out], { type: target === "ods" ? "application/vnd.oasis.opendocument.spreadsheet" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      });
+    }
+    return tableToXlsx(file, ext, target);
   }
   if (ext === "pdf" && target === "txt") {
     if (file.size > 48*1024*1024) throw new Error("PDF files are limited to 48 MB.");
@@ -2889,4 +3225,4 @@ window.__convert = {
 })();
 </script>
 </body>
- </html>
+  </html>
