@@ -1,0 +1,1941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert | Files never leave your device</title>
+<style>
+  :root{
+    --paper:#f4efe4;
+    --paper2:#efe8d8;
+    --ink:#2b2620;
+    --ink-soft:#6b6257;
+    --line:#d8cfbc;
+    --accent:#7a4a1f;
+    --accent-soft:#e9dcc6;
+    --ok:#3f6b3a;
+    --err:#9c3226;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+    background:var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    line-height:1.45;
+  }
+  .circuit{
+    position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23cbbfa5' stroke-width='1'%3E%3Cpath d='M20 20 h60 v40 h40'/%3E%3Ccircle cx='20' cy='20' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='120' cy='60' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M200 30 v50 h-40 v60'/%3E%3Ccircle cx='200' cy='30' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='160' cy='140' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M30 200 h70 v-40 h50'/%3E%3Ccircle cx='30' cy='200' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='150' cy='160' r='3' fill='%23cbbfa5'/%3E%3Cpath d='M210 220 v-60 h-50'/%3E%3Ccircle cx='210' cy='220' r='3' fill='%23cbbfa5'/%3E%3Ccircle cx='160' cy='160' r='3' fill='%23cbbfa5'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  header.top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .mark{width:38px;height:38px;flex:none}
+  h1{font-size:30px;font-weight:normal;letter-spacing:.5px}
+  .tag{color:var(--ink-soft);font-size:15px;margin-bottom:22px}
+  .card{
+    background:var(--paper2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px;
+    box-shadow:0 1px 0 rgba(43,38,32,.08);
+  }
+  #drop{
+    border:2px dashed var(--line);
+    border-radius:6px;
+    padding:44px 18px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  #drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  #drop .big{font-size:19px;margin:10px 0 4px}
+  #drop .small{color:var(--ink-soft);font-size:14px}
+  #drop svg{width:42px;height:42px;stroke:var(--accent)}
+  #fileInput{display:none}
+  ul#list{list-style:none;margin-top:16px}
+  ul#list li{
+    background:var(--paper2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:12px 14px;
+    margin-bottom:10px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  }
+  .fname{font-size:15px;word-break:break-all;flex:1 1 160px}
+  .fsize{color:var(--ink-soft);font-size:13px;flex:none}
+  .arrow{color:var(--ink-soft);flex:none}
+  select,button{
+    font-family:inherit;font-size:14px;color:var(--ink);
+    background:var(--paper);border:1px solid var(--line);border-radius:4px;
+    padding:6px 10px;cursor:pointer;
+  }
+  button.go{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+  button.go:disabled{opacity:.5;cursor:default}
+  button.dl{background:var(--ok);color:var(--paper);border-color:var(--ok);text-decoration:none;display:inline-block}
+  .status{flex:1 1 100%;font-size:13px;color:var(--ink-soft)}
+  .status.ok{color:var(--ok)}
+  .status.err{color:var(--err)}
+  #convertAll{margin-top:4px;width:100%;padding:12px;font-size:16px}
+  .inspect-panel{
+    flex:1 1 100%;
+    border-top:1px dashed var(--line);
+    margin-top:4px;
+    padding-top:10px;
+    font-size:13.5px;
+  }
+  .inspect-panel .stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px}
+  .inspect-panel .stats b{color:var(--ink);font-weight:normal}
+  .inspect-panel canvas{
+    width:100%;max-width:340px;border:1px solid var(--line);border-radius:4px;
+    background:#fff;image-rendering:pixelated;
+  }
+  .inspect-panel input[type=range]{width:100%;max-width:340px}
+  a.dl{font-size:14px;padding:5px 9px;background:#3f6b3a;color:#fff;border-radius:4px;overflow-wrap:anywhere}
+  h2{font-weight:normal;font-size:20px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  details.card{padding:0}
+  details.card summary{
+    list-style:none;cursor:pointer;padding:14px 18px;
+    display:flex;align-items:center;gap:8px;font-size:15px;
+  }
+  details.card summary::-webkit-details-marker{display:none}
+  details.card summary .chev{margin-left:auto;color:var(--ink-soft);font-size:12px;transition:transform .15s}
+  details.card[open] summary .chev{transform:rotate(90deg)}
+  details.card summary svg{width:18px;height:18px;stroke:var(--accent);flex:none}
+  details.card .body{padding:0 18px 14px;font-size:13.5px;color:var(--ink-soft)}
+  details.card .body b{color:var(--ink);font-weight:normal}
+  details.card .body .counts{color:var(--ink-soft);font-size:12.5px}
+  .grid .card h3{font-size:15px;font-weight:normal;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .grid .card svg{width:18px;height:18px;stroke:var(--accent);flex:none}
+  .grid .card p{font-size:13.5px;color:var(--ink-soft)}
+  .grid .card p b{color:var(--ink);font-weight:normal}
+  ul.notes{margin:8px 0 0 18px;font-size:13.5px;color:var(--ink-soft)}
+  ul.notes li{margin-bottom:5px}
+  footer{margin-top:36px;font-size:13px;color:var(--ink-soft);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="circuit"></div>
+<div class="wrap">
+  <header class="top">
+    <svg class="mark" viewBox="0 0 40 40" fill="none" stroke="#2b2620" stroke-width="2">
+      <rect x="3" y="3" width="34" height="34" rx="4"/>
+      <path d="M12 15 h13 M12 15 l4 -4 M12 15 l4 4" stroke="#7a4a1f"/>
+      <path d="M28 25 h-13 M28 25 l-4 -4 M28 25 l-4 4" stroke="#7a4a1f"/>
+    </svg>
+    <h1>Convert</h1>
+  </header>
+  <p class="tag">A local file converter. Your files are processed on this device and never uploaded anywhere.</p>
+
+  <div id="drop" role="button" tabindex="0" aria-label="Add files">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+      <path d="M12 16 V4 M12 4 l-4 4 M12 4 l4 4"/>
+      <path d="M4 15 v4 a1 1 0 0 0 1 1 h14 a1 1 0 0 0 1 -1 v-4"/>
+    </svg>
+    <div class="big">Drop files here</div>
+    <div class="small">or tap to browse</div>
+  </div>
+  <input id="fileInput" type="file" multiple>
+
+  <ul id="list"></ul>
+  <button id="convertAll" class="go" hidden>Process all</button>
+
+  <h2>What works here</h2>
+  <div class="grid">
+    <details class="card" open>
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18 l5 -5 3 3 3 -3 5 5"/></svg>Images<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, SVG, HEIC, TIFF, AVIF<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A<br><b>Out:</b> WAV, MP3</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, XML, XLSX<br><b>Out:</b> CSV, TSV, JSON, YAML, XML, XLSX</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> SRT, WebVTT, ASS/SSA<br><b>Out:</b> SRT, WebVTT</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3 L21 8 v8 l-9 5 -9 -5 V8 z"/><path d="M12 3 v18 M3 8 l18 8 M21 8 L3 16"/></svg>3D and G-code<span class="chev">&#9656;</span></summary>
+      <div class="body">STL (binary or ASCII), OBJ, PLY and OFF meshes, converted between formats or rewritten as binary/ASCII STL. G-code (.gcode, .gco, .gc) and Prusa binary .bgcode become a rebuilt-path STL or a layer preview.</div>
+    </details>
+  </div>
+
+  <h2>Honest limits</h2>
+  <ul class="notes">
+    <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory. A few converters (PDF, Excel, YAML, TIFF) fetch a small open-source library from a CDN the first time you use them; your files still never leave the tab.</li>
+    <li>No video conversion yet. PDF input extracts embedded text only; a scanned PDF (a photo of pages) has no text to extract.</li>
+    <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
+    <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM G-code. Prusa binary .bgcode is decoded on-device (Heatshrink, Deflate and MeatPack); encrypted .bgcode, CNC, arc moves and spiral vase mode are not supported. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
+    <li>Animated GIFs convert as a still of the first frame. TIFF input reads the first page.</li>
+    <li>JPEG and BMP output flatten transparency onto white. AVIF input works where the browser can decode it (most current browsers).</li>
+    <li>Spreadsheets convert the first sheet, values only (no formulas, styling or charts). Excel files are limited to 24 MB, PDFs to 48 MB.</li>
+    <li>XML to JSON preserves attributes under "@attributes"; JSON to XML renames invalid tag names to "item". YAML and JSON conversions keep data, not comments.</li>
+    <li>Subtitle conversion keeps text and timing, not styling or positioning.</li>
+    <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
+    <li>HEIC works on devices that can decode it here; very large HEIC files can take a few seconds.</li>
+    <li>JSON to CSV needs a flat array of objects (a list of rows).</li>
+  </ul>
+
+  <footer>
+    <span>Made by Sentry. Runs fully in your browser.</span>
+    <a href="../">Back to the hub</a>
+  </footer>
+</div>
+
+<script src="lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script>
+/* Prusa binary G-code (.bgcode) decoder.
+   Container per libbgcode spec v1: GCDE header, then typed blocks.
+   G-code blocks may be Heatshrink- (window 11/12, lookahead 4) or Deflate-compressed
+   and optionally MeatPack-encoded. All processing is local to this page. */
+var Bgcode = (function(){
+"use strict";
+
+function crc32(bytes){
+  var t = crc32.table;
+  if(!t){
+    t = new Uint32Array(256);
+    for(var n=0;n<256;n++){
+      var c=n;
+      for(var k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1);
+      t[n]=c>>>0;
+    }
+    crc32.table=t;
+  }
+  var crc=0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++) crc = t[(crc ^ bytes[i]) & 0xFF] ^ (crc>>>8);
+  return (crc ^ 0xFFFFFFFF)>>>0;
+}
+
+/* All-at-once port of the reference heatshrink decoder (MSB-first bit stream). */
+function heatshrinkDecode(input, windowBits, lookaheadBits){
+  var mask=(1<<windowBits)-1;
+  var win=new Uint8Array(1<<windowBits);
+  var head=0;
+  var out=[];
+  var pos=0, bitIndex=0, cur=0;
+  function getBits(count){
+    var acc=0;
+    for(var i=0;i<count;i++){
+      if(bitIndex===0){
+        if(pos>=input.length) return null;
+        cur=input[pos++];
+        bitIndex=0x80;
+      }
+      acc<<=1;
+      if(cur & bitIndex) acc|=1;
+      bitIndex>>=1;
+    }
+    return acc;
+  }
+  for(;;){
+    var tag=getBits(1);
+    if(tag===null) break; // end of stream; up to 7 padding bits may follow the last item
+    if(tag===1){
+      var b=getBits(8);
+      if(b===null) break;
+      win[head++ & mask]=b;
+      out.push(b);
+    } else {
+      var index, count, v;
+      if(windowBits>8){
+        var msb=getBits(windowBits-8); if(msb===null) break;
+        v=getBits(8); if(v===null) break;
+        index=((msb<<8)|v)+1;
+      } else {
+        v=getBits(windowBits); if(v===null) break;
+        index=v+1;
+      }
+      if(lookaheadBits>8){
+        var cmsb=getBits(lookaheadBits-8); if(cmsb===null) break;
+        v=getBits(8); if(v===null) break;
+        count=((cmsb<<8)|v)+1;
+      } else {
+        v=getBits(lookaheadBits); if(v===null) break;
+        count=v+1;
+      }
+      if(index>head && head < (1<<windowBits)) throw new Error("Corrupt compressed data (bad back-reference).");
+      for(var i=0;i<count;i++){
+        var b2=win[(head-index) & mask];
+        win[head & mask]=b2; head++;
+        out.push(b2);
+      }
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+function inflate(bytes){
+  if(typeof DecompressionStream !== "function")
+    return Promise.reject(new Error("This browser cannot decompress that .bgcode file."));
+  var ds=new DecompressionStream("deflate");
+  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer()
+    .then(function(buf){ return new Uint8Array(buf); });
+}
+
+/* MeatPack decode (port of libbgcode's unbinarize): strips packing, restores spaces
+   before G-line parameters, collapses doubled newlines. */
+function unbinarize(src){
+  var TBL="0123456789. \nGX";
+  var PARAMS={X:1,Y:1,Z:1,E:1,F:1,I:1,J:1,R:1,S:1,G:1,P:1,W:1,H:1,C:1,A:1};
+  var unbinarizing=false, nospace=false, cmdActive=false, cmdCount=0;
+  var charBuf=0, fullCharQueue=0, addSpace=false;
+  var out=[];
+  function getChar(v){ return v===11 ? (nospace ? 'E' : ' ') : TBL[v]; }
+  function handleRx(codes, c){
+    if(unbinarizing){
+      if(fullCharQueue>0){
+        codes.push(c);
+        if(charBuf>0){ codes.push(charBuf); charBuf=0; }
+        fullCharQueue--;
+      } else {
+        var lo=c&0xF, hi=(c>>4)&0xF;
+        var nextFirst=lo===0xF, nextSecond=hi===0xF;
+        var b0=nextFirst ? null : getChar(lo);
+        var b1=nextSecond ? null : getChar(hi);
+        if(nextFirst){
+          fullCharQueue++;
+          if(nextSecond) fullCharQueue++;
+          else charBuf=b1.charCodeAt(0);
+        } else {
+          codes.push(b0.charCodeAt(0));
+          if(b0!=='\n'){
+            if(nextSecond) fullCharQueue++;
+            else codes.push(b1.charCodeAt(0));
+          }
+        }
+      }
+    } else {
+      codes.push(c);
+    }
+  }
+  for(var i=0;i<src.length;i++){
+    var cBin=src[i];
+    if(cBin===0xFF){
+      if(cmdCount>0){ cmdActive=true; cmdCount=0; }
+      else cmdCount++;
+    } else if(cmdActive){
+      if(cBin===251) unbinarizing=true;        // EnablePacking
+      else if(cBin===250) unbinarizing=false;  // DisablePacking
+      else if(cBin===247) nospace=true;        // EnableNoSpaces
+      else if(cBin===246) nospace=false;       // DisableNoSpaces
+      else if(cBin===249) unbinarizing=false;  // ResetAll
+      cmdActive=false;
+    } else {
+      if(cmdCount>0){
+        var esc=[]; handleRx(esc,0xFF); cmdCount=0;
+        drain(esc);
+      }
+      var codes=[]; handleRx(codes,cBin);
+      drain(codes);
+      continue;
+    }
+    // command bytes emit nothing, but a pending single 0xFF before a command is invalid; ignore
+    if(cmdCount>0 && !cmdActive){ /* lone signal byte before command: kept pending */ }
+  }
+  function drain(codes){
+    for(var j=0;j<codes.length;j++){
+      var code=codes[j], ch=String.fromCharCode(code), newLine=false;
+      if(ch==='G' && (out.length===0 || out[out.length-1]===10)){ addSpace=true; newLine=true; }
+      else if(ch==='\n' || ch===' ') addSpace=false;
+      if(!newLine && addSpace && PARAMS[ch]) out.push(32);
+      if(ch!=='\n' || out.length===0 || out[out.length-1]!==10) out.push(code);
+    }
+  }
+  return new TextDecoder().decode(Uint8Array.from(out));
+}
+
+async function decode(buffer){
+  var bytes=new Uint8Array(buffer);
+  if(bytes.length<10) throw new Error("Too small to be a .bgcode file.");
+  var dv=new DataView(buffer);
+  if(dv.getUint32(0,true)!==0x45444347) throw new Error("Not a Prusa binary G-code (.bgcode) file.");
+  var version=dv.getUint32(4,true);
+  if(version>1) throw new Error("This .bgcode format version ("+version+") is newer than this tool supports.");
+  var checksumType=dv.getUint16(8,true);
+  if(checksumType>1) throw new Error("Unsupported .bgcode checksum type.");
+  var off=10, parts=[], leading=[], trailing=[], gcodeBlocks=0;
+  while(off<bytes.length){
+    if(off+8>bytes.length) throw new Error("Truncated .bgcode block header.");
+    var blockStart=off;
+    var type=dv.getUint16(off,true), comp=dv.getUint16(off+2,true), usize=dv.getUint32(off+4,true); off+=8;
+    var csize=usize;
+    if(comp!==0){
+      if(off+4>bytes.length) throw new Error("Truncated .bgcode block header.");
+      csize=dv.getUint32(off,true); off+=4;
+    }
+    if(type>5) throw new Error("Unsupported .bgcode block type ("+type+").");
+    if(comp>3) throw new Error("Unsupported .bgcode compression ("+comp+").");
+    if(usize>256*1024*1024 || csize>bytes.length) throw new Error("Invalid .bgcode block size.");
+    var paramSize=type===5 ? 6 : 2;
+    var enc=type===5 ? 0 : dv.getUint16(off,true);
+    off+=paramSize;
+    if(off+csize>bytes.length) throw new Error("Truncated .bgcode block data.");
+    var data=bytes.subarray(off,off+csize); off+=csize;
+    if(checksumType===1){
+      if(off+4>bytes.length) throw new Error("Truncated .bgcode checksum.");
+      var stored=dv.getUint32(off,true); off+=4;
+      var actual=crc32(bytes.subarray(blockStart, blockStart+(comp===0?8:12)+paramSize+csize));
+      if(actual!==stored) throw new Error("This .bgcode file is corrupted (checksum mismatch).");
+    }
+    if(type===1){
+      gcodeBlocks++;
+      var raw;
+      if(comp===0) raw=data;
+      else if(comp===1) raw=await inflate(data);
+      else raw=heatshrinkDecode(data, comp===2?11:12, 4);
+      if(raw.length!==usize) throw new Error("Decompressed size mismatch; the file may be corrupted.");
+      if(enc===1 || enc===2) parts.push(unbinarize(raw));
+      else if(enc===0) parts.push(new TextDecoder().decode(raw));
+      else throw new Error("Unsupported .bgcode G-code encoding ("+enc+").");
+    } else if(enc===0 && (type===0 || type===2 || type===3 || type===4)){
+      // INI metadata blocks: re-emit as G-code comments, like the reference converter,
+      // so the rebuild picks up details such as the configured layer height.
+      var meta;
+      if(comp===0) meta=data;
+      else if(comp===1) meta=await inflate(data);
+      else meta=heatshrinkDecode(data, comp===2?11:12, 4);
+      if(meta.length===usize){
+        var ini=new TextDecoder().decode(meta).split(/\r\n?|\n/).filter(function(l){ return l.trim(); })
+          .map(function(l){
+            var pm=/^Producer\s*=\s*(.*)$/i.exec(l);
+            return pm ? "; generated by " + pm[1].trim() : "; " + l;
+          }).join("\n");
+        if(type===2) trailing.push("\n; prusaslicer_config = begin\n" + ini + "\n; prusaslicer_config = end\n");
+        else leading.push(ini + "\n");
+      }
+    }
+  }
+  if(!gcodeBlocks) throw new Error("No G-code blocks found in this .bgcode file.");
+  return leading.join("") + parts.join("") + trailing.join("");
+}
+
+return { decode:decode, _heatshrinkDecode:heatshrinkDecode, _unbinarize:unbinarize };
+})();
+
+// Reconstruct deposited paths as capped, overlapping beads, not the original mesh.
+const ReverseGcode = (() => {
+  const maxFile=24*1024*1024,maxBeads=80000, width=0.45, sides=8, facesPerBead=4*sides-4;
+  const num='[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const arg=new RegExp('([A-Z])\\s*('+num+')','gy');
+  const bad=(msg,line)=>{throw Error(msg+(line?` (line ${line})`:''));};
+  function paths(text){
+    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/.test(text))bad('Use plain-text G-code, not binary .bgcode.');
+    const rows=text.split(/\r\n?|\n/);let xyz=[NaN,NaN,NaN],off=[0,0,0],e=0,debt=0,abs=true,absE=null,tool=null,nominal=0;
+    const deposits=[],heights=new Set();
+    for(let i=0;i<rows.length;i++){
+      const raw=rows[i], layer=/^;\s*(?:layer_height|layer height)\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(raw);
+      if(layer&&Number(layer[1])>=.04&&Number(layer[1])<=1)nominal=Number(layer[1]);
+      let l=raw.split(';',1)[0].replace(/\([^()]*\)/g,' ').trim().toUpperCase().replace(/^N\d+\s*/,'').replace(/\s*\*\d+$/,'');
+      if(!l||l==='%')continue;
+      const m=/^([GMT])(\d+(?:\.\d+)?)/.exec(l);
+      if(!m)bad('Unrecognized command; use standard FDM slicer G-code',i+1);
+      const kind=m[1], c=Number(m[2]);l=l.slice(m[0].length).trim();
+      if(kind==='T'){if(tool===null)tool=c;else if(tool!==c)bad('Multiple tools are not supported',i+1);continue;}
+      if(kind==='M'){
+        if(c===82||c===83){absE=c===82;continue;}
+        if(c===200){if(/(?:^|\s)D\s*0(?:\.0*)?(?:\s|$)/.test(l)&&!/(?:^|\s)S\s*1(?:\s|$)/.test(l))continue;bad('Volumetric extrusion is not supported',i+1);}
+        if([6,92,132,163,164,165,218,221.1,290,428,600,605,808,900.1].includes(c))bad('This geometry-changing machine command is not supported',i+1);
+        continue;
+      }
+      if(c===20||c===2||c===3||c===5||c===10||c===11)bad('Inches, curved moves and firmware retraction are not supported. Export straight moves in millimeters',i+1);
+      if(c===21||c===4||c===29||c===80)continue;
+      if(c===90||c===91){abs=c===90;absE=null;continue;}
+      if(c===28){const axes=[...'XYZ'].map(k=>l.includes(k));xyz=xyz.map((x,a)=>axes[a]||!axes.some(Boolean)?NaN:x);off=off.map((x,a)=>axes[a]||!axes.some(Boolean)?0:x);continue;}
+      if(![0,1,92].includes(c))bad('Unsupported motion or coordinate command',i+1);
+      const args=Object.create(null);while(l.length){arg.lastIndex=0;const a=arg.exec(l);if(!a||!['X','Y','Z','E','F'].includes(a[1])||a[1] in args)bad('Unrecognized motion parameter',i+1);const v=Number(a[2]);if(!Number.isFinite(v)||Math.abs(v)>1000000)bad('Invalid motion value',i+1);args[a[1]]=v;l=l.slice(arg.lastIndex).trimStart();}
+      if(c===92){for(const [a,k] of [...'XYZ'].entries())if(k in args){if(!Number.isFinite(xyz[a]))bad('Cannot reset an unknown axis',i+1);off[a]=xyz[a]-args[k];}if('E' in args)e=args.E;continue;}
+      const next=[...'XYZ'].map((k,a)=>k in args?(abs?args[k]+off[a]:xyz[a]+args[k]):xyz[a]);
+      const ea=absE===null?abs:absE;let delta='E' in args?(ea?args.E-e:args.E):0;e+=delta;
+      if(delta<0)debt-=delta;else if(delta>0){
+        const paid=Math.min(delta,debt);debt-=paid;
+        const moved='X' in args||'Y' in args;
+        if(delta-paid>1e-7&&moved){
+          if(![...xyz,...next].every(Number.isFinite))bad('Extrusion starts before XYZ position is known',i+1);
+          if(Math.abs(next[2]-xyz[2])>.002)bad('Nonplanar extrusion is not supported',i+1);
+          const t=paid/delta, x=xyz[0]+t*(next[0]-xyz[0]),y=xyz[1]+t*(next[1]-xyz[1]);
+          if(Math.hypot(next[0]-x,next[1]-y)>1e-5){
+            const z=Math.round(next[2]*1000)/1000;heights.add(z);deposits.push([x,y,next[0],next[1],z]);
+            if(deposits.length>maxBeads)bad('This file has more than 80,000 extrusion segments. Try a smaller print.');
+          }
+        }
+      }
+      xyz=next;
+    }
+    if(!deposits.length)bad('No supported extrusion moves found. Use text G-code from a filament printer.');
+    const zs=[...heights].sort((a,b)=>a-b),ds=zs.slice(1).map((z,i)=>z-zs[i]).filter(d=>d>=.04&&d<=1).sort((a,b)=>a-b);
+    const typical=nominal||(ds.length?ds[Math.floor(ds.length/2)]:.2);
+    const layers=new Map(zs.map((z,i)=>{const h=i?z-zs[i-1]:z;return [z,h>=.04&&h<=1?h:typical];}));
+    return {deposits,layers};
+  }
+  function stl(model){
+    const triangles=model.deposits.length*facesPerBead,out=new ArrayBuffer(84+triangles*50), d=new DataView(out);
+    new Uint8Array(out).set(new TextEncoder().encode('Convert: deposited-path approximation, not the original model'));
+    d.setUint32(80,triangles,true);let o=84;
+    function tri(a,b,c){const u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],s=Math.hypot(...n)||1;[...n.map(x=>x/s),...a,...b,...c].forEach((x,i)=>d.setFloat32(o+i*4,x,true));o+=50;}
+    for(const [x,y,nx,ny,z] of model.deposits){
+      const len=Math.hypot(nx-x,ny-y),ux=(nx-x)/len,uy=(ny-y)/len,r=width/2,h=model.layers.get(z),mid=z-h/2,a=[],b=[];
+      // A small cap overlap closes visible gaps at corners. Individual beads are closed shells.
+      const overlap=Math.min(r/3,len/4);
+      for(let k=0;k<sides;k++){
+        const angle=k*Math.PI*2/sides, side=r*Math.cos(angle),zz=mid+h/2*Math.sin(angle);
+        a.push([x-ux*overlap-uy*side,y-uy*overlap+ux*side,zz]);b.push([nx+ux*overlap-uy*side,ny+uy*overlap+ux*side,zz]);
+      }
+      for(let k=0;k<sides;k++){const q=(k+1)%sides;tri(a[k],a[q],b[q]);tri(a[k],b[q],b[k]);}
+      for(let k=1;k<sides-1;k++){tri(a[0],a[k+1],a[k]);tri(b[0],b[k],b[k+1]);}
+    }
+    return new Blob([out],{type:'model/stl'});
+  }
+  return {paths,stl,maxFile};
+})();
+
+/* Mesh parse/write: STL (ascii+binary), OBJ, PLY (ascii+binary LE), OFF.
+   Model: { pos: Float32Array triangle soup (9 floats/tri) } */
+var Mesh = (function(){
+  "use strict";
+
+  function parseSTL(buf){
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    // binary check: length == 84 + 50*count
+    if (u8.length >= 84) {
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var count = dv.getUint32(80, true);
+      if (84 + count * 50 === u8.length) {
+        var pos = new Float32Array(count * 9);
+        for (var i = 0; i < count; i++) {
+          var o = 84 + i * 50;
+          for (var v = 0; v < 9; v++) pos[i*9+v] = dv.getFloat32(o + 12 + v*4, true);
+        }
+        return { pos: pos };
+      }
+    }
+    // ascii
+    var text = new TextDecoder().decode(u8);
+    if (!/^\s*solid/i.test(text)) throw new Error("Not a valid STL file.");
+    var verts = [];
+    var re = /vertex\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)\s+([+-]?[\d.eE+-]+)/g;
+    var m;
+    while ((m = re.exec(text))) {
+      verts.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+    }
+    if (!verts.length || verts.length % 9) throw new Error("Not a valid STL file.");
+    return { pos: new Float32Array(verts) };
+  }
+
+  function parseOBJ(text){
+    var verts = [], out = [];
+    var lines = text.split(/\r?\n/);
+    for (var li = 0; li < lines.length; li++) {
+      var line = lines[li].split("#",1)[0].trim().replace(/\s+/, " ");
+      if (line.startsWith("v ")) {
+        var p = line.slice(2).trim().split(/\s+/);
+        if (p.length < 3) throw new Error("Bad OBJ vertex on line " + (li+1));
+        verts.push(parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]));
+      } else if (line.startsWith("f ")) {
+        var parts = line.slice(2).trim().split(/\s+/);
+        if (parts.length < 3) throw new Error("Bad OBJ face on line " + (li+1));
+        var idx = parts.map(function(tok){
+          var n = Number(tok.split("/")[0]);
+          if (!Number.isInteger(n) || !n) throw new Error("Bad OBJ face index on line " + (li+1));
+          return n < 0 ? verts.length/3 + n : n - 1;
+        });
+        for (var i = 1; i + 1 < idx.length; i++) {
+          [0, i, i+1].forEach(function(k){
+            var b = idx[k] * 3;
+            out.push(verts[b], verts[b+1], verts[b+2]);
+          });
+        }
+      }
+    }
+    if (!out.length) throw new Error("No faces found in OBJ file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  function parseOFF(text){
+    var clean = text.split(/\r?\n/).map(function(l){ return l.replace(/#.*/, "").trim(); })
+      .filter(function(l){ return l.length; });
+    var i = 0;
+    var hdr = clean[i++];
+    if (!/^OFF/.test(hdr)) throw new Error("Not a valid OFF file.");
+    var rest = hdr.length > 3 ? hdr.slice(3).trim() : null;
+    var counts = rest ? rest.split(/\s+/) : clean[i++].split(/\s+/);
+    var nv = +counts[0], nf = +counts[1];
+    var verts = [];
+    for (var v = 0; v < nv; v++) {
+      var p = clean[i++].split(/\s+/);
+      verts.push(+p[0], +p[1], +p[2]);
+    }
+    var out = [];
+    for (var f = 0; f < nf; f++) {
+      var fp = clean[i++].split(/\s+/).map(Number);
+      var n = fp[0];
+      for (var k = 1; k + 1 < n; k++) {
+        [fp[1], fp[1+k], fp[1+k+1]].forEach(function(ix){
+          out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+        });
+      }
+    }
+    if (!out.length) throw new Error("No faces found in OFF file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  var PLY_SCALARS = { char:1, int8:1, uchar:1, uint8:1, short:2, int16:2, ushort:2, uint16:2, int:4, int32:4, uint:4, uint32:4, float:4, float32:4, double:8, float64:8 };
+
+  function parsePLY(buf){
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    // find end_header
+    var headEnd = -1, scan = Math.min(u8.length, 65536);
+    var dec = "";
+    for (var i = 0; i < scan; i++) dec += String.fromCharCode(u8[i]);
+    var m = /end_header\r?\n/.exec(dec);
+    if (!m || !/^ply\r?\n/.test(dec)) throw new Error("Not a valid PLY file.");
+    headEnd = m.index + m[0].length;
+    var head = dec.slice(0, headEnd).split(/\r?\n/);
+    var format = "ascii";
+    var elements = [];
+    var cur = null;
+    head.forEach(function(l){
+      var p = l.trim().split(/\s+/);
+      if (p[0] === "format") format = p[1];
+      else if (p[0] === "element") { cur = { name: p[1], count: +p[2], props: [] }; elements.push(cur); }
+      else if (p[0] === "property" && cur) {
+        if (p[1] === "list") cur.props.push({ list: true, countType: p[2], type: p[3], name: p[4] });
+        else cur.props.push({ list: false, type: p[1], name: p[2] });
+      }
+    });
+    if (elements.some(el => !Number.isInteger(el.count) || el.count < 0 || el.count > u8.length || !el.props.length || el.props.some(pr => !Object.hasOwn(PLY_SCALARS, pr.type) || (pr.list && !Object.hasOwn(PLY_SCALARS, pr.countType))))) throw new Error("Invalid PLY header.");
+    function listSize(n, left){ if (!Number.isSafeInteger(n) || n < 0 || n > left) throw new Error("Invalid PLY list."); return n; }
+    var verts = [], out = [];
+
+    function readScalarBin(dv, off, type, le){
+      switch (type) {
+        case "char": case "int8": return dv.getInt8(off);
+        case "uchar": case "uint8": return dv.getUint8(off);
+        case "short": case "int16": return dv.getInt16(off, le);
+        case "ushort": case "uint16": return dv.getUint16(off, le);
+        case "int": case "int32": return dv.getInt32(off, le);
+        case "uint": case "uint32": return dv.getUint32(off, le);
+        case "float": case "float32": return dv.getFloat32(off, le);
+        case "double": case "float64": return dv.getFloat64(off, le);
+      }
+      throw new Error("Unsupported PLY type " + type);
+    }
+
+    if (format === "ascii") {
+      var body = new TextDecoder().decode(u8.subarray(headEnd));
+      var toks = body.trim().split(/\s+/);
+      var ti = 0;
+      elements.forEach(function(el){
+        for (var e = 0; e < el.count; e++) {
+          if (el.name === "vertex") {
+            var rec = {};
+            el.props.forEach(function(pr){
+              if (pr.list) { var n = +toks[ti++]; listSize(n, toks.length-ti); for (var j=0;j<n;j++) ti++; }
+              else rec[pr.name] = parseFloat(toks[ti++]);
+            });
+            verts.push(rec.x, rec.y, rec.z);
+          } else if (el.name === "face") {
+            var faceIdx = [];
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n2 = +toks[ti++]; listSize(n2, toks.length-ti);
+                for (var j2 = 0; j2 < n2; j2++) {
+                  var val = +toks[ti++];
+                  if (pr.name === "vertex_indices" || pr.name === "vertex_index") faceIdx.push(val);
+                }
+              } else ti++;
+            });
+            for (var k = 1; k + 1 < faceIdx.length; k++) {
+              [faceIdx[0], faceIdx[k], faceIdx[k+1]].forEach(function(ix){
+                out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+              });
+            }
+          } else {
+            // skip unknown element
+            for (var s = 0; s < el.props.length; s++) {
+              var pr2 = el.props[s];
+              if (pr2.list) { var n3 = +toks[ti++]; listSize(n3, toks.length-ti); ti += n3; } else ti++;
+            }
+          }
+        }
+      });
+    } else if (format === "binary_little_endian" || format === "binary_big_endian") {
+      var le = format === "binary_little_endian";
+      var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      var off = headEnd;
+      elements.forEach(function(el){
+        for (var e = 0; e < el.count; e++) {
+          if (el.name === "vertex") {
+            var x, y, z;
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n, (u8.length-off) / PLY_SCALARS[pr.type]);
+                off += n * PLY_SCALARS[pr.type];
+              } else {
+                var val = readScalarBin(dv, off, pr.type, le); off += PLY_SCALARS[pr.type];
+                if (pr.name === "x") x = val; else if (pr.name === "y") y = val; else if (pr.name === "z") z = val;
+              }
+            });
+            verts.push(x, y, z);
+          } else if (el.name === "face") {
+            var faceIdx = [];
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n2 = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n2, (u8.length-off) / PLY_SCALARS[pr.type]);
+                for (var j2 = 0; j2 < n2; j2++) {
+                  var val2 = readScalarBin(dv, off, pr.type, le); off += PLY_SCALARS[pr.type];
+                  if (pr.name === "vertex_indices" || pr.name === "vertex_index") faceIdx.push(val2);
+                }
+              } else off += PLY_SCALARS[pr.type];
+            });
+            for (var k = 1; k + 1 < faceIdx.length; k++) {
+              [faceIdx[0], faceIdx[k], faceIdx[k+1]].forEach(function(ix){
+                out.push(verts[ix*3], verts[ix*3+1], verts[ix*3+2]);
+              });
+            }
+          } else {
+            el.props.forEach(function(pr){
+              if (pr.list) {
+                var n3 = readScalarBin(dv, off, pr.countType, le); off += PLY_SCALARS[pr.countType]; listSize(n3, (u8.length-off) / PLY_SCALARS[pr.type]);
+                off += n3 * PLY_SCALARS[pr.type];
+              } else off += PLY_SCALARS[pr.type];
+            });
+          }
+        }
+      });
+    } else {
+      throw new Error("Unsupported PLY format: " + format);
+    }
+    if (!out.length) throw new Error("No faces found in PLY file.");
+    return { pos: new Float32Array(out) };
+  }
+
+  function writeSTLascii(mesh){
+    var p = mesh.pos, n = p.length / 9;
+    var lines = ["solid mesh"];
+    for (var i = 0; i < n; i++) {
+      var o = i * 9;
+      var nx=0, ny=0, nz=0;
+      var ux=p[o+3]-p[o], uy=p[o+4]-p[o+1], uz=p[o+5]-p[o+2];
+      var vx=p[o+6]-p[o], vy=p[o+7]-p[o+1], vz=p[o+8]-p[o+2];
+      nx=uy*vz-uz*vy; ny=uz*vx-ux*vz; nz=ux*vy-uy*vx;
+      var l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+      lines.push(" facet normal " + (nx/l) + " " + (ny/l) + " " + (nz/l));
+      lines.push("  outer loop");
+      for (var v = 0; v < 3; v++)
+        lines.push("   vertex " + p[o+v*3] + " " + p[o+v*3+1] + " " + p[o+v*3+2]);
+      lines.push("  endloop", " endfacet");
+    }
+    lines.push("endsolid mesh");
+    return lines.join("\n") + "\n";
+  }
+
+  function writeSTLbinary(mesh){
+    var p = mesh.pos, n = p.length / 9;
+    var out = new Uint8Array(84 + n * 50);
+    var dv = new DataView(out.buffer);
+    dv.setUint32(80, n, true);
+    for (var i = 0; i < n; i++) {
+      var o84 = 84 + i * 50, o = i * 9;
+      var ux=p[o+3]-p[o], uy=p[o+4]-p[o+1], uz=p[o+5]-p[o+2];
+      var vx=p[o+6]-p[o], vy=p[o+7]-p[o+1], vz=p[o+8]-p[o+2];
+      var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      var l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+      dv.setFloat32(o84, nx/l, true); dv.setFloat32(o84+4, ny/l, true); dv.setFloat32(o84+8, nz/l, true);
+      for (var v = 0; v < 9; v++) dv.setFloat32(o84 + 12 + v*4, p[o+v], true);
+    }
+    return out;
+  }
+
+  function dedupe(mesh){
+    var p = mesh.pos, map = {}, verts = [], idx = new Uint32Array(p.length/3);
+    for (var i = 0; i < p.length; i += 3) {
+      var key = p[i] + "," + p[i+1] + "," + p[i+2];
+      var id = map[key];
+      if (id === undefined) { id = verts.length/3; map[key] = id; verts.push(p[i], p[i+1], p[i+2]); }
+      idx[i/3] = id;
+    }
+    return { verts: new Float32Array(verts), idx: idx };
+  }
+
+  function writeOBJ(mesh){
+    var d = dedupe(mesh);
+    var lines = ["# converted"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push("v " + d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("f " + (d.idx[f]+1) + " " + (d.idx[f+1]+1) + " " + (d.idx[f+2]+1));
+    return lines.join("\n") + "\n";
+  }
+
+  function writePLY(mesh){
+    var d = dedupe(mesh);
+    var lines = ["ply","format ascii 1.0","comment converted",
+      "element vertex " + d.verts.length/3,
+      "property float x","property float y","property float z",
+      "element face " + d.idx.length/3,
+      "property list uchar int vertex_indices","end_header"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push(d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("3 " + d.idx[f] + " " + d.idx[f+1] + " " + d.idx[f+2]);
+    return lines.join("\n") + "\n";
+  }
+
+  function writeOFF(mesh){
+    var d = dedupe(mesh);
+    var lines = ["OFF", (d.verts.length/3) + " " + (d.idx.length/3) + " 0"];
+    for (var i = 0; i < d.verts.length; i += 3)
+      lines.push(d.verts[i] + " " + d.verts[i+1] + " " + d.verts[i+2]);
+    for (var f = 0; f < d.idx.length; f += 3)
+      lines.push("3 " + d.idx[f] + " " + d.idx[f+1] + " " + d.idx[f+2]);
+    return lines.join("\n") + "\n";
+  }
+
+  function parseAny(name, buf){
+    if(buf.byteLength > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    var ext = (name.match(/\.([a-z0-9]+)$/i) || [,""])[1].toLowerCase();
+    var m;
+    if (ext === "stl") m = parseSTL(buf);
+    if (ext === "obj") m = parseOBJ(new TextDecoder().decode(buf));
+    if (ext === "off") m = parseOFF(new TextDecoder().decode(buf));
+    if (ext === "ply") m = parsePLY(buf);
+    if (!m || !m.pos.length || m.pos.length%9 || !m.pos.every(Number.isFinite)) throw new Error("Invalid or empty mesh.");
+    return m;
+  }
+
+  return {
+    parseSTL: parseSTL, parseOBJ: parseOBJ, parseOFF: parseOFF, parsePLY: parsePLY,
+    parseAny: parseAny, writeSTLascii: writeSTLascii, writeSTLbinary: writeSTLbinary,
+    writeOBJ: writeOBJ, writePLY: writePLY, writeOFF: writeOFF, dedupe: dedupe
+  };
+})();
+/* G-code inspection: stats + 2D layer paths for preview. Read-only analysis,
+   not a conversion to a mesh. */
+var GCodeInspect = (function(){
+  "use strict";
+  function parse(text){
+    var lines = text.split(/\r?\n/);
+    var absE = true, absPos = true;
+    var pos = { x: 0, y: 0, z: 0, e: 0 };
+    var feed = 1800; // default mm/min if no F seen
+    var filament = 0, timeSec = 0, moves = 0, extrudeMoves = 0;
+    var minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+    var layerZ = {}, tools = {}, fans = 0;
+    var layers = []; // {z, paths: [ [x0,y0,x1,y1,extruding], ... ]}
+    var curLayer = null;
+    var slicer = null;
+    var num = function(s){ return parseFloat(s); };
+    var argRe = /([A-Z])([-+]?[0-9]*\.?[0-9]+)/g;
+    var maxSeg = 300000; // cap stored preview segments for huge files
+    var stored = 0;
+
+    for (var li = 0; li < lines.length; li++) {
+      var raw = lines[li];
+      var line = raw.split(";")[0].replace(/\([^)]*\)/g, "").trim().toUpperCase().replace(/^N\d+\s*/, "");
+      if (!line) {
+        if (li < 40 && /;/.test(raw)) {
+          if (!slicer) {
+            var sm = /generated by ([^;\n]+)/i.exec(raw) || /(PrusaSlicer|Cura|SuperSlicer|Kiri|Kiri:Moto|Slic3r|OrcaSlicer|Bambu)/i.exec(raw);
+            if (sm) slicer = (sm[1] || sm[0]).trim();
+          }
+        }
+        continue;
+      }
+      var word = /^([GMT]\d+)/.exec(line);
+      if (!word) continue;
+      var cmd = word[1][0] + Number(word[1].slice(1));
+      if (cmd === "G20" || cmd === "G2" || cmd === "G3" || cmd === "M200") throw new Error("Preview supports millimeter FDM files with straight moves and non-volumetric extrusion only.");
+      var args = {}, m;
+      argRe.lastIndex = 0;
+      while ((m = argRe.exec(line))) args[m[1].toUpperCase()] = num(m[2]);
+
+      if (cmd === "M82") { absE = true; continue; }
+      if (cmd === "M83") { absE = false; continue; }
+      if (cmd === "G90") { absPos = true; absE = true; continue; }
+      if (cmd === "G91") { absPos = false; absE = false; continue; }
+      if (cmd === "G92") {
+        if (args.E !== undefined) pos.e = args.E;
+        if (args.X !== undefined) pos.x = args.X;
+        if (args.Y !== undefined) pos.y = args.Y;
+        if (args.Z !== undefined) pos.z = args.Z;
+        continue;
+      }
+      if (cmd === "M106") { fans++; continue; }
+      if (/^T\d+/.test(cmd)) { tools[cmd] = true; continue; }
+      if (cmd !== "G0" && cmd !== "G1" && cmd !== "G2" && cmd !== "G3") continue;
+
+      var nx = args.X !== undefined ? (absPos ? args.X : pos.x + args.X) : pos.x;
+      var ny = args.Y !== undefined ? (absPos ? args.Y : pos.y + args.Y) : pos.y;
+      var nz = args.Z !== undefined ? (absPos ? args.Z : pos.z + args.Z) : pos.z;
+      var de = 0;
+      if (args.E !== undefined) {
+        de = absE ? args.E - pos.e : args.E;
+        pos.e = absE ? args.E : pos.e + args.E;
+      }
+      if (args.F !== undefined) feed = Math.abs(args.F);
+
+      var dist = Math.sqrt((nx-pos.x)*(nx-pos.x) + (ny-pos.y)*(ny-pos.y) + (nz-pos.z)*(nz-pos.z));
+      moves++;
+      if (feed > 0 && dist > 0) timeSec += dist / (feed / 60);
+      var extruding = de > 0 && (args.X !== undefined || args.Y !== undefined);
+      if (extruding) {
+        extrudeMoves++;
+        filament += de;
+        if (nz !== (curLayer && curLayer.z)) {
+          layerZ[nz] = true;
+          curLayer = { z: nz, paths: [] };
+          layers.push(curLayer);
+        }
+        if (curLayer && stored < maxSeg) {
+          curLayer.paths.push([pos.x, pos.y, nx, ny]);
+          stored++;
+        }
+        minX = Math.min(minX, pos.x, nx); maxX = Math.max(maxX, pos.x, nx);
+        minY = Math.min(minY, pos.y, ny); maxY = Math.max(maxY, pos.y, ny);
+        if (nz < minZ) minZ = nz; if (nz > maxZ) maxZ = nz;
+      }
+      pos.x = nx; pos.y = ny; pos.z = nz;
+    }
+    if (!extrudeMoves) throw new Error("No FDM extrusion paths found. Use text G-code from a filament printer slicer.");
+    return {
+      moves: moves,
+      extrudeMoves: extrudeMoves,
+      filamentMm: filament,
+      layers: layers,
+      layerCount: layers.length,
+      height: maxZ > -1e8 ? maxZ : 0,
+      bounds: maxX > -1e8 ? { minX: minX, maxX: maxX, minY: minY, maxY: maxY, maxZ: maxZ } : null,
+      timeSec: timeSec,
+      tools: Object.keys(tools),
+      slicer: slicer,
+      truncatedPreview: stored >= maxSeg
+    };
+  }
+  function fmtTime(sec){
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (m === 60) { h++; m = 0; }
+    return h ? h + "h " + m + "m" : m + "m";
+  }
+  return { parse: parse, fmtTime: fmtTime };
+})();
+
+(function(){
+"use strict";
+
+// ---------- format tables ----------
+var IMAGE_IN = ["png","jpg","jpeg","webp","gif","bmp","ico","svg","heic","heif","tif","tiff","avif"];
+var IMAGE_OUT = ["png","jpeg","webp","ico","bmp"];
+var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
+var AUDIO_OUT = ["wav","mp3"];
+var DOC_PAIRS = { __proto__:null,
+  txt:  ["pdf","md","html","rtf"],
+  md:   ["html","txt","pdf"],
+  markdown: ["html","txt","pdf"],
+  html: ["txt"],
+  htm:  ["txt"],
+  rtf:  ["txt"],
+  pdf:  ["txt"]
+};
+var DATA_PAIRS = { __proto__:null,
+  csv:  ["json","tsv","xlsx"],
+  tsv:  ["csv","json","xlsx"],
+  json: ["csv","tsv","yaml","xml","xlsx"],
+  yaml: ["json"],
+  yml:  ["json"],
+  xml:  ["json"]
+};
+var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"] };
+var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json"] };
+var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"] };
+
+// ---------- batch 1: subtitles, xml/json, yaml, rtf, bmp, tiff, avif, pdf-in, xlsx ----------
+
+// lazy CDN library loader (libraries load from jsDelivr; files themselves never leave the tab)
+var _libCache = {};
+function loadLib(name, src, ready){
+  if (_libCache[name]) return _libCache[name];
+  if (ready && ready()) return (_libCache[name] = Promise.resolve());
+  _libCache[name] = new Promise(function(res, rej){
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function(){ res(); };
+    s.onerror = function(){ rej(new Error("Could not load the " + name + " library. Check your connection and try again.")); };
+    document.head.appendChild(s);
+  });
+  return _libCache[name];
+}
+var SRC_JSYAML = "https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js";
+var SRC_XLSX = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+var SRC_UTIF = "https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js";
+var SRC_PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+var SRC_PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+// ---------- subtitles ----------
+var SUB_TIME_SRT = /(\d{1,2}:\d{2}:\d{2},\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2},\d{3})/;
+var SUB_TIME_VTT = /(\d{1,2}:\d{2}:\d{2}\.\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2}\.\d{3})([^\n]*)/;
+
+function subBlocks(text){
+  var norm = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  return norm.split(/\n{2,}/).map(function(b){ return b.trim(); }).filter(function(b){ return b; });
+}
+function srtToVtt(text){
+  var out = ["WEBVTT"];
+  var n = 0;
+  subBlocks(text).forEach(function(block){
+    var lines = block.split("\n");
+    var ti = lines.findIndex(function(l){ return SUB_TIME_SRT.test(l); });
+    if (ti < 0) return;
+    var timing = lines[ti].replace(SUB_TIME_SRT, "$1 --> $2").replace(/,/g, ".");
+    var body = lines.slice(ti + 1).join("\n");
+    if (!body.trim()) return;
+    n++;
+    out.push(timing + "\n" + body);
+  });
+  if (!n) throw new Error("No SRT cues found. SRT cues look like: 00:00:01,000 --> 00:00:02,000");
+  return out.join("\n\n") + "\n";
+}
+function vttToSrt(text){
+  var blocks = subBlocks(text.replace(/^WEBVTT[^\n]*(\n|$)/i, ""));
+  var out = [], n = 0;
+  blocks.forEach(function(block){
+    if (/^(NOTE|STYLE|REGION)(\s|$)/.test(block)) return;
+    var lines = block.split("\n");
+    var ti = lines.findIndex(function(l){ return SUB_TIME_VTT.test(l); });
+    if (ti < 0) return;
+    var timing = lines[ti].replace(SUB_TIME_VTT, function(m, a, b){ return a + " --> " + b; }).replace(/\./g, ",");
+    var body = lines.slice(ti + 1).join("\n");
+    if (!body.trim()) return;
+    n++;
+    out.push(n + "\n" + timing + "\n" + body);
+  });
+  if (!n) throw new Error("No WebVTT cues found. VTT cues look like: 00:00:01.000 --> 00:00:02.000");
+  return out.join("\n\n") + "\n";
+}
+function assTimeToMs(t){
+  var m = /(\d+):(\d{2}):(\d{2})\.(\d{2})/.exec(t.trim());
+  if (!m) return null;
+  return ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000 + (+m[4]) * 10;
+}
+function msToSrtTime(ms){
+  var h = Math.floor(ms / 3600000); ms -= h * 3600000;
+  var m = Math.floor(ms / 60000); ms -= m * 60000;
+  var s = Math.floor(ms / 1000); ms -= s * 1000;
+  function p(x, l){ return String(x).padStart(l, "0"); }
+  return p(h, 2) + ":" + p(m, 2) + ":" + p(s, 2) + "," + p(ms, 3);
+}
+function assToSrt(text){
+  var lines = text.replace(/\r\n?/g, "\n").split("\n");
+  var inEvents = false, fmt = null;
+  var cues = [];
+  lines.forEach(function(line){
+    if (/^\s*\[Events\]\s*$/i.test(line)) { inEvents = true; return; }
+    if (/^\s*\[/.test(line)) { inEvents = false; return; }
+    if (!inEvents) return;
+    var fm = /^\s*Format\s*:\s*(.+)$/i.exec(line);
+    if (fm) { fmt = fm[1].split(",").map(function(f){ return f.trim().toLowerCase(); }); return; }
+    var dm = /^\s*Dialogue\s*:\s*(.*)$/i.exec(line);
+    if (!dm || !fmt) return;
+    var parts = dm[1].split(",");
+    var ti = fmt.indexOf("text");
+    if (ti < 0) return;
+    var head = parts.slice(0, ti);
+    var textPart = parts.slice(ti).join(",");
+    var rec = {};
+    fmt.slice(0, ti).forEach(function(f, i){ rec[f] = head[i]; });
+    var st = assTimeToMs(rec.start || ""), en = assTimeToMs(rec.end || "");
+    if (st === null || en === null) return;
+    var body = textPart
+      .replace(/\{[^}]*\}/g, "")
+      .replace(/\\N/gi, "\n")
+      .replace(/\\h/g, " ")
+      .trim();
+    if (!body) return;
+    cues.push({ start: st, end: en, body: body });
+  });
+  if (!cues.length) throw new Error("No subtitle lines found in that ASS/SSA file.");
+  return cues.map(function(c, i){
+    return (i + 1) + "\n" + msToSrtTime(c.start) + " --> " + msToSrtTime(c.end) + "\n" + c.body;
+  }).join("\n\n") + "\n";
+}
+function convertSubtitle(file, ext, target){
+  return file.text().then(function(text){
+    var out;
+    if (ext === "srt" && target === "vtt") out = srtToVtt(text);
+    else if (ext === "vtt" && target === "srt") out = vttToSrt(text);
+    else if ((ext === "ass" || ext === "ssa") && target === "srt") out = assToSrt(text);
+    else if ((ext === "ass" || ext === "ssa") && target === "vtt") out = srtToVtt(assToSrt(text));
+    else throw new Error("That subtitle conversion is not supported.");
+    return new Blob([out], { type: target === "vtt" ? "text/vtt" : "text/plain" });
+  });
+}
+
+// ---------- xml <-> json ----------
+function xmlToJson(text){
+  var doc = new DOMParser().parseFromString(text, "text/xml");
+  var err = doc.querySelector("parsererror");
+  if (err) throw new Error("That XML could not be parsed.");
+  function conv(el){
+    var o = Object.create(null);
+    if (el.attributes && el.attributes.length) {
+      var at = Object.create(null);
+      for (var i = 0; i < el.attributes.length; i++) at[el.attributes[i].name] = el.attributes[i].value;
+      o["@attributes"] = at;
+    }
+    var kids = [];
+    for (var i2 = 0; i2 < el.childNodes.length; i2++) {
+      var n = el.childNodes[i2];
+      if (n.nodeType === 1) kids.push(n);
+      else if (n.nodeType === 3 && n.nodeValue.trim()) {
+        o["#text"] = (o["#text"] ? o["#text"] + " " : "") + n.nodeValue.trim();
+      }
+    }
+    kids.forEach(function(k){
+      var v = conv(k);
+      if (o[k.nodeName] === undefined) o[k.nodeName] = v;
+      else if (Array.isArray(o[k.nodeName])) o[k.nodeName].push(v);
+      else o[k.nodeName] = [o[k.nodeName], v];
+    });
+    return o;
+  }
+  var root = Object.create(null);
+  root[doc.documentElement.nodeName] = conv(doc.documentElement);
+  return JSON.stringify(root, null, 2);
+}
+function jsonToXml(text){
+  var data = JSON.parse(text);
+  if (data === null || typeof data !== "object") throw new Error("JSON to XML needs an object at the top level.");
+  function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function escA(s){ return esc(s).replace(/"/g, "&quot;"); }
+  function okName(n){ return /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(n); }
+  function build(name, val){
+    var tag = okName(name) ? name : "item";
+    if (val === null || val === undefined) return "<" + tag + "/>";
+    if (Array.isArray(val)) return val.map(function(v){ return build(name, v); }).join("");
+    if (typeof val === "object") {
+      var attrs = "", inner = "";
+      Object.keys(val).forEach(function(k){
+        if (k === "@attributes" && val[k] && typeof val[k] === "object") {
+          Object.keys(val[k]).forEach(function(a){
+            if (okName(a)) attrs += " " + a + "=\"" + escA(val[k][a]) + "\"";
+          });
+        } else if (k === "#text") inner += esc(val[k]);
+        else inner += build(k, val[k]);
+      });
+      return "<" + tag + attrs + ">" + inner + "</" + tag + ">";
+    }
+    return "<" + tag + ">" + esc(val) + "</" + tag + ">";
+  }
+  var keys = Object.keys(data);
+  var body = keys.length === 1 && okName(keys[0])
+    ? build(keys[0], data[keys[0]])
+    : "<root>" + keys.map(function(k){ return build(k, data[k]); }).join("") + "</root>";
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + body + "\n";
+}
+
+// ---------- yaml <-> json (js-yaml) ----------
+function convertYaml(file, ext, target){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    return file.text();
+  }).then(function(text){
+    if (target === "json") {
+      var docs = [];
+      window.jsyaml.loadAll(text, function(d){ docs.push(d); });
+      if (!docs.length) throw new Error("Empty YAML document.");
+      var val = docs.length === 1 ? docs[0] : docs;
+      return new Blob([JSON.stringify(val, null, 2) + "\n"], { type: "application/json" });
+    }
+    var data = JSON.parse(text);
+    return new Blob([window.jsyaml.dump(data)], { type: "text/yaml" });
+  });
+}
+
+// ---------- rtf ----------
+function txtToRtf(text){
+  var body = text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
+    var out = "";
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i], code = line.charCodeAt(i);
+      if (c === "\\" || c === "{" || c === "}") out += "\\" + c;
+      else if (code < 128) out += c;
+      else {
+        var s = code > 32767 ? code - 65536 : code;
+        out += "\\u" + s + "?";
+      }
+    }
+    return out;
+  }).join("\\line\n");
+  return "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Courier New;}}\\f0\\fs20\n" + body + "\n}";
+}
+function rtfToTxt(rtf){
+  var out = "";
+  var i = 0, n = rtf.length;
+  var depth = 0, skipDepth = -1;
+  var stack = [];
+  var skipGroups = { fonttbl: 1, colortbl: 1, stylesheet: 1, info: 1, pict: 1, object: 1, xmlnstbl: 1, datafield: 1, generator: 1, header: 1, footer: 1, headerl: 1, headerr: 1, headerf: 1, footerl: 1, footerr: 1, footerf: 1, footnote: 1, annotation: 1, xe: 1, tc: 1, field: 0 };
+  while (i < n) {
+    var c = rtf[i];
+    if (c === "{") {
+      stack.push(skipDepth);
+      if (rtf[i + 1] === "\\" && rtf[i + 2] === "*") { if (skipDepth < 0) skipDepth = depth; }
+      depth++; i++;
+    } else if (c === "}") {
+      depth--;
+      skipDepth = stack.length ? stack.pop() : -1;
+      i++;
+    } else if (c === "\\") {
+      var hx = /^\\'([0-9a-fA-F]{2})/.exec(rtf.slice(i, i + 4));
+      var m = hx ? null : /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i, i + 32));
+      if (hx) {
+        if (skipDepth < 0) out += String.fromCharCode(parseInt(hx[1], 16));
+        i += hx[0].length;
+      } else if (m) {
+        var word = m[1].toLowerCase(), arg = m[2] !== undefined && m[2] !== "" ? parseInt(m[2], 10) : null;
+        if (skipDepth < 0 && skipGroups[word] === 1) skipDepth = depth - 1;
+        else if (skipDepth < 0) {
+          if (word === "par" || word === "line" || word === "row") out += "\n";
+          else if (word === "tab") out += "\t";
+          else if (word === "emdash") out += "--";
+          else if (word === "endash") out += "-";
+          else if (word === "bullet") out += "- ";
+          else if (word === "u" && arg !== null) {
+            out += String.fromCharCode(arg < 0 ? arg + 65536 : arg);
+            i += m[0].length;
+            var fb = /^\\'[0-9a-fA-F]{2}/.exec(rtf.slice(i, i + 4));
+            if (fb) i += fb[0].length;
+            else if (i < n && rtf[i] !== "\\" && rtf[i] !== "{" && rtf[i] !== "}") i++;
+            continue;
+          }
+        }
+        i += m[0].length;
+      } else {
+        var sym = rtf[i + 1];
+        if (skipDepth < 0) {
+          if (sym === "{" || sym === "}" || sym === "\\") out += sym;
+          else if (sym === "~") out += " ";
+          else if (sym === "_") out += "-";
+        }
+        i += 2;
+      }
+    } else if (c === "\n" || c === "\r") i++;
+    else {
+      if (skipDepth < 0) out += c;
+      i++;
+    }
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// ---------- bmp encode ----------
+function canvasToBmp(canvas){
+  var w = canvas.width, h = canvas.height;
+  var ctx = canvas.getContext("2d");
+  var data = ctx.getImageData(0, 0, w, h).data;
+  var rowSize = Math.ceil(w * 3 / 4) * 4;
+  var imgSize = rowSize * h;
+  var out = new Uint8Array(54 + imgSize);
+  var dv = new DataView(out.buffer);
+  out[0] = 0x42; out[1] = 0x4D; // BM
+  dv.setUint32(2, out.length, true);
+  dv.setUint32(10, 54, true);
+  dv.setUint32(14, 40, true);
+  dv.setInt32(18, w, true);
+  dv.setInt32(22, h, true);
+  dv.setUint16(26, 1, true);
+  dv.setUint16(28, 24, true);
+  dv.setUint32(34, imgSize, true);
+  for (var y = 0; y < h; y++) {
+    var rowStart = 54 + (h - 1 - y) * rowSize;
+    for (var x = 0; x < w; x++) {
+      var si = (y * w + x) * 4;
+      var a = data[si + 3] / 255; // flatten transparency onto white
+      out[rowStart + x * 3]     = Math.round(data[si + 2] * a + 255 * (1 - a));
+      out[rowStart + x * 3 + 1] = Math.round(data[si + 1] * a + 255 * (1 - a));
+      out[rowStart + x * 3 + 2] = Math.round(data[si] * a + 255 * (1 - a));
+    }
+  }
+  return new Blob([out], { type: "image/bmp" });
+}
+
+// ---------- tiff decode (UTIF) ----------
+function tiffToCanvas(file){
+  return loadLib("TIFF", SRC_UTIF, function(){ return !!window.UTIF; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var ifds = window.UTIF.decode(ab);
+    if (!ifds.length) throw new Error("No image found in that TIFF file.");
+    var page = ifds[0];
+    window.UTIF.decodeImage(ab, page);
+    var rgba = window.UTIF.toRGBA8(page);
+    if (!rgba || !page.width || !page.height) throw new Error("This browser could not decode that TIFF file.");
+    var canvas = document.createElement("canvas");
+    canvas.width = page.width; canvas.height = page.height;
+    canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), page.width, page.height), 0, 0);
+    return canvas;
+  });
+}
+
+// ---------- pdf -> txt (pdf.js) ----------
+function pdfToTxt(file){
+  return loadLib("PDF", SRC_PDFJS, function(){ return !!window.pdfjsLib; }).then(function(){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = SRC_PDFJS_WORKER;
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.pdfjsLib.getDocument({ data: ab }).promise;
+  }).then(function(pdf){
+    var parts = [];
+    var chain = Promise.resolve();
+    var _loop = function(n){
+      chain = chain.then(function(){
+        return pdf.getPage(n).then(function(page){
+          return page.getTextContent().then(function(tc){
+            parts.push(tc.items.map(function(it){ return it.str; }).join(" ").replace(/[ \t]+/g, " ").trim());
+          });
+        });
+      });
+    };
+    for (var n = 1; n <= pdf.numPages; n++) _loop(n);
+    return chain.then(function(){
+      var text = parts.join("\n\n").trim();
+      if (!text) throw new Error("No text found. Scanned PDFs are photos of pages and have no text to extract.");
+      return new Blob([text + "\n"], { type: "text/plain" });
+    });
+  });
+}
+
+// ---------- spreadsheets (SheetJS) ----------
+function sheetToOut(file, target){
+  return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var wb = window.XLSX.read(ab, { type: "array" });
+    var name = wb.SheetNames[0];
+    if (!name) throw new Error("That workbook has no sheets.");
+    var ws = wb.Sheets[name];
+    if (target === "csv") return new Blob([window.XLSX.utils.sheet_to_csv(ws)], { type: "text/csv" });
+    if (target === "tsv") return new Blob([window.XLSX.utils.sheet_to_csv(ws, { FS: "\t" })], { type: "text/tab-separated-values" });
+    var rows = window.XLSX.utils.sheet_to_json(ws);
+    return new Blob([JSON.stringify(rows, null, 2) + "\n"], { type: "application/json" });
+  });
+}
+function tableToXlsx(file, ext){
+  return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){
+    return file.text();
+  }).then(function(text){
+    var ws;
+    if (ext === "json") {
+      var data = JSON.parse(text);
+      if (!Array.isArray(data) || !data.length) throw new Error("JSON to XLSX needs an array of objects (a list of rows).");
+      ws = window.XLSX.utils.json_to_sheet(data);
+    } else {
+      var rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+      if (!rows.length) throw new Error("Empty table.");
+      ws = window.XLSX.utils.aoa_to_sheet(rows);
+    }
+    var wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    var out = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    return new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  });
+}
+
+function extOf(name){
+  var m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+function targetsFor(ext){
+  if (IMAGE_IN.indexOf(ext) >= 0) return IMAGE_OUT.filter(function(o){ return o !== ext && !(o==="jpeg" && ext==="jpg"); });
+  if (AUDIO_IN.indexOf(ext) >= 0) return AUDIO_OUT.filter(function(o){ return o !== ext; });
+  if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
+  if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
+  if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
+  if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
+  if (MODEL[ext]) return MODEL[ext].slice();
+  if (["gcode","gco","gc","bgcode"].includes(ext)) return ["stl-rebuilt","inspect"];
+  return [];
+}
+function fmtSize(n){
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+  return (n/1048576).toFixed(2) + " MB";
+}
+
+// ---------- image ----------
+function loadDrawable(blob, ext){
+  if (ext === "svg") blob = new Blob([blob], { type: "image/svg+xml" });
+  if (ext === "avif") blob = new Blob([blob], { type: "image/avif" });
+  if (ext === "tif" || ext === "tiff") return tiffToCanvas(blob);
+  if ((ext === "heic" || ext === "heif") && window.heic2any) {
+    return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
+      var b = Array.isArray(out) ? out[0] : out;
+      return blobToImage(b);
+    });
+  }
+  return blobToImage(blob);
+}
+function blobToImage(blob){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(blob);
+    var img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("This browser could not decode that image.")); };
+    img.src = url;
+  });
+}
+function canvasToBlob(canvas, type, quality){
+  return new Promise(function(res, rej){
+    canvas.toBlob(function(b){
+      if (b) res(b); else rej(new Error("This browser cannot encode " + type + "."));
+    }, type, quality);
+  });
+}
+function pngToIco(pngBlob, size){
+  return pngBlob.arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf);
+    var out = new Uint8Array(22 + bytes.length);
+    var dv = new DataView(out.buffer);
+    dv.setUint16(0, 0, true);        // reserved
+    dv.setUint16(2, 1, true);        // type: icon
+    dv.setUint16(4, 1, true);        // one image
+    out[6] = size >= 256 ? 0 : size; // width
+    out[7] = size >= 256 ? 0 : size; // height
+    out[8] = 0;                      // palette
+    out[9] = 0;                      // reserved
+    dv.setUint16(10, 1, true);       // planes
+    dv.setUint16(12, 32, true);      // bpp
+    dv.setUint32(14, bytes.length, true);
+    dv.setUint32(18, 22, true);
+    out.set(bytes, 22);
+    return new Blob([out], { type: "image/x-icon" });
+  });
+}
+function convertImage(file, ext, target){
+  return loadDrawable(file, ext).then(function(img){
+    var w = img.naturalWidth || img.width || 512;
+    var h = img.naturalHeight || img.height || 512;
+    if (target === "ico" && (w > 256 || h > 256)) {
+      var s = 256 / Math.max(w, h);
+      w = Math.max(1, Math.round(w * s));
+      h = Math.max(1, Math.round(h * s));
+    }
+    var canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext("2d");
+    if (target === "jpeg") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    if (target === "ico") {
+      return canvasToBlob(canvas, "image/png").then(function(b){ return pngToIco(b, w); });
+    }
+    if (target === "bmp") return Promise.resolve(canvasToBmp(canvas));
+    var mime = target === "jpeg" ? "image/jpeg" : "image/" + target;
+    var q = target === "png" ? undefined : 0.92;
+    return canvasToBlob(canvas, mime, q);
+  });
+}
+
+// ---------- audio ----------
+function decodeAudio(file){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = new AC();
+  return file.arrayBuffer().then(function(ab){
+    return new Promise(function(res, rej){
+      ctx.decodeAudioData(ab, function(buf){ res(buf); }, function(){
+        rej(new Error("This browser could not decode that audio file."));
+      });
+    });
+  }).finally(function(){ if (ctx.close) ctx.close(); });
+}
+function resample(buf, rate){
+  if (buf.sampleRate === rate) return Promise.resolve(buf);
+  var frames = Math.ceil(buf.duration * rate);
+  var off = new OfflineAudioContext(buf.numberOfChannels, frames, rate);
+  var src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start(0);
+  return off.startRendering();
+}
+function floatTo16(f){
+  var out = new Int16Array(f.length);
+  for (var i = 0; i < f.length; i++) {
+    var v = Math.max(-1, Math.min(1, f[i]));
+    out[i] = v < 0 ? v * 32768 : v * 32767;
+  }
+  return out;
+}
+function encodeWav(buf){
+  var ch = buf.numberOfChannels, rate = buf.sampleRate;
+  var len = buf.length;
+  var dataSize = len * ch * 2;
+  var out = new Uint8Array(44 + dataSize);
+  var dv = new DataView(out.buffer);
+  function ws(o, s){ for (var i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); }
+  ws(0, "RIFF"); dv.setUint32(4, 36 + dataSize, true); ws(8, "WAVE");
+  ws(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, ch, true); dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * ch * 2, true); dv.setUint16(32, ch * 2, true);
+  dv.setUint16(34, 16, true); ws(36, "data"); dv.setUint32(40, dataSize, true);
+  var chans = [];
+  for (var c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  var p = 44;
+  for (var i = 0; i < len; i++) {
+    for (var c2 = 0; c2 < ch; c2++) {
+      var v = Math.max(-1, Math.min(1, chans[c2][i]));
+      dv.setInt16(p, v < 0 ? v * 32768 : v * 32767, true);
+      p += 2;
+    }
+  }
+  return new Blob([out], { type: "audio/wav" });
+}
+function encodeMp3(buf){
+  return resample(buf, 44100).then(function(b){
+    var ch = b.numberOfChannels;
+    var left = floatTo16(b.getChannelData(0));
+    var right = ch > 1 ? floatTo16(b.getChannelData(1)) : null;
+    var enc = new lamejs.Mp3Encoder(Math.min(ch, 2), 44100, 192);
+    var parts = [];
+    var block = 1152;
+    for (var i = 0; i < left.length; i += block) {
+      var l = left.subarray(i, i + block);
+      var r = right ? right.subarray(i, i + block) : null;
+      var d = right ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
+      if (d.length) parts.push(new Int8Array(d));
+    }
+    var tail = enc.flush();
+    if (tail.length) parts.push(new Int8Array(tail));
+    return new Blob(parts, { type: "audio/mpeg" });
+  });
+}
+function convertAudio(file, target){
+  return decodeAudio(file).then(function(buf){
+    return target === "mp3" ? encodeMp3(buf) : encodeWav(buf);
+  });
+}
+
+// ---------- text / data ----------
+function parseCSV(text, delimiter = ","){
+  var rows = [], row = [], cur = "", inQ = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delimiter) { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows;
+}
+function csvToJson(text, delimiter){
+  var rows = parseCSV(text, delimiter);
+  if (!rows.length) throw new Error("Empty CSV.");
+  var head = rows[0];
+  if (new Set(head).size !== head.length || rows.some(r=>r.length>head.length)) throw new Error("Use unique column names and the same number of fields per row.");
+  return JSON.stringify(rows.slice(1).map(function(r){
+    var o = Object.create(null);
+    head.forEach(function(h, i){ o[h] = r[i] !== undefined ? r[i] : ""; });
+    return o;
+  }), null, 2);
+}
+function jsonToCsv(text, delimiter = ","){
+  var data = JSON.parse(text);
+  if (!Array.isArray(data) || !data.length) throw new Error("JSON must be an array of objects (a list of rows).");
+  var flat = data.map(function(item){
+    if (item === null || typeof item !== "object" || Array.isArray(item))
+      throw new Error("JSON must be an array of objects (a list of rows).");
+    var o = Object.create(null);
+    Object.keys(item).forEach(function(k){
+      var v = item[k];
+      o[k] = (v !== null && typeof v === "object") ? JSON.stringify(v) : v;
+    });
+    return o;
+  });
+  var cols = [];
+  flat.forEach(function(o){
+    Object.keys(o).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); });
+  });
+  function cell(v){
+    var s = v === null || v === undefined ? "" : String(v);
+    return (s.includes(delimiter) || /["\n\r]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var lines = [cols.map(cell).join(delimiter)];
+  flat.forEach(function(o){
+    lines.push(cols.map(function(c){ return cell(o[c]); }).join(delimiter));
+  });
+  return lines.join("\r\n");
+}
+function mdInline(s){
+  return s
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+function mdToHtml(md){
+  var lines = md.replace(/\r\n?/g, "\n").split("\n");
+  var html = [], i = 0;
+  while (i < lines.length) {
+    var line = lines[i];
+    if (/^```/.test(line)) {
+      var code = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
+      i++;
+      html.push("<pre><code>" + code.join("\n").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + "</code></pre>");
+      continue;
+    }
+    var h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { html.push("<h" + h[1].length + ">" + mdInline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+      var ordered = /^\s*\d+\./.test(line);
+      var tag = ordered ? "ol" : "ul";
+      var items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+        items.push("<li>" + mdInline(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, "")) + "</li>");
+        i++;
+      }
+      html.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      var q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      html.push("<blockquote>" + mdInline(q.join(" ")) + "</blockquote>");
+      continue;
+    }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+    if (/^\s*$/.test(line)) { i++; continue; }
+    var para = [line];
+    i++;
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^(#{1,6}\s|```|\s*([-*+]|\d+\.)\s|\s*>)/.test(lines[i])) {
+      para.push(lines[i]); i++;
+    }
+    html.push("<p>" + mdInline(para.join(" ")) + "</p>");
+  }
+  return '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Document</title>\n' +
+    '<style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:0 16px;line-height:1.5;color:#222}code,pre{background:#f0ead9;padding:2px 4px;border-radius:3px}pre{padding:10px;overflow-x:auto}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:12px;color:#555}</style>\n' +
+    "</head><body>\n" + html.join("\n") + "\n</body></html>";
+}
+function mdToTxt(md){
+  return md
+    .replace(/```[\s\S]*?```/g, function(m){ return m.replace(/```\w*\n?/g, ""); })
+    .replace(/^(#{1,6})\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "- ")
+    .replace(/^\s*(-{3,}|\*{3,})\s*$/gm, "---");
+}
+function htmlToTxt(html){
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  return (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function textToPdf(text, title){
+  var doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+  doc.setFont("courier", "normal");
+  doc.setFontSize(10);
+  var margin = 56, lineH = 14;
+  var lines = doc.splitTextToSize(text, 612 - margin * 2);
+  var y = margin;
+  doc.setFontSize(13);
+  if (title) { doc.text(title, margin, y); y += lineH * 1.6; doc.setFontSize(10); }
+  for (var i = 0; i < lines.length; i++) {
+    if (y > 792 - margin) { doc.addPage(); y = margin; }
+    doc.text(lines[i], margin, y);
+    y += lineH;
+  }
+  return doc.output("blob");
+}
+function convertText(file, ext, target){
+  return file.text().then(function(text){
+    var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "tsv" && target === "json") return new Blob([csvToJson(text, "\t")], {type:"application/json"});
+    if (ext === "json" && target === "tsv") return new Blob([jsonToCsv(text,"\t")], {type:"text/tab-separated-values"});
+    if ((ext === "csv" || ext === "tsv") && (target === "csv" || target === "tsv")) {
+      const d = target === "tsv" ? "\t" : ",";
+      const rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+      const output = rows.map(r => r.map(v => (v.includes(d) || /["\r\n]/.test(v)) ? '"' + v.replace(/"/g,'""') + '"' : v).join(d)).join("\r\n");
+      return new Blob([output], {type:target === "tsv" ? "text/tab-separated-values" : "text/csv"});
+    }
+    if (ext === "csv" && target === "json") return new Blob([csvToJson(text)], { type: "application/json" });
+    if (ext === "json" && target === "csv") return new Blob([jsonToCsv(text)], { type: "text/csv" });
+    if ((ext === "md" || ext === "markdown") && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "md" || ext === "markdown") && target === "txt") return new Blob([mdToTxt(text)], { type: "text/plain" });
+    if ((ext === "md" || ext === "markdown") && target === "pdf") return textToPdf(mdToTxt(text), base);
+    if (ext === "txt" && target === "pdf") return textToPdf(text, base);
+    if (ext === "txt" && target === "rtf") return new Blob([txtToRtf(text)], { type: "application/rtf" });
+    if (ext === "rtf" && target === "txt") return new Blob([rtfToTxt(text)], { type: "text/plain" });
+    if (ext === "txt" && target === "md") return new Blob([text], { type: "text/markdown" });
+    if (ext === "txt" && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "html" || ext === "htm") && target === "txt") return new Blob([htmlToTxt(text)], { type: "text/plain" });
+    throw new Error("That conversion pair is not supported.");
+  });
+}
+
+// Reads G-code text from plain-text files or decodes Prusa binary .bgcode on-device.
+function gcodeText(file, ext){
+  if (ext === "bgcode") return file.arrayBuffer().then(function(buf){ return Bgcode.decode(buf); });
+  return file.text();
+}
+
+// ---------- dispatch ----------
+async function convertFile(file, ext, target){
+  if (SUB_PAIRS[ext] && SUB_PAIRS[ext].indexOf(target) >= 0) return convertSubtitle(file, ext, target);
+  if (ext === "yaml" || ext === "yml" || (ext === "json" && target === "yaml")) return convertYaml(file, ext, target);
+  if ((ext === "xml" && target === "json") || (ext === "json" && target === "xml")) {
+    const t = await file.text();
+    return new Blob([ext === "xml" ? xmlToJson(t) : jsonToXml(t)], { type: ext === "xml" ? "application/json" : "text/xml" });
+  }
+  if (SHEET_PAIRS[ext] && SHEET_PAIRS[ext].indexOf(target) >= 0) {
+    if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
+    return sheetToOut(file, target);
+  }
+  if (target === "xlsx") {
+    if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
+    return tableToXlsx(file, ext);
+  }
+  if (ext === "pdf" && target === "txt") {
+    if (file.size > 48*1024*1024) throw new Error("PDF files are limited to 48 MB.");
+    return pdfToTxt(file);
+  }
+  if (["gcode","gco","gc","bgcode"].includes(ext) && target === "stl-rebuilt") {
+    if (file.size > ReverseGcode.maxFile) throw new Error("G-code files are limited to 24 MB.");
+    return ReverseGcode.stl(ReverseGcode.paths(await gcodeText(file, ext)));
+  }
+  if (MODEL[ext] && MODEL[ext].includes(target)) {
+    if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    const m = Mesh.parseAny(file.name, new Uint8Array(await file.arrayBuffer()));
+    const f = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii};
+    return new Blob([f[target](m)], {type:target.startsWith("stl") ? "model/stl" : "text/plain"});
+  }
+  if (IMAGE_IN.indexOf(ext) >= 0) return convertImage(file, ext, target);
+  if (AUDIO_IN.indexOf(ext) >= 0) return convertAudio(file, target);
+  return convertText(file, ext, target);
+}
+function outExtFor(target){ return target === "jpeg" ? "jpg" : target.startsWith("stl-") ? "stl" : target; }
+
+function renderInspect(item, text){
+  var res = GCodeInspect.parse(text);
+  var old = item.li.querySelector(".inspect-panel");
+  if (old) old.remove();
+  var panel = document.createElement("div");
+  panel.className = "inspect-panel";
+
+  var stats = document.createElement("div");
+  stats.className = "stats";
+  var bits = [];
+
+  bits.push(["Layers", String(res.layerCount)]);
+
+
+
+
+  if (res.tools.length) bits.push(["Tools", res.tools.join(", ")]);
+  bits.forEach(function(b){
+    var s = document.createElement("span");
+    var strong = document.createElement("b");
+    strong.textContent = b[0] + ": ";
+    s.appendChild(strong);
+    s.appendChild(document.createTextNode(b[1]));
+    stats.appendChild(s);
+  });
+  panel.appendChild(stats);
+  if (res.truncatedPreview) {
+    var note = document.createElement("div");
+    note.style.fontSize = "12.5px";
+    note.style.color = "var(--ink-soft)";
+    note.textContent = "Preview shows the first part of a very large file; stats cover the whole file.";
+    panel.appendChild(note);
+  }
+
+  var canvas = document.createElement("canvas");
+  canvas.width = 340; canvas.height = 340;
+  var slider = document.createElement("input");
+  slider.type = "range"; slider.min = "1"; slider.max = String(res.layers.filter(l=>l.paths.length).length); slider.value = "1";
+  slider.setAttribute("aria-label", "Extrusion layer");
+  var layerLabel = document.createElement("div");
+  layerLabel.style.fontSize = "12.5px";
+
+  function drawLayer(ix){
+    var layer = res.layers[ix - 1];
+    layerLabel.textContent = layer ? ("Layer " + ix + " of " + res.layerCount + "  (z = " + layer.z.toFixed(2) + " mm)") : "No extrusion layers";
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 340, 340);
+    if (!layer || !layer.paths.length || !res.bounds) { layerLabel.textContent = "No supported extrusion paths in this layer."; return; }
+    var b = res.bounds;
+    var span = Math.max(b.maxX - b.minX, b.maxY - b.minY) || 1;
+    var scale = 320 / span;
+    var ox = 10 - b.minX * scale + (340 - 20 - (b.maxX - b.minX) * scale) / 2;
+    var oy = 10 - b.minY * scale + (340 - 20 - (b.maxY - b.minY) * scale) / 2;
+    ctx.strokeStyle = "#7a4a1f"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (var i = 0; i < layer.paths.length; i++) {
+      var p = layer.paths[i];
+      ctx.moveTo(ox + p[0] * scale, 340 - (oy + p[1] * scale));
+      ctx.lineTo(ox + p[2] * scale, 340 - (oy + p[3] * scale));
+    }
+    ctx.stroke();
+  }
+  slider.addEventListener("input", function(){ drawLayer(+slider.value); });
+  panel.appendChild(canvas);
+  panel.appendChild(slider);
+  panel.appendChild(layerLabel);
+  item.li.appendChild(panel);
+  drawLayer(1);
+  return res;
+}
+
+
+// ---------- UI ----------
+var drop = document.getElementById("drop");
+var input = document.getElementById("fileInput");
+var list = document.getElementById("list");
+var convertAllBtn = document.getElementById("convertAll");
+var items = [];
+
+function addFiles(fileList){
+  Array.prototype.forEach.call(fileList, function(file){
+    var ext = extOf(file.name);
+    var targets = targetsFor(ext);
+    var li = document.createElement("li");
+
+    var name = document.createElement("span");
+    name.className = "fname"; name.textContent = file.name;
+    var size = document.createElement("span");
+    size.className = "fsize"; size.textContent = fmtSize(file.size);
+    li.appendChild(name); li.appendChild(size);
+
+    var status = document.createElement("div");
+    status.className = "status";
+
+    if (!targets.length) {
+      status.textContent = "Unsupported type (." + (ext || "?") + "). See the list below for what works.";
+      status.classList.add("err");
+      li.appendChild(status);
+      list.appendChild(li);
+      return;
+    }
+    var arrow = document.createElement("span");
+    arrow.className = "arrow"; arrow.textContent = "\u2192";
+    var sel = document.createElement("select");
+    sel.setAttribute("aria-label","Action for " + file.name);
+    targets.forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
+      sel.appendChild(o);
+    });
+    var btn = document.createElement("button");
+    btn.className = "go"; btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
+    li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
+    list.appendChild(li);
+
+    var item = { file: file, ext: ext, sel: sel, btn: btn, status: status, li: li, done: false };
+    items.push(item);
+    btn.addEventListener("click", function(){ runItem(item); });
+    sel.addEventListener("change", function(){
+      btn.textContent = sel.value === "inspect" ? "Preview" : "Convert";
+      item.done=false; convertAllBtn.hidden=false;
+      const old=li.querySelector("a.dl"), preview=li.querySelector(".inspect-panel");
+      if(old){URL.revokeObjectURL(old.href);old.remove();} if(preview)preview.remove();
+      status.className="status"; status.textContent="";
+    });
+  });
+  convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+}
+
+function runItem(item){
+  var target = item.sel.value;
+  if(item.btn.disabled) return Promise.resolve();
+  item.btn.disabled = true;
+  item.sel.disabled = true;
+  item.status.className = "status";
+  item.status.textContent = "Working\u2026";
+  var old = item.li.querySelector("a.dl");
+  if (old) { URL.revokeObjectURL(old.href); old.remove(); }
+  if (target === "inspect") return Promise.resolve().then(function(){
+    if (item.file.size > 24*1024*1024) throw new Error("G-code files are limited to 24 MB.");
+    return gcodeText(item.file, item.ext);
+  }).then(function(text){
+    renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
+  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
+  return convertFile(item.file, item.ext, target).then(function(blob){
+    var outName = item.file.name.replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = outName;
+    a.className = "dl"; a.textContent = "Download " + outName + " (" + fmtSize(blob.size) + ")";
+    item.li.appendChild(a);
+    item.status.className = "status ok";
+    item.status.textContent = "Done. Converted locally, " + fmtSize(item.file.size) + " \u2192 " + fmtSize(blob.size) + ".";
+    if(target === "stl-rebuilt") item.status.textContent="Rebuilt locally as an STL. This mesh approximates the deposited paths.";
+    item.done = true;
+  }).catch(function(err){
+    item.status.className = "status err";
+    item.status.textContent = err && err.message ? err.message : "Conversion failed.";
+  }).finally(function(){
+    item.btn.disabled = false;
+    item.sel.disabled = false;
+    convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+  });
+}
+
+convertAllBtn.addEventListener("click", function(){
+  items.filter(function(it){ return !it.done; }).reduce(function(p, it){
+    return p.then(function(){ return runItem(it); });
+  }, Promise.resolve());
+});
+
+drop.addEventListener("click", function(){ input.click(); });
+drop.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+input.addEventListener("change", function(){ addFiles(input.files); input.value = ""; });
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop", function(e){ if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+// exposed for automated checks
+window.__convert = {
+  convertFile: convertFile,
+  Bgcode: Bgcode,
+  targetsFor: targetsFor,
+  csvToJson: csvToJson,
+  jsonToCsv: jsonToCsv,
+  mdToHtml: mdToHtml,
+  mdToTxt: mdToTxt,
+  htmlToTxt: htmlToTxt,
+  addFiles: addFiles
+};
+})();
+</script>
+</body>
+</html>
