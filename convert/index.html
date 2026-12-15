@@ -154,7 +154,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A<br><b>Out:</b> WAV, MP3</div>
+      <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A, AAC, AIFF, AMR, APE, AU, CAF, MP2, M4B, AC3, DTS, VOC, WV, MKA, OPUS, SPX<br><b>Out:</b> WAV, MP3, OGG, OPUS</div>
+    </details>
+    <details class="card">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10 l5 -3 v10 l-5 -3"/></svg>Video<span class="chev">&#9656;</span></summary>
+      <div class="body"><b>In:</b> MP4, MOV, MKV, AVI, WEBM, FLV, WMV, M4V, 3GP, MPG/MPEG, VOB, OGV, TS, MTS, M2TS, GIF<br><b>Out:</b> MP4, WEBM, GIF (first 15 s, 480 px wide), MP3 (sound only)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
@@ -185,7 +189,8 @@
   <h2>Honest limits</h2>
   <ul class="notes">
     <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory. A few converters (PDF, Excel, YAML, TIFF) fetch a small open-source library from a CDN the first time you use them; your files still never leave the tab.</li>
-    <li>No video conversion yet. PDF input extracts embedded text only; a scanned PDF (a photo of pages) has no text to extract.</li>
+    <li>PDF input extracts embedded text only; a scanned PDF (a photo of pages) has no text to extract.</li>
+    <li>Audio and video conversion uses a conversion engine (about 30 MB) that downloads once, then runs on this device. Files up to 25 MB. On a phone, video can take a few minutes. Video to GIF covers the first 15 seconds at 480 px wide.</li>
     <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
     <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM G-code. Prusa binary .bgcode is decoded on-device (Heatshrink, Deflate and MeatPack); encrypted .bgcode, CNC, arc moves and spiral vase mode are not supported. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
     <li>Animated GIFs convert as a still of the first frame. TIFF input reads the first page.</li>
@@ -2121,6 +2126,73 @@ function canvasToGif(canvas){
   });
 }
 
+// ---------- batch 4: audio/video conversion via ffmpeg.wasm (lazy, single-thread core) ----------
+var SRC_FFMPEG = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/+esm";
+var SRC_FFMPEG_CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
+var FF_MAX = 25 * 1024 * 1024;
+
+var AUDIO_FF_IN = ["aiff","aif","amr","ape","au","caf","mp2","m4b","ac3","dts","voc","wv","mka","opus","spx"];
+var VIDEO_FF_IN = ["mp4","mov","mkv","avi","webm","flv","wmv","m4v","3gp","mpg","mpeg","vob","ogv","ts","mts","m2ts"];
+
+var _ffmpeg = null, _ffmpegLoading = null;
+function ffmpegReady(onStatus){
+  if (_ffmpeg) return Promise.resolve(_ffmpeg);
+  if (_ffmpegLoading) return _ffmpegLoading;
+  if (onStatus) onStatus("Loading the audio/video engine (one-time, about 30 MB)…");
+  _ffmpegLoading = import(SRC_FFMPEG).then(function(mod){
+    var ffmpeg = new mod.FFmpeg();
+    return ffmpeg.load({
+      coreURL: SRC_FFMPEG_CORE + "/ffmpeg-core.js",
+      wasmURL: SRC_FFMPEG_CORE + "/ffmpeg-core.wasm"
+    }).then(function(){ return (_ffmpeg = ffmpeg); });
+  }).catch(function(e){
+    _ffmpegLoading = null;
+    throw new Error("Could not load the audio/video engine. Check your connection and try again.");
+  });
+  return _ffmpegLoading;
+}
+
+function ffmpegConvert(file, target, inExt, onStatus){
+  if (file.size > FF_MAX) return Promise.reject(new Error("Audio and video files are limited to 25 MB for on-device conversion."));
+  return ffmpegReady(onStatus).then(function(ffmpeg){
+    return file.arrayBuffer().then(function(ab){
+      var inName = "input." + inExt;
+      var outName = "output." + target;
+      return ffmpeg.writeFile(inName, new Uint8Array(ab)).then(function(){
+        if (onStatus) onStatus("Converting on this device…");
+        var args;
+        if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
+        else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
+        else if (target === "opus") args = ["-i", inName, "-vn", "-codec:a", "libopus", "-b:a", "160k", outName];
+        else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
+        else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
+        else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
+        else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
+        return ffmpeg.exec(args).then(function(code){
+          if (code !== 0) throw new Error("That file could not be converted (the engine rejected it).");
+          return ffmpeg.readFile(outName);
+        });
+      }).then(function(data){
+        var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
+        return new Blob([data.buffer ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data], { type: mimes[target] || "application/octet-stream" });
+      }).finally(function(){
+        ffmpeg.deleteFile(inName).catch(function(){});
+        ffmpeg.deleteFile("output." + target).catch(function(){});
+      });
+    });
+  });
+}
+
+// routes: which conversions go through ffmpeg
+function ffTargetsFor(ext){
+  if (AUDIO_FF_IN.indexOf(ext) >= 0) return ["mp3","wav","ogg","opus"];
+  if (VIDEO_FF_IN.indexOf(ext) >= 0) {
+    var t = ["mp3","gif","mp4","webm"];
+    return t.filter(function(o){ return o !== ext; });
+  }
+  return [];
+}
+
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
@@ -2128,8 +2200,17 @@ function extOf(name){
   return m ? m[1].toLowerCase() : "";
 }
 function targetsFor(ext){
-  if (IMAGE_IN.indexOf(ext) >= 0) return IMAGE_OUT.filter(function(o){ return o !== ext && !(o==="jpeg" && ext==="jpg"); });
-  if (AUDIO_IN.indexOf(ext) >= 0) return AUDIO_OUT.filter(function(o){ return o !== ext; });
+  if (IMAGE_IN.indexOf(ext) >= 0) {
+    var it = IMAGE_OUT.filter(function(o){ return o !== ext && !(o==="jpeg" && ext==="jpg"); });
+    if (ext === "gif") it.push("mp4");
+    return it;
+  }
+  if (AUDIO_IN.indexOf(ext) >= 0) {
+    return AUDIO_OUT.filter(function(o){ return o !== ext; })
+      .concat(["ogg","opus"].filter(function(o){ return o !== ext && !(ext === "oga" && o === "ogg"); }));
+  }
+  var fft = ffTargetsFor(ext);
+  if (fft.length) return fft;
   if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
   if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
   if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
@@ -2501,6 +2582,7 @@ function gcodeText(file, ext){
 }
 
 // ---------- dispatch ----------
+var _progressCb = null;
 async function convertFile(file, ext, target){
   if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
   if (ARCHIVE_PAIRS[ext] && target === "extract") {
@@ -2553,6 +2635,9 @@ async function convertFile(file, ext, target){
     const f = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii};
     return new Blob([f[target](m)], {type:target.startsWith("stl") ? "model/stl" : "text/plain"});
   }
+  if (AUDIO_IN.indexOf(ext) >= 0 && (target === "ogg" || target === "opus")) return ffmpegConvert(file, target, ext, _progressCb);
+  if (ext === "gif" && target === "mp4") return ffmpegConvert(file, target, ext, _progressCb);
+  if (ffTargetsFor(ext).indexOf(target) >= 0) return ffmpegConvert(file, target, ext, _progressCb);
   if (IMAGE_IN.indexOf(ext) >= 0) return convertImage(file, ext, target);
   if (AUDIO_IN.indexOf(ext) >= 0) return convertAudio(file, target);
   return convertText(file, ext, target);
@@ -2711,6 +2796,7 @@ zipAllBtn.addEventListener("click", function(){
 function runItem(item){
   var target = item.sel.value;
   if(item.btn.disabled) return Promise.resolve();
+  _progressCb = function(t){ item.status.textContent = t; };
   item.btn.disabled = true;
   item.sel.disabled = true;
   item.status.className = "status";
@@ -2721,7 +2807,7 @@ function runItem(item){
     return gcodeText(item.file, item.ext);
   }).then(function(text){
     renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
-  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
+  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ _progressCb = null; item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
   return convertFile(item.file, item.ext, target).then(function(blob){
     if (blob && blob.multi) {
       blob.multi.forEach(function(f){
@@ -2752,6 +2838,7 @@ function runItem(item){
     item.status.className = "status err";
     item.status.textContent = err && err.message ? err.message : "Conversion failed.";
   }).finally(function(){
+    _progressCb = null;
     item.btn.disabled = false;
     item.sel.disabled = false;
     convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
@@ -2790,4 +2877,4 @@ window.__convert = {
 })();
 </script>
 </body>
-      </html>
+  </html>
