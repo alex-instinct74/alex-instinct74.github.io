@@ -150,7 +150,7 @@
   <div class="grid">
     <details class="card" open>
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18 l5 -5 3 3 3 -3 5 5"/></svg>Images<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, CUR, SVG, SVGZ, HEIC, TIFF, AVIF, APNG, QOI, PPM/PGM/PBM, TGA, PCX, PSD/PSB, HDR, EXR, DDS<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP, GIF, AVIF, PDF</div>
+      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, CUR, SVG, SVGZ, HEIC, TIFF, AVIF, APNG, QOI, PPM/PGM/PBM, TGA, PCX, PSD/PSB, HDR, EXR, DDS<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP, GIF, PDF</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
@@ -1037,7 +1037,8 @@ var SRC_PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/p
 
 // ---------- subtitles ----------
 var SUB_TIME_SRT = /(\d{1,2}:\d{2}:\d{2},\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2},\d{3})/;
-var SUB_TIME_VTT = /(\d{1,2}:\d{2}:\d{2}\.\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2}\.\d{3})([^\n]*)/;
+var SUB_TIME_VTT = /((?:\d{1,2}:)?\d{1,2}:\d{2}\.\d{3})\s+-->\s+((?:\d{1,2}:)?\d{1,2}:\d{2}\.\d{3})([^\n]*)/;
+function normSubTime(t){ var p = t.split(":"); while (p.length < 3) p.unshift("00"); return p.join(":"); }
 
 function subBlocks(text){
   var norm = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -1067,7 +1068,7 @@ function vttToSrt(text){
     var lines = block.split("\n");
     var ti = lines.findIndex(function(l){ return SUB_TIME_VTT.test(l); });
     if (ti < 0) return;
-    var timing = lines[ti].replace(SUB_TIME_VTT, function(m, a, b){ return a + " --> " + b; }).replace(/\./g, ",");
+    var timing = lines[ti].replace(SUB_TIME_VTT, function(m, a, b){ return normSubTime(a) + " --> " + normSubTime(b); }).replace(/\./g, ",");
     var body = lines.slice(ti + 1).join("\n");
     if (!body.trim()) return;
     n++;
@@ -3303,10 +3304,6 @@ function convertImage(file, ext, target){
     if (target === "bmp") return Promise.resolve(canvasToBmp(canvas));
     if (target === "gif") return canvasToGif(canvas);
     if (target === "pdf") return canvasToPdfBlob(canvas);
-    if (target === "avif") return canvasToBlob(canvas, "image/avif", 0.9).then(function(b){
-      if (b.type !== "image/avif") throw new Error("This browser cannot encode AVIF images.");
-      return b;
-    });
     var mime = target === "jpeg" ? "image/jpeg" : "image/" + target;
     var q = target === "png" ? undefined : 0.92;
     return canvasToBlob(canvas, mime, q);
@@ -4438,7 +4435,6 @@ Mesh.writeGLB = function(m){
   ["mobi","azw3","azw","prc"].forEach(function(e){ EBOOK2_PAIRS[e].push("epub"); });
   SUB_PAIRS.srt.push("ass"); SUB_PAIRS.vtt.push("ass");
   DATA_PAIRS.json.push("bson","msgpack");
-  IMAGE_OUT.push("avif");
 })();
 
 // ---------- srt/vtt -> ass ----------
