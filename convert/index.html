@@ -162,11 +162,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, ODP, PPTX, EPUB, FB2, MOBI/AZW3, PDB, XPS/OXPS, LaTeX, EML, MBOX, MHT/MHTML, LOG, RST/AsciiDoc/Org, and source code (C/C++, C#, Java, JS/TS, Python, PHP, Ruby, Go, Rust, Swift, Kotlin, Lua, Perl, R, SQL, shell scripts, Dart, Vue, Scala, CSS/SCSS/LESS)<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from text formats), EPUB (from TXT/Markdown/PDF/ebooks), HTML (from DOCX), PDF (from EPUB/MOBI/ODT/ODP/PPTX, text only), PNG/JPEG page renders (from PDF)</div>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, ODP, PPTX, EPUB, FB2, MOBI/AZW3, PDB, XPS/OXPS, LaTeX, EML, MBOX, MHT/MHTML, LOG, RST/AsciiDoc/Org, and source code (C/C++, C#, Java, JS/TS, Python, PHP, Ruby, Go, Rust, Swift, Kotlin, Lua, Perl, R, SQL, shell scripts, Dart, Vue, Scala, CSS/SCSS/LESS)<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX and ODT (from text formats), EPUB (from TXT/Markdown/PDF/ebooks), HTML (from DOCX/EPUB), PDF (from EPUB/MOBI/ODT/ODP/PPTX, text only), PNG/JPEG page renders (from PDF)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, JSON5, YAML, TOML, INI/CONF/ENV, XML, PLIST, JSONL, MessagePack, BSON, HAR, OPML, Parquet, XLSX, XLS, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), DBF (dBase), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, BSON, MessagePack, XLSX, ODS, PY/MD (notebooks)</div>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, JSON5, YAML, TOML, INI/CONF/ENV/PROPERTIES, XML, PLIST, JSONL, MessagePack, BSON, HAR, OPML, NZB, Torrent, Parquet, XLSX, XLS, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), DBF (dBase), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, BSON, MessagePack, XLSX, ODS, PY/MD (notebooks)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
@@ -186,7 +186,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="10" r="3"/><path d="M12 21 c-4 -5 -7 -8 -7 -11 a7 7 0 0 1 14 0 c0 3 -3 6 -7 11"/></svg>Maps and CAD<span class="chev">&#9656;</span></summary>
-      <div class="body">GeoJSON to KML, GPX, WKT or TopoJSON, KML and GPX to GeoJSON and to each other, and WKT to GeoJSON. TopoJSON, OSM map data and SHP shapefiles (geometry only) become GeoJSON. DXF drawings (lines, polylines, circles, arcs, points) become SVG.</div>
+      <div class="body">GeoJSON to KML, GPX, WKT or TopoJSON; KML and GPX to GeoJSON, WKT and to each other; WKT to GeoJSON. TopoJSON, OSM map data and SHP shapefiles (geometry only) become GeoJSON; OSM also becomes KML or GPX. DXF drawings (lines, polylines, circles, arcs, points) become SVG.</div>
     </details>
   </div>
 
@@ -4556,6 +4556,206 @@ function jsonToMsgpack(text){
   });
 }
 
+// ---------- batch 11: torrent/nzb/properties in, csv/tsv->xml, json->plist, ini->yaml, kml/gpx->wkt, osm->kml/gpx, epub->html, txt/md->odt ----------
+
+(function(){
+  DATA_PAIRS.torrent = ["json"];
+  DATA_PAIRS.nzb = ["json"];
+  DATA_PAIRS.properties = ["json"];
+  DATA_PAIRS.csv.push("xml"); DATA_PAIRS.tsv.push("xml");
+  DATA_PAIRS.json.push("plist");
+  DATA_PAIRS.ini.push("yaml"); DATA_PAIRS.conf.push("yaml"); DATA_PAIRS.env.push("yaml");
+  GEO_PAIRS.kml.push("wkt"); GEO_PAIRS.gpx.push("wkt");
+  GEO_PAIRS.osm.push("kml","gpx");
+  OFFICE_PAIRS.epub.push("html");
+  DOC_PAIRS.txt.push("odt"); DOC_PAIRS.md.push("odt"); DOC_PAIRS.markdown.push("odt");
+})();
+
+// ---------- torrent (bencode) -> json ----------
+function bencodeToJson(buf){
+  var b = new Uint8Array(buf);
+  var pos = 0;
+  var td = new TextDecoder("utf-8", { fatal: true });
+  function bytesToStr(u){
+    try { return td.decode(u); }
+    catch (e) {
+      var s = "";
+      for (var i = 0; i < u.length; i++) s += ("0" + u[i].toString(16)).slice(-2);
+      return s;
+    }
+  }
+  function parse(){
+    if (pos >= b.length) throw new Error("Truncated bencode data.");
+    var c = b[pos];
+    if (c === 0x69) { // i<n>e
+      pos++;
+      var end = b.indexOf(0x65, pos);
+      if (end < 0) throw new Error("Truncated bencode integer.");
+      var n = parseInt(new TextDecoder().decode(b.subarray(pos, end)), 10);
+      pos = end + 1;
+      return n;
+    }
+    if (c === 0x6C) { // list
+      pos++;
+      var l = [];
+      while (b[pos] !== 0x65) l.push(parse());
+      pos++;
+      return l;
+    }
+    if (c === 0x64) { // dict
+      pos++;
+      var d = {};
+      while (b[pos] !== 0x65) {
+        var k = parse();
+        d[k] = parse();
+      }
+      pos++;
+      return d;
+    }
+    if (c >= 0x30 && c <= 0x39) { // byte string
+      var colon = b.indexOf(0x3A, pos);
+      if (colon < 0) throw new Error("Truncated bencode string.");
+      var len = parseInt(new TextDecoder().decode(b.subarray(pos, colon)), 10);
+      pos = colon + 1;
+      var u = b.subarray(pos, pos + len);
+      pos += len;
+      return bytesToStr(u);
+    }
+    throw new Error("Not a bencoded file.");
+  }
+  var out = parse();
+  if (out && typeof out === "object" && out.info && typeof out.info === "object" && typeof out.info.pieces === "string" && /^[0-9a-f]+$/.test(out.info.pieces)) {
+    out.info.pieces = out.info.pieces.length / 40 + " piece hashes (" + out.info.pieces.length + " hex chars)";
+  }
+  return JSON.stringify(out, null, 2) + "\n";
+}
+
+// ---------- csv/tsv -> xml ----------
+function tableToXml(text, delimiter){
+  var rows = parseCSV(text, delimiter);
+  if (!rows.length) throw new Error("Empty table.");
+  var head = rows[0];
+  function tag(n){
+    var t = n.trim().replace(/[^A-Za-z0-9_.-]/g, "_");
+    if (!/^[A-Za-z_]/.test(t)) t = "c_" + t;
+    return t || "col";
+  }
+  var tags = head.map(tag);
+  var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var out = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<rows>"];
+  rows.slice(1).forEach(function(r){
+    out.push("  <row>");
+    tags.forEach(function(t, i){
+      out.push("    <" + t + ">" + esc(r[i] !== undefined ? r[i] : "") + "</" + t + ">");
+    });
+    out.push("  </row>");
+  });
+  out.push("</rows>");
+  return new Blob([out.join("\n") + "\n"], { type: "text/xml" });
+}
+
+// ---------- json -> plist ----------
+function jsonToPlist(text){
+  var data = JSON.parse(text);
+  var esc = function(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  function build(v, ind){
+    var p = ind + "\t";
+    if (v === null || v === undefined) return ind + "<string></string>";
+    if (typeof v === "boolean") return ind + (v ? "<true/>" : "<false/>");
+    if (typeof v === "number") return ind + (Number.isInteger(v) ? "<integer>" + v + "</integer>" : "<real>" + v + "</real>");
+    if (typeof v === "string") return ind + "<string>" + esc(v) + "</string>";
+    if (Array.isArray(v)) {
+      if (!v.length) return ind + "<array/>";
+      return ind + "<array>\n" + v.map(function(x){ return build(x, p); }).join("\n") + "\n" + ind + "</array>";
+    }
+    if (typeof v === "object") {
+      var keys = Object.keys(v);
+      if (!keys.length) return ind + "<dict/>";
+      return ind + "<dict>\n" + keys.map(function(k){
+        return p + "<key>" + esc(k) + "</key>\n" + build(v[k], p);
+      }).join("\n") + "\n" + ind + "</dict>";
+    }
+    throw new Error("Cannot plist-encode a value of type " + typeof v + ".");
+  }
+  return new Blob(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n" + build(data, "") + "\n</plist>\n"], { type: "text/xml" });
+}
+
+// ---------- ini/conf/env -> yaml ----------
+function iniToYamlOut(text){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    return new Blob([window.jsyaml.dump(JSON.parse(iniToJson(text)))], { type: "text/yaml" });
+  });
+}
+
+// ---------- epub -> html ----------
+function epubToHtml(file){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var container = zip.file("META-INF/container.xml");
+    if (!container) throw new Error("Not an EPUB (container.xml missing).");
+    return container.async("text").then(function(c){
+      var cdoc = xmlDoc(c);
+      var roots = cdoc.getElementsByTagNameNS("*", "rootfile");
+      if (!roots.length) throw new Error("Not an EPUB (no rootfile).");
+      var opfPath = roots[0].getAttribute("full-path");
+      var base = opfPath.replace(/[^/]*$/, "");
+      return zip.file(opfPath).async("text").then(function(o){
+        var odoc = xmlDoc(o);
+        var manifest = {};
+        var items = odoc.getElementsByTagNameNS("*", "item");
+        for (var i = 0; i < items.length; i++) manifest[items[i].getAttribute("id")] = items[i].getAttribute("href");
+        var t = odoc.getElementsByTagNameNS("*", "title");
+        var title = t.length ? t[0].textContent.trim() : "EPUB";
+        var refs = odoc.getElementsByTagNameNS("*", "itemref");
+        var paths = [];
+        for (var r = 0; r < refs.length; r++) {
+          var href = manifest[refs[r].getAttribute("idref")];
+          if (href) paths.push(base + href);
+        }
+        if (!paths.length) throw new Error("That EPUB has no readable chapters.");
+        return Promise.all(paths.map(function(p){
+          var f = zip.file(p);
+          return f ? f.async("text") : "";
+        })).then(function(docs){
+          var bodies = docs.map(function(d){
+            var m = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(d);
+            return m ? m[1] : d.replace(/<[^>]+>/g, " ").trim();
+          }).filter(Boolean);
+          if (!bodies.length) throw new Error("No HTML content found in that EPUB.");
+          var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+          return new Blob(["<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + esc(title) + "</title></head><body>\n" + bodies.join("\n<hr/>\n") + "\n</body></html>"], { type: "text/html" });
+        });
+      });
+    });
+  });
+}
+
+// ---------- txt/md -> odt ----------
+function textToOdt(text, base, isMd){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    var plain = isMd ? mdToTxt(text) : text;
+    var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var paras = plain.split("\n").map(function(line){
+      return line.trim() ? "<text:p text:style-name=\"Standard\">" + esc(line) + "</text:p>" : "<text:p text:style-name=\"Standard\"/>";
+    }).join("\n");
+    var title = esc(base);
+    var content = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Standard" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.1in"/></style:style></office:automatic-styles><office:body><office:text>\n' + paras + '\n</office:text></office:body></office:document-content>\n';
+    var styles = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:styles/></office:document-styles>\n';
+    var meta = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>' + title + '</dc:title></office:meta></office:document-meta>\n';
+    var manifest = '<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>\n';
+    var zip = new window.JSZip();
+    zip.file("mimetype", "application/vnd.oasis.opendocument.text", { compression: "STORE" });
+    zip.file("content.xml", content);
+    zip.file("styles.xml", styles);
+    zip.file("meta.xml", meta);
+    zip.file("META-INF/manifest.xml", manifest);
+    return zip.generateAsync({ type: "blob", mimeType: "application/vnd.oasis.opendocument.text" });
+  });
+}
+
 async function convertFile(file, ext, target){
   if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
   if (ext === "dbf" && target === "csv") return file.arrayBuffer().then(dbfToCsv);
@@ -4599,6 +4799,7 @@ async function convertFile(file, ext, target){
     if (ext === "pdb") {
       return file.arrayBuffer().then(function(ab){ return new Blob([pdbToTxt(ab)], { type: "text/plain" }); });
     }
+    if (ext === "epub" && target === "html") return epubToHtml(file);
     if (ext === "docx" && target === "html") {
       return loadLib("mammoth", "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js", function(){ return !!window.mammoth; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
         return window.mammoth.convertToHtml({ arrayBuffer: ab });
@@ -4738,6 +4939,23 @@ async function convertFile(file, ext, target){
   }
   if (ext === "json" && target === "bson") return file.text().then(function(t){ return new Blob([bsonEncode(JSON.parse(t))], { type: "application/bson" }); });
   if (ext === "json" && target === "msgpack") return file.text().then(jsonToMsgpack);
+  if (ext === "torrent" && target === "json") {
+    if (file.size > 16*1024*1024) throw new Error("Torrent files are limited to 16 MB.");
+    return file.arrayBuffer().then(function(ab){ return new Blob([bencodeToJson(ab)], { type: "application/json" }); });
+  }
+  if (ext === "nzb" && target === "json") return file.text().then(function(t){ return new Blob([xmlToJson(t)], { type: "application/json" }); });
+  if (ext === "properties" && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
+  if ((ext === "csv" || ext === "tsv") && target === "xml") return file.text().then(function(t){ return tableToXml(t, ext === "tsv" ? "\t" : ","); });
+  if (ext === "json" && target === "plist") return file.text().then(jsonToPlist);
+  if ((ext === "ini" || ext === "conf" || ext === "env") && target === "yaml") return file.text().then(iniToYamlOut);
+  if (ext === "kml" && target === "wkt") return file.text().then(function(t){ return new Blob([geojsonToWkt(JSON.parse(kmlToGeojson(t))) + "\n"], { type: "text/plain" }); });
+  if (ext === "gpx" && target === "wkt") return file.text().then(function(t){ return new Blob([geojsonToWkt(JSON.parse(gpxToGeojson(t))) + "\n"], { type: "text/plain" }); });
+  if (ext === "osm" && target === "kml") return file.text().then(function(t){ return new Blob([geojsonToKml(JSON.parse(osmToGeojson(t)))], { type: "application/vnd.google-earth.kml+xml" }); });
+  if (ext === "osm" && target === "gpx") return file.text().then(function(t){ return new Blob([geojsonToGpx(JSON.parse(osmToGeojson(t)))], { type: "application/gpx+xml" }); });
+  if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "odt") {
+    if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
+    return file.text().then(function(t){ return textToOdt(t, file.name.replace(/\.[^.]+$/, ""), ext !== "txt"); });
+  }
   if (AUDIO_IN.indexOf(ext) >= 0 && (target === "ogg" || target === "opus")) return ffmpegConvert(file, target, ext, _progressCb);
   if (ext === "gif" && target === "mp4") return ffmpegConvert(file, target, ext, _progressCb);
   if (ffTargetsFor(ext).indexOf(target) >= 0) return ffmpegConvert(file, target, ext, _progressCb);
