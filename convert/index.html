@@ -150,7 +150,7 @@
   <div class="grid">
     <details class="card" open>
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18 l5 -5 3 3 3 -3 5 5"/></svg>Images<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, CUR, SVG, SVGZ, HEIC, TIFF, AVIF, APNG, QOI, PPM/PGM/PBM, TGA, PCX<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP, GIF</div>
+      <div class="body"><b>In:</b> PNG, JPEG, WebP, GIF, BMP, ICO, CUR, SVG, SVGZ, HEIC, TIFF, AVIF, APNG, QOI, PPM/PGM/PBM, TGA, PCX, PSD/PSB<br><b>Out:</b> PNG, JPEG, WebP, ICO, BMP, GIF</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
@@ -162,11 +162,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2, XPS<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from TXT/Markdown)</div>
+      <div class="body"><b>In:</b> TXT, Markdown, HTML, RTF, PDF, DOCX, ODT, PPTX, EPUB, FB2, XPS, LaTeX<br><b>Out:</b> PDF, HTML, TXT, Markdown, RTF, DOCX (from TXT/Markdown)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX, ODS, VCF (contacts), ICS (calendar)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX, ODS</div>
+      <div class="body"><b>In:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, XLSX, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, JSONL, XLSX, ODS, PY/MD (notebooks)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
@@ -174,7 +174,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9 h18 M10 4 v5 h4 V4"/></svg>Archives<span class="chev">&#9656;</span></summary>
-      <div class="body">Extract ZIP, JAR, APK, CBZ, TAR and gzipped TAR (tgz / tar.gz) into their files. Drop two or more files and a "Bundle all as .zip" button appears.</div>
+      <div class="body">Extract ZIP, JAR, APK, CBZ, TAR, TGZ/TAR.GZ, 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO, and single-file GZ/BZ2/XZ/LZMA/Z. Drop two or more files and a "Bundle all as .zip" button appears.</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M5 20 L12 4 l7 16 M7.5 14 h9"/></svg>Fonts<span class="chev">&#9656;</span></summary>
@@ -198,7 +198,9 @@
     <li>Spreadsheets convert the first sheet, values only (no formulas, styling or charts). Excel files are limited to 24 MB, PDFs to 48 MB.</li>
     <li>XML to JSON preserves attributes under "@attributes"; JSON to XML renames invalid tag names to "item". YAML and JSON conversions keep data, not comments.</li>
     <li>Subtitle and lyric conversion keeps text and timing, not styling or positioning. LRC cues get each next line's time as their end; the last line gets three seconds. MicroDVD assumes 25 fps unless the file declares one.</li>
-    <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. RAR, 7z, tar.bz2 and tar.xz are not supported yet. Extracted files keep their folder paths in their names.</li>
+    <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO and single-file GZ/BZ2/XZ use a small engine that downloads once. Encrypted archives fail cleanly. Extracted files keep their folder paths in their names.</li>
+    <li>SQLite databases convert to one CSV per table or a single JSON object. PSD input uses the flattened preview saved in the file (layer data is not converted).</li>
+    <li>LaTeX to text is a plain-text approximation: sections, bold/italic and lists survive; math, tables and references do not.</li>
     <li>Word, OpenDocument, PowerPoint, EPUB, FB2 and XPS input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order. DOCX output keeps text and simple headings/lists only.</li>
     <li>3MF, COLLADA and glTF meshes convert geometry only (no materials, textures or scene hierarchy; glTF node transforms are applied). COLLADA input supports plain triangle meshes. glTF input needs a GLB or an embedded buffer, not external .bin files.</li>
     <li>Font conversion repackages the same font data: TTF and OTF become WOFF, WOFF and plain EOT become TTF or OTF (whichever flavor is inside), and TTC collections split into separate fonts. It does not convert between TrueType and OpenType outlines. Compressed or obfuscated EOT, and WOFF2, are not supported yet.</li>
@@ -958,7 +960,7 @@ var GCodeInspect = (function(){
 "use strict";
 
 // ---------- format tables ----------
-var IMAGE_IN = ["png","jpg","jpeg","jfif","webp","gif","bmp","ico","cur","svg","svgz","heic","heif","tif","tiff","avif","apng","qoi","ppm","pgm","pbm","pnm","tga","pcx"];
+var IMAGE_IN = ["png","jpg","jpeg","jfif","webp","gif","bmp","ico","cur","svg","svgz","heic","heif","tif","tiff","avif","apng","qoi","ppm","pgm","pbm","pnm","tga","pcx","psd","psb"];
 var IMAGE_OUT = ["png","jpeg","webp","ico","bmp","gif"];
 var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
 var AUDIO_OUT = ["wav","mp3"];
@@ -969,7 +971,8 @@ var DOC_PAIRS = { __proto__:null,
   html: ["txt"],
   htm:  ["txt"],
   rtf:  ["txt"],
-  pdf:  ["txt"]
+  pdf:  ["txt"],
+  tex:  ["txt"]
 };
 DOC_PAIRS.txt.push("docx"); DOC_PAIRS.md.push("docx"); DOC_PAIRS.markdown.push("docx");
 var DATA_PAIRS = { __proto__:null,
@@ -982,11 +985,15 @@ var DATA_PAIRS = { __proto__:null,
 };
 var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
 var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json","ods"], ods:["csv","tsv","json","xlsx"] };
-var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"] };
+var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"],
+  "7z":["extract"], rar:["extract"], "tar.bz2":["extract"], tbz2:["extract"], tbz:["extract"], "tar.xz":["extract"], txz:["extract"], cab:["extract"], iso:["extract"], gz:["extract"], bz2:["extract"], xz:["extract"], lzma:["extract"], z:["extract"] };
+var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], db:["csv","json"] };
+var NB_PAIRS = { __proto__:null, ipynb:["py","md"] };
 var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], eot:["sfnt"], ttc:["extract"] };
 var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
 var CARD_PAIRS = { __proto__:null, vcf:["csv"], ics:["csv"] };
 DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
+DATA_PAIRS.bib = ["json","csv"]; DATA_PAIRS.ris = ["json","csv"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
 var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
 var MODEL_ASYNC = { __proto__:null, "3mf":1, dae:1, glb:1, gltf:1 };
@@ -2522,6 +2529,207 @@ function gltfToMesh(text){
   return gltfMeshFromJson(json, bin);
 }
 
+// ---------- batch 6: sqlite, 7z-family archives, psd, ipynb, tex, bib/ris ----------
+var SRC_SQLJS = "https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/sql-wasm.js";
+var SRC_SQLJS_WASM = "https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/sql-wasm.wasm";
+var SRC_7Z = "https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.umd.js";
+var SRC_7Z_WASM = "https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm";
+var SRC_AGPSD = "https://cdn.jsdelivr.net/npm/ag-psd@27.0.0/dist/bundle.js";
+
+// generic main-thread emscripten loader (proven pattern from the ffmpeg engine)
+function emscriptenLoad(cacheKey, jsUrl, wasmUrl, globalName, onStatus, label){
+  if (_libCache[cacheKey]) return _libCache[cacheKey];
+  if (onStatus) onStatus("Loading the " + label + " engine (one-time download)…");
+  _libCache[cacheKey] = Promise.all([
+    fetch(jsUrl).then(function(r){ if (!r.ok) throw new Error("bad js"); return r.text(); }),
+    fetch(wasmUrl).then(function(r){ if (!r.ok) throw new Error("bad wasm"); return r.arrayBuffer(); })
+  ]).then(function(parts){
+    return new Promise(function(res, rej){
+      var s = document.createElement("script");
+      s.src = URL.createObjectURL(new Blob([parts[0]], { type: "text/javascript" }));
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    }).then(function(){
+      return window[globalName]({ wasmBinary: new Uint8Array(parts[1]) });
+    });
+  }).catch(function(e){
+    delete _libCache[cacheKey];
+    throw new Error("Could not load the " + label + " engine. Check your connection and try again.");
+  });
+  return _libCache[cacheKey];
+}
+
+// ---------- sqlite -> csv (one file per table) / json ----------
+function sqliteConvert(file, target, onStatus){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("Database files are limited to 48 MB."));
+  return emscriptenLoad("sqljs", SRC_SQLJS, SRC_SQLJS_WASM, "initSqlJs", onStatus, "database")
+    .then(function(SQL){ return file.arrayBuffer().then(function(ab){ return new SQL.Database(new Uint8Array(ab)); }); })
+    .then(function(db){
+      try {
+        var tables = [];
+        var res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        if (res.length) res[0].values.forEach(function(r){ tables.push(r[0]); });
+        if (!tables.length) throw new Error("No tables found in that database.");
+        if (target === "json") {
+          var out = Object.create(null);
+          tables.forEach(function(t){
+            var r = db.exec('SELECT * FROM "' + t.replace(/"/g, '""') + '"');
+            out[t] = r.length ? r[0].values.map(function(row){
+              var o = Object.create(null);
+              r[0].columns.forEach(function(c, i){ o[c] = row[i]; });
+              return o;
+            }) : [];
+          });
+          return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+        }
+        var multi = tables.map(function(t){
+          var r = db.exec('SELECT * FROM "' + t.replace(/"/g, '""') + '"');
+          var lines = [];
+          if (r.length) {
+            lines.push(r[0].columns.map(function(c){ return csvEsc(c); }).join(","));
+            r[0].values.forEach(function(row){
+              lines.push(row.map(function(v){ return csvEsc(v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v)); }).join(","));
+            });
+          }
+          return { name: t.replace(/[\\/:*?"<>|]/g, "_") + ".csv", blob: new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }) };
+        });
+        return { multi: multi, kind: "extract" };
+      } finally { db.close(); }
+    });
+}
+function csvEsc(s){
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+// ---------- 7z family extraction ----------
+var SEVENZ_IN = ["7z","rar","tar.bz2","tbz2","tbz","tar.xz","txz","cab","iso","gz","bz2","xz","lzma","z"];
+function sevenZConvert(file, onStatus){
+  if (file.size > 64 * 1024 * 1024) return Promise.reject(new Error("Archives are limited to 64 MB."));
+  return emscriptenLoad("sevenz", SRC_7Z, SRC_7Z_WASM, "SevenZip", onStatus, "archive")
+    .then(function(sz){ return file.arrayBuffer().then(function(ab){ return { sz: sz, ab: ab }; }); })
+    .then(function(ctx){
+      var sz = ctx.sz;
+      sz.FS.writeFile("/input.bin", new Uint8Array(ctx.ab));
+      if (onStatus) onStatus("Extracting on this device…");
+      var code = sz.callMain(["x", "-y", "-o/out", "/input.bin"]);
+      if (code !== 0) { try { sz.reset(); } catch (e) {} throw new Error("That archive could not be extracted here (it may be encrypted or use an unsupported variant)."); }
+      var entries = [];
+      function walk(dir, prefix){
+        sz.FS.readdir(dir).forEach(function(name){
+          if (name === "." || name === "..") return;
+          var path = dir + "/" + name;
+          var st = sz.FS.stat(path);
+          if (sz.FS.isDir(st.mode)) walk(path, prefix + name + "/");
+          else entries.push({ name: prefix + name, data: sz.FS.readFile(path) });
+        });
+      }
+      walk("/out", "");
+      try { sz.reset(); } catch (e) {}
+      return { multi: extractFiles(entries), kind: "extract" };
+    });
+}
+
+// ---------- psd/psb input (ag-psd) ----------
+function psdToCanvas(file){
+  return loadLib("PSD", SRC_AGPSD, function(){ return !!window.agPsd; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var psd = window.agPsd.readPsd(ab, { useImageData: true, skipLayerImageData: true, skipLinkedFilesData: true, skipThumbnail: true });
+    var img = psd.imageData;
+    if (!img || !img.width || !img.height) throw new Error("No flattened image found in that PSD (flattened preview missing).");
+    var canvas = document.createElement("canvas");
+    canvas.width = img.width; canvas.height = img.height;
+    canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(img.data.buffer ? img.data.buffer.slice(0) : img.data), img.width, img.height), 0, 0);
+    return canvas;
+  });
+}
+
+// ---------- ipynb -> py / md ----------
+function ipynbConvert(text, target){
+  var nb = JSON.parse(text);
+  if (!nb || !Array.isArray(nb.cells)) throw new Error("Not a notebook (no cells).");
+  function src(c){ return Array.isArray(c.source) ? c.source.join("") : (c.source || ""); }
+  if (target === "py") {
+    var code = nb.cells.filter(function(c){ return c.cell_type === "code"; }).map(function(c){ return src(c); });
+    if (!code.length) throw new Error("That notebook has no code cells.");
+    return new Blob([code.join("\n\n# %%\n\n") + "\n"], { type: "text/x-python" });
+  }
+  var parts = [];
+  nb.cells.forEach(function(c){
+    if (c.cell_type === "markdown") parts.push(src(c));
+    else if (c.cell_type === "code") parts.push("```python\n" + src(c) + "\n```");
+  });
+  if (!parts.length) throw new Error("That notebook is empty.");
+  return new Blob([parts.join("\n\n") + "\n"], { type: "text/markdown" });
+}
+
+// ---------- latex -> txt ----------
+function texToTxt(text){
+  var t = text.replace(/\r\n?/g, "\n");
+  t = t.replace(/(^|[^\\])%.*$/gm, "$1"); // comments
+  var docStart = t.indexOf("\\begin{document}");
+  if (docStart >= 0) t = t.slice(docStart + 16);
+  t = t.replace(/\\end\{document\}[\s\S]*$/, "");
+  t = t.replace(/\\(section|subsection|subsubsection|chapter|paragraph)\*?\{([^{}]*)\}/g, "\n\n$2\n\n");
+  t = t.replace(/\\(textbf|emph|textit|texttt|underline|textrm|textsf|textsc)\{([^{}]*)\}/g, "$2");
+  t = t.replace(/\\(item)\s+/g, "\n- ");
+  t = t.replace(/\\(begin|end)\{[^{}]*\}(\[[^\]]*\])?/g, "\n");
+  t = t.replace(/\\(usepackage|documentclass|newcommand|renewcommand|setlength|pagestyle|thispagestyle|title|author|date|maketitle|tableofcontents|label|ref|cite|bibliography|bibliographystyle)[^\n]*/g, "");
+  t = t.replace(/\\(hline|hline\\|toprule|midrule|bottomrule)/g, "\n");
+  t = t.replace(/\\([a-zA-Z]+)\*?/g, " ");
+  t = t.replace(/[{}]/g, "");
+  t = t.replace(/~/g, " ");
+  return t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// ---------- bib / ris -> json / csv ----------
+function parseBib(text){
+  var entries = [];
+  var re = /@(\w+)\s*\{\s*([^,\s]+)\s*,/g, m;
+  while ((m = re.exec(text))) {
+    var entry = { type: m[1].toLowerCase(), key: m[2] };
+    var depth = 1, i = re.lastIndex, start = i;
+    while (i < text.length && depth > 0) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}") depth--;
+      i++;
+    }
+    var body = text.slice(start, i - 1);
+    var fre = /(\w+)\s*=\s*[{"]([^}"]*)[}"]/g, fm;
+    while ((fm = fre.exec(body))) entry[fm[1].toLowerCase()] = fm[2].trim();
+    entries.push(entry);
+    re.lastIndex = i;
+  }
+  if (!entries.length) throw new Error("No entries found in that BibTeX file.");
+  return entries;
+}
+function parseRis(text){
+  var entries = [], cur = null;
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^([A-Z0-9]{2})  - (.*)$/.exec(line);
+    if (!m) return;
+    if (m[1] === "TY") { cur = { type: m[2] }; entries.push(cur); }
+    else if (m[1] === "ER") cur = null;
+    else if (cur) {
+      if (cur[m[1]] !== undefined) cur[m[1]] += "; " + m[2];
+      else cur[m[1]] = m[2];
+    }
+  });
+  entries = entries.filter(function(e){ return Object.keys(e).length > 1; });
+  if (!entries.length) throw new Error("No records found in that RIS file.");
+  return entries;
+}
+function entriesToOut(entries, target){
+  if (target === "json") return new Blob([JSON.stringify(entries, null, 2) + "\n"], { type: "application/json" });
+  var cols = [];
+  entries.forEach(function(e){ Object.keys(e).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); }); });
+  var lines = [cols.map(csvEsc).join(",")];
+  entries.forEach(function(e){
+    lines.push(cols.map(function(c){ return csvEsc(e[c] === undefined ? "" : String(e[c])); }).join(","));
+  });
+  return new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
@@ -2545,6 +2753,8 @@ function targetsFor(ext){
   if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
   if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
   if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
+  if (DB_PAIRS[ext]) return DB_PAIRS[ext].slice();
+  if (NB_PAIRS[ext]) return NB_PAIRS[ext].slice();
   if (CARD_PAIRS[ext]) return CARD_PAIRS[ext].slice();
   if (FONT_PAIRS[ext]) return FONT_PAIRS[ext].slice();
   if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
@@ -2579,6 +2789,7 @@ function loadDrawable(blob, ext){
       return blobToImage(new Blob([b], { type: "image/x-icon" }));
     });
   }
+  if (ext === "psd" || ext === "psb") return psdToCanvas(blob);
   if (ext === "qoi") return blob.arrayBuffer().then(decodeQoi);
   if (["ppm","pgm","pbm","pnm"].indexOf(ext) >= 0) return blob.arrayBuffer().then(decodePnm);
   if (ext === "tga") return blob.arrayBuffer().then(decodeTga);
@@ -2915,6 +3126,13 @@ function gcodeText(file, ext){
 var _progressCb = null;
 async function convertFile(file, ext, target){
   if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
+  if (DB_PAIRS[ext] && DB_PAIRS[ext].indexOf(target) >= 0) return sqliteConvert(file, target, _progressCb);
+  if (SEVENZ_IN.indexOf(ext) >= 0 && target === "extract") return sevenZConvert(file, _progressCb);
+  if (NB_PAIRS[ext] && NB_PAIRS[ext].indexOf(target) >= 0) return file.text().then(function(t){ return ipynbConvert(t, target); });
+  if (ext === "tex" && target === "txt") return file.text().then(function(t){ return new Blob([texToTxt(t)], { type: "text/plain" }); });
+  if ((ext === "bib" || ext === "ris") && (target === "json" || target === "csv")) {
+    return file.text().then(function(t){ return entriesToOut(ext === "bib" ? parseBib(t) : parseRis(t), target); });
+  }
   if (ARCHIVE_PAIRS[ext] && target === "extract") {
     if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
     if (ext === "tar") return extractTar(file, false);
@@ -3234,4 +3452,4 @@ window.__convert = {
 })();
 </script>
 </body>
-                                         </html>
+  </html>
