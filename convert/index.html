@@ -151,7 +151,7 @@
       <p><b>In:</b> CSV, TSV, JSON<br><b>Out:</b> CSV, TSV, JSON</p>
     </div>
     <div class="card"><h3>3D meshes</h3><p>STL (binary or ASCII), OBJ, PLY and OFF. Convert between formats or rewrite STL as binary or ASCII.</p></div>
-    <div class="card"><h3>G-code to STL</h3><p>Rebuild deposited print paths as a downloadable binary STL, or preview the layers. Drop a .gcode, .gco or .gc file above.</p></div>
+    <div class="card"><h3>G-code to STL</h3><p>Rebuild deposited print paths as a downloadable binary STL, or preview the layers. Drop a .gcode, .gco, .gc or Prusa .bgcode file above.</p></div>
   </div>
 
   <h2>Honest limits</h2>
@@ -159,7 +159,7 @@
     <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory.</li>
     <li>No video conversion or PDF input in this version.</li>
     <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
-    <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM text G-code. No binary G-code, CNC, arc moves or spiral vase mode. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
+    <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM G-code. Prusa binary .bgcode is decoded on-device (Heatshrink, Deflate and MeatPack); encrypted .bgcode, CNC, arc moves and spiral vase mode are not supported. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
     <li>Animated GIFs convert as a still of the first frame.</li>
     <li>JPEG output flattens transparency onto white.</li>
     <li>Audio decoding depends on the browser. Safari reads WAV, MP3, M4A/AAC and FLAC; Chrome adds OGG.</li>
@@ -177,6 +177,235 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
+/* Prusa binary G-code (.bgcode) decoder.
+   Container per libbgcode spec v1: GCDE header, then typed blocks.
+   G-code blocks may be Heatshrink- (window 11/12, lookahead 4) or Deflate-compressed
+   and optionally MeatPack-encoded. All processing is local to this page. */
+var Bgcode = (function(){
+"use strict";
+
+function crc32(bytes){
+  var t = crc32.table;
+  if(!t){
+    t = new Uint32Array(256);
+    for(var n=0;n<256;n++){
+      var c=n;
+      for(var k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1);
+      t[n]=c>>>0;
+    }
+    crc32.table=t;
+  }
+  var crc=0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++) crc = t[(crc ^ bytes[i]) & 0xFF] ^ (crc>>>8);
+  return (crc ^ 0xFFFFFFFF)>>>0;
+}
+
+/* All-at-once port of the reference heatshrink decoder (MSB-first bit stream). */
+function heatshrinkDecode(input, windowBits, lookaheadBits){
+  var mask=(1<<windowBits)-1;
+  var win=new Uint8Array(1<<windowBits);
+  var head=0;
+  var out=[];
+  var pos=0, bitIndex=0, cur=0;
+  function getBits(count){
+    var acc=0;
+    for(var i=0;i<count;i++){
+      if(bitIndex===0){
+        if(pos>=input.length) return null;
+        cur=input[pos++];
+        bitIndex=0x80;
+      }
+      acc<<=1;
+      if(cur & bitIndex) acc|=1;
+      bitIndex>>=1;
+    }
+    return acc;
+  }
+  for(;;){
+    var tag=getBits(1);
+    if(tag===null) break; // end of stream; up to 7 padding bits may follow the last item
+    if(tag===1){
+      var b=getBits(8);
+      if(b===null) break;
+      win[head++ & mask]=b;
+      out.push(b);
+    } else {
+      var index, count, v;
+      if(windowBits>8){
+        var msb=getBits(windowBits-8); if(msb===null) break;
+        v=getBits(8); if(v===null) break;
+        index=((msb<<8)|v)+1;
+      } else {
+        v=getBits(windowBits); if(v===null) break;
+        index=v+1;
+      }
+      if(lookaheadBits>8){
+        var cmsb=getBits(lookaheadBits-8); if(cmsb===null) break;
+        v=getBits(8); if(v===null) break;
+        count=((cmsb<<8)|v)+1;
+      } else {
+        v=getBits(lookaheadBits); if(v===null) break;
+        count=v+1;
+      }
+      if(index>head && head < (1<<windowBits)) throw new Error("Corrupt compressed data (bad back-reference).");
+      for(var i=0;i<count;i++){
+        var b2=win[(head-index) & mask];
+        win[head & mask]=b2; head++;
+        out.push(b2);
+      }
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+function inflate(bytes){
+  if(typeof DecompressionStream !== "function")
+    return Promise.reject(new Error("This browser cannot decompress that .bgcode file."));
+  var ds=new DecompressionStream("deflate");
+  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer()
+    .then(function(buf){ return new Uint8Array(buf); });
+}
+
+/* MeatPack decode (port of libbgcode's unbinarize): strips packing, restores spaces
+   before G-line parameters, collapses doubled newlines. */
+function unbinarize(src){
+  var TBL="0123456789. \nGX";
+  var PARAMS={X:1,Y:1,Z:1,E:1,F:1,I:1,J:1,R:1,S:1,G:1,P:1,W:1,H:1,C:1,A:1};
+  var unbinarizing=false, nospace=false, cmdActive=false, cmdCount=0;
+  var charBuf=0, fullCharQueue=0, addSpace=false;
+  var out=[];
+  function getChar(v){ return v===11 ? (nospace ? 'E' : ' ') : TBL[v]; }
+  function handleRx(codes, c){
+    if(unbinarizing){
+      if(fullCharQueue>0){
+        codes.push(c);
+        if(charBuf>0){ codes.push(charBuf); charBuf=0; }
+        fullCharQueue--;
+      } else {
+        var lo=c&0xF, hi=(c>>4)&0xF;
+        var nextFirst=lo===0xF, nextSecond=hi===0xF;
+        var b0=nextFirst ? null : getChar(lo);
+        var b1=nextSecond ? null : getChar(hi);
+        if(nextFirst){
+          fullCharQueue++;
+          if(nextSecond) fullCharQueue++;
+          else charBuf=b1.charCodeAt(0);
+        } else {
+          codes.push(b0.charCodeAt(0));
+          if(b0!=='\n'){
+            if(nextSecond) fullCharQueue++;
+            else codes.push(b1.charCodeAt(0));
+          }
+        }
+      }
+    } else {
+      codes.push(c);
+    }
+  }
+  for(var i=0;i<src.length;i++){
+    var cBin=src[i];
+    if(cBin===0xFF){
+      if(cmdCount>0){ cmdActive=true; cmdCount=0; }
+      else cmdCount++;
+    } else if(cmdActive){
+      if(cBin===251) unbinarizing=true;        // EnablePacking
+      else if(cBin===250) unbinarizing=false;  // DisablePacking
+      else if(cBin===247) nospace=true;        // EnableNoSpaces
+      else if(cBin===246) nospace=false;       // DisableNoSpaces
+      else if(cBin===249) unbinarizing=false;  // ResetAll
+      cmdActive=false;
+    } else {
+      if(cmdCount>0){
+        var esc=[]; handleRx(esc,0xFF); cmdCount=0;
+        drain(esc);
+      }
+      var codes=[]; handleRx(codes,cBin);
+      drain(codes);
+      continue;
+    }
+    // command bytes emit nothing, but a pending single 0xFF before a command is invalid; ignore
+    if(cmdCount>0 && !cmdActive){ /* lone signal byte before command: kept pending */ }
+  }
+  function drain(codes){
+    for(var j=0;j<codes.length;j++){
+      var code=codes[j], ch=String.fromCharCode(code), newLine=false;
+      if(ch==='G' && (out.length===0 || out[out.length-1]===10)){ addSpace=true; newLine=true; }
+      else if(ch==='\n' || ch===' ') addSpace=false;
+      if(!newLine && addSpace && PARAMS[ch]) out.push(32);
+      if(ch!=='\n' || out.length===0 || out[out.length-1]!==10) out.push(code);
+    }
+  }
+  return new TextDecoder().decode(Uint8Array.from(out));
+}
+
+async function decode(buffer){
+  var bytes=new Uint8Array(buffer);
+  if(bytes.length<10) throw new Error("Too small to be a .bgcode file.");
+  var dv=new DataView(buffer);
+  if(dv.getUint32(0,true)!==0x45444347) throw new Error("Not a Prusa binary G-code (.bgcode) file.");
+  var version=dv.getUint32(4,true);
+  if(version>1) throw new Error("This .bgcode format version ("+version+") is newer than this tool supports.");
+  var checksumType=dv.getUint16(8,true);
+  if(checksumType>1) throw new Error("Unsupported .bgcode checksum type.");
+  var off=10, parts=[], leading=[], trailing=[], gcodeBlocks=0;
+  while(off<bytes.length){
+    if(off+8>bytes.length) throw new Error("Truncated .bgcode block header.");
+    var blockStart=off;
+    var type=dv.getUint16(off,true), comp=dv.getUint16(off+2,true), usize=dv.getUint32(off+4,true); off+=8;
+    var csize=usize;
+    if(comp!==0){
+      if(off+4>bytes.length) throw new Error("Truncated .bgcode block header.");
+      csize=dv.getUint32(off,true); off+=4;
+    }
+    if(type>5) throw new Error("Unsupported .bgcode block type ("+type+").");
+    if(comp>3) throw new Error("Unsupported .bgcode compression ("+comp+").");
+    if(usize>256*1024*1024 || csize>bytes.length) throw new Error("Invalid .bgcode block size.");
+    var paramSize=type===5 ? 6 : 2;
+    var enc=type===5 ? 0 : dv.getUint16(off,true);
+    off+=paramSize;
+    if(off+csize>bytes.length) throw new Error("Truncated .bgcode block data.");
+    var data=bytes.subarray(off,off+csize); off+=csize;
+    if(checksumType===1){
+      if(off+4>bytes.length) throw new Error("Truncated .bgcode checksum.");
+      var stored=dv.getUint32(off,true); off+=4;
+      var actual=crc32(bytes.subarray(blockStart, blockStart+(comp===0?8:12)+paramSize+csize));
+      if(actual!==stored) throw new Error("This .bgcode file is corrupted (checksum mismatch).");
+    }
+    if(type===1){
+      gcodeBlocks++;
+      var raw;
+      if(comp===0) raw=data;
+      else if(comp===1) raw=await inflate(data);
+      else raw=heatshrinkDecode(data, comp===2?11:12, 4);
+      if(raw.length!==usize) throw new Error("Decompressed size mismatch; the file may be corrupted.");
+      if(enc===1 || enc===2) parts.push(unbinarize(raw));
+      else if(enc===0) parts.push(new TextDecoder().decode(raw));
+      else throw new Error("Unsupported .bgcode G-code encoding ("+enc+").");
+    } else if(enc===0 && (type===0 || type===2 || type===3 || type===4)){
+      // INI metadata blocks: re-emit as G-code comments, like the reference converter,
+      // so the rebuild picks up details such as the configured layer height.
+      var meta;
+      if(comp===0) meta=data;
+      else if(comp===1) meta=await inflate(data);
+      else meta=heatshrinkDecode(data, comp===2?11:12, 4);
+      if(meta.length===usize){
+        var ini=new TextDecoder().decode(meta).split(/\r\n?|\n/).filter(function(l){ return l.trim(); })
+          .map(function(l){
+            var pm=/^Producer\s*=\s*(.*)$/i.exec(l);
+            return pm ? "; generated by " + pm[1].trim() : "; " + l;
+          }).join("\n");
+        if(type===2) trailing.push("\n; prusaslicer_config = begin\n" + ini + "\n; prusaslicer_config = end\n");
+        else leading.push(ini + "\n");
+      }
+    }
+  }
+  if(!gcodeBlocks) throw new Error("No G-code blocks found in this .bgcode file.");
+  return leading.join("") + parts.join("") + trailing.join("");
+}
+
+return { decode:decode, _heatshrinkDecode:heatshrinkDecode, _unbinarize:unbinarize };
+})();
+
 // Reconstruct deposited paths as capped, overlapping beads, not the original mesh.
 const ReverseGcode = (() => {
   const maxFile=24*1024*1024,maxBeads=80000, width=0.45, sides=8, facesPerBead=4*sides-4;
@@ -712,7 +941,7 @@ function targetsFor(ext){
   if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
   if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
   if (MODEL[ext]) return MODEL[ext].slice();
-  if (["gcode","gco","gc"].includes(ext)) return ["stl-rebuilt","inspect"];
+  if (["gcode","gco","gc","bgcode"].includes(ext)) return ["stl-rebuilt","inspect"];
   return [];
 }
 function fmtSize(n){
@@ -1041,11 +1270,17 @@ function convertText(file, ext, target){
   });
 }
 
+// Reads G-code text from plain-text files or decodes Prusa binary .bgcode on-device.
+function gcodeText(file, ext){
+  if (ext === "bgcode") return file.arrayBuffer().then(function(buf){ return Bgcode.decode(buf); });
+  return file.text();
+}
+
 // ---------- dispatch ----------
 async function convertFile(file, ext, target){
-  if (["gcode","gco","gc"].includes(ext) && target === "stl-rebuilt") {
+  if (["gcode","gco","gc","bgcode"].includes(ext) && target === "stl-rebuilt") {
     if (file.size > ReverseGcode.maxFile) throw new Error("G-code files are limited to 24 MB.");
-    return ReverseGcode.stl(ReverseGcode.paths(await file.text()));
+    return ReverseGcode.stl(ReverseGcode.paths(await gcodeText(file, ext)));
   }
   if (MODEL[ext] && MODEL[ext].includes(target)) {
     if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
@@ -1199,7 +1434,7 @@ function runItem(item){
   if (old) { URL.revokeObjectURL(old.href); old.remove(); }
   if (target === "inspect") return Promise.resolve().then(function(){
     if (item.file.size > 24*1024*1024) throw new Error("G-code files are limited to 24 MB.");
-    return item.file.text();
+    return gcodeText(item.file, item.ext);
   }).then(function(text){
     renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
   }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
@@ -1244,6 +1479,7 @@ drop.addEventListener("drop", function(e){ if (e.dataTransfer && e.dataTransfer.
 // exposed for automated checks
 window.__convert = {
   convertFile: convertFile,
+  Bgcode: Bgcode,
   targetsFor: targetsFor,
   csvToJson: csvToJson,
   jsonToCsv: jsonToCsv,
