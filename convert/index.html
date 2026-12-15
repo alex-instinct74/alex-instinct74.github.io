@@ -981,8 +981,6 @@ var DOC_PAIRS = { __proto__:null,
   tex:  ["txt"]
 };
 DOC_PAIRS.log = ["pdf","md","html","rtf","docx"];
-DATA_PAIRS.conf = ["json"]; DATA_PAIRS.env = ["json"];
-DATA_PAIRS.geojson = ["kml","gpx"]; DATA_PAIRS.wkt = ["geojson"];
 DOC_PAIRS.txt.push("docx"); DOC_PAIRS.md.push("docx"); DOC_PAIRS.markdown.push("docx");
 var DATA_PAIRS = { __proto__:null,
   csv:  ["json","tsv","xlsx"],
@@ -1008,6 +1006,8 @@ var CAD_PAIRS = { __proto__:null, dxf:["svg"] };
 var EBOOK2_PAIRS = { __proto__:null, mobi:["txt"], azw3:["txt"], azw:["txt"], prc:["txt"] };
 DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
 DATA_PAIRS.bib = ["json","csv"]; DATA_PAIRS.ris = ["json","csv"];
+DATA_PAIRS.conf = ["json"]; DATA_PAIRS.env = ["json"];
+DATA_PAIRS.geojson = ["kml","gpx"]; DATA_PAIRS.wkt = ["geojson"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
 var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
 var MODEL_ASYNC = { __proto__:null, "3mf":1, dae:1, glb:1, gltf:1 };
