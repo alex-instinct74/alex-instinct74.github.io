@@ -2603,29 +2603,54 @@ function csvEsc(s){
 
 // ---------- 7z family extraction ----------
 var SEVENZ_IN = ["7z","rar","tar.bz2","tbz2","tbz","tar.xz","txz","cab","iso","gz","bz2","xz","lzma","z"];
+var _sevenZSeq = 0;
 function sevenZConvert(file, onStatus){
   if (file.size > 64 * 1024 * 1024) return Promise.reject(new Error("Archives are limited to 64 MB."));
   return emscriptenLoad("sevenz", SRC_7Z, SRC_7Z_WASM, "SevenZip", onStatus, "archive")
     .then(function(sz){ return file.arrayBuffer().then(function(ab){ return { sz: sz, ab: ab }; }); })
     .then(function(ctx){
       var sz = ctx.sz;
-      sz.FS.writeFile("/input.bin", new Uint8Array(ctx.ab));
+      var seq = ++_sevenZSeq;
       if (onStatus) onStatus("Extracting on this device…");
-      var code = sz.callMain(["x", "-y", "-o/out", "/input.bin"]);
-      if (code !== 0) { try { sz.reset(); } catch (e) {} throw new Error("That archive could not be extracted here (it may be encrypted or use an unsupported variant)."); }
-      var entries = [];
-      function walk(dir, prefix){
+      function collect(dir, prefix, entries){
         sz.FS.readdir(dir).forEach(function(name){
           if (name === "." || name === "..") return;
           var path = dir + "/" + name;
           var st = sz.FS.stat(path);
-          if (sz.FS.isDir(st.mode)) walk(path, prefix + name + "/");
-          else entries.push({ name: prefix + name, data: sz.FS.readFile(path) });
+          if (sz.FS.isDir(st.mode)) collect(path, prefix + name + "/", entries);
+          else entries.push({ name: prefix + name, data: sz.FS.readFile(path), path: path });
         });
       }
-      walk("/out", "");
+      function cleanup(entries){
+        entries.forEach(function(e){ try { sz.FS.unlink(e.path); } catch (err) {} });
+      }
+      function isTar(data){
+        return data.length > 262 && data[257] === 0x75 && data[258] === 0x73 && data[259] === 0x74 && data[260] === 0x61 && data[261] === 0x72; // 'ustar'
+      }
+      var data = new Uint8Array(ctx.ab);
+      var name = file.name;
+      var entries = null;
+      for (var level = 0; level < 3; level++) {
+        var inPath = "/in" + seq + "_" + level + ".bin";
+        var outDir = "/out" + seq + "_" + level;
+        sz.FS.writeFile(inPath, data);
+        var code = sz.callMain(["x", "-y", "-o" + outDir, inPath]);
+        try { sz.FS.unlink(inPath); } catch (e) {}
+        if (code !== 0) { try { sz.reset(); } catch (e) {} throw new Error("That archive could not be extracted here (it may be encrypted or use an unsupported variant)."); }
+        entries = [];
+        collect(outDir, "", entries);
+        if (entries.length === 1 && isTar(entries[0].data)) {
+          // 7z unpacks one layer at a time: tar.bz2/tar.xz first yield the inner .tar
+          data = entries[0].data;
+          cleanup(entries);
+          continue;
+        }
+        break;
+      }
+      var finalEntries = entries.map(function(e){ return { name: e.name, data: e.data }; });
+      cleanup(entries);
       try { sz.reset(); } catch (e) {}
-      return { multi: extractFiles(entries), kind: "extract" };
+      return { multi: extractFiles(finalEntries), kind: "extract" };
     });
 }
 
@@ -3452,4 +3477,4 @@ window.__convert = {
 })();
 </script>
 </body>
-  </html>
+      </html>
