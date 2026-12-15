@@ -2090,10 +2090,13 @@ function canvasToGif(canvas){
       bins[key] = (bins[key] || 0) + 1;
     }
     var keys = Object.keys(bins).sort(function(a, b){ return bins[b] - bins[a]; }).slice(0, 256);
+    if (!keys.length) keys.push("0");
+    var pow2 = 2; while (pow2 < keys.length && pow2 < 256) pow2 *= 2; // GifWriter needs a power-of-2 palette
+    keys = keys.slice(0, pow2);
+    while (keys.length < pow2) keys.push(keys[0]);
     var palette = keys.map(function(k){ k = +k; return ((k >> 10) & 31) << 3 | ((k >> 5) & 31) << 11 | (k & 31) << 19; });
     var map = Object.create(null);
     keys.forEach(function(k, idx){ map[k] = idx; });
-    if (!palette.length) { palette.push(0); map["0"] = 0; }
     function nearest(r, g, bl){
       var key = (r >> 3) << 10 | (g >> 3) << 5 | (bl >> 3);
       if (map[key] !== undefined) return map[key];
@@ -2787,4 +2790,4 @@ window.__convert = {
 })();
 </script>
 </body>
-  </html>
+      </html>
