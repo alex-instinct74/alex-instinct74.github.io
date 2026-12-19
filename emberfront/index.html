@@ -8,15 +8,39 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#211b1d}
 canvas{display:block;width:100%;height:100%;touch-action:none}
+#controls{position:fixed;inset:0;pointer-events:none}#controls button{position:absolute;background:transparent;border:0;outline:0;color:transparent;pointer-events:none}#controls button:focus-visible{outline:3px solid #ffe0a4;outline-offset:0;border-radius:8px}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Emberfront. Enter starts a battle; 1, 2 or 3 deploys troops; Escape pauses."></canvas>
+<div id="controls" aria-label="Game controls"></div>
 <script>
 (() => {
   'use strict';
   const canvas = document.getElementById('game');
-  const mem = new Map();
+  const mem = new Map(), layer=document.getElementById('controls');
+  let currentControls=[], currentAction=null, controlKey='', canSave=true;
+  try { localStorage.setItem('emberfront-storage-check','1');localStorage.removeItem('emberfront-storage-check'); }
+  catch(_){canSave=false;}
+  function controls(items,layout,action){
+    currentControls=items;currentAction=action;
+    const key=JSON.stringify([layout,items.map(({x,y,W,H,name})=>[x,y,W,H,name])]);
+    if(key===controlKey)return;
+    controlKey=key;
+    const focused=document.activeElement?.dataset?.gameControl;
+    while(layer.children.length>items.length)layer.lastElementChild.remove();
+    items.forEach((item,i)=>{
+      let button=layer.children[i];
+      if(!button){button=document.createElement('button');button.type='button';button.addEventListener('click',()=>{const item=currentControls[i];if(item&&currentAction)currentAction(item.fn);});layer.append(button);}
+      const {x,y,W,H,name}=item,{ox,oy,mult,multY}=layout;
+      button.dataset.gameControl=name;button.setAttribute('aria-label',name);button.setAttribute('title',name);
+      Object.assign(button.style,{left:`${ox+x*mult}px`,top:`${oy+y*multY}px`,width:`${W*mult}px`,height:`${H*multY}px`});
+    });
+    if(focused&&document.activeElement?.dataset?.gameControl!==focused){
+      const target=Array.from(layer.children).find(b=>b.dataset.gameControl===focused)||layer.firstElementChild;
+      if(target)target.focus({preventScroll:true});
+    }
+  }
   function touch(event) {
     const r=canvas.getBoundingClientRect();
     return {changedTouches:[{identifier:event.pointerId,clientX:event.clientX-r.left,clientY:event.clientY-r.top}]};
@@ -52,12 +76,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     }catch(_){audio=false;}
   }
   const game = {
-    audioOn:()=>audio,sound,toggleAudio,
-    onKeyboard:f=>addEventListener('keydown',e=>{if(!e.repeat && f(e.key))e.preventDefault();}),
+    audioOn:()=>audio,sound,toggleAudio,controls,storageAvailable:()=>canSave,
+    onKeyboard:f=>addEventListener('keydown',e=>{if(!e.repeat && !(e.key==='Enter'&&e.target instanceof HTMLButtonElement) && f(e.key))e.preventDefault();}),
     createCanvas:()=>canvas,
     getSystemInfoSync:()=>({windowWidth:innerWidth,windowHeight:innerHeight,pixelRatio:devicePixelRatio}),
     getStorageSync:key=>{try{return localStorage.getItem(key)||mem.get(key);}catch(_){return mem.get(key);}},
-    setStorageSync:(key,value)=>{mem.set(key,value);try{localStorage.setItem(key,value);}catch(_){}},
+    setStorageSync:(key,value)=>{mem.set(key,value);try{localStorage.setItem(key,value);}catch(error){canSave=false;throw error;}},
     onTouchStart:f=>canvas.addEventListener('pointerdown',e=>{if(e.isPrimary){canvas.setPointerCapture(e.pointerId);f(touch(e));}}),
     onTouchEnd:f=>canvas.addEventListener('pointerup',e=>{if(e.isPrimary)f(touch(e));}),
     onTouchCancel:f=>canvas.addEventListener('pointercancel',f),
@@ -82,9 +106,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   const PHASES = ['Stone Age', 'Farm Age'];
   const STAGES = [
     {name:'Flint crossing', type:0, hp:140, intro:9, gap:9.8, pattern:[0,0,1,0,1], scale:.83, bonus:68},
-    {name:'Old quarry', type:0, hp:150, intro:9.5, gap:10.2, pattern:[0,0,1,0,2,0,1], scale:.84, bonus:92},
+    {name:'Old quarry', type:0, hp:152, intro:5.9, gap:11.6, pattern:[2,0,1,2,0,1], scale:.88, bonus:105, armor:true},
     {name:'Reed border', type:0, hp:212, intro:7.6, gap:8.6, pattern:[0,1,0,2,1,0], scale:.9, bonus:106},
-    {name:'Harvest ridge', type:1, hp:248, intro:8, gap:9.4, pattern:[0,0,1,0,2,1,0], scale:.84, bonus:148}
+    {name:'Harvest ridge', type:1, hp:270, intro:6.2, gap:8.9, pattern:[1,0,2,2,1,0,2], scale:1.01, bonus:148, sweep:true}
   ];
   const TROOPS = [
     [
@@ -123,7 +147,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     return clean;
   }
   let progress=load(), page='camp', battle=null, result=null;
-  let vw=w,vh=h, dpr=1, mult=1, ox=0, oy=0, clock=0, hits=[], notice='', noticeUntil=0, hidden=false, last=null, storageOK=true;
+  let vw=w,vh=h, dpr=1, mult=1, multY=1, ox=0, oy=0, clock=0, hits=[], notice='', noticeUntil=0, hidden=false, last=null, storageOK=true;
   let touch=null;
   const persist=()=>{
     try { if (typeof host.setStorageSync !== 'function') throw new Error('storage'); host.setStorageSync(SAVE,JSON.stringify(progress)); storageOK=true; }
@@ -138,17 +162,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const stage=STAGES[progress.stage];
     progress.attempts++;
     persist();
-    battle={stageId:progress.stage,stage,t:0,next:stage.intro,wave:0,food:progress.age===0?4:6,
-            left:wall(),leftMax:wall(),right:stage.hp,gold:0,units:[],shots:[],sparks:[],id:0,deployAt:0,queued:-1,cardFlash:0,flashCard:-1,jolt:0,lastStrike:-2};
+    battle={stageId:progress.stage,stage,t:0,next:stage.intro,wave:0,food:progress.age===0?(progress.stage===0?5:8):progress.stage===3?9:6,
+            left:wall(),leftMax:wall(),right:stage.hp,gold:0,units:[],shots:[],sparks:[],id:0,deployAt:0,queued:-1,cardFlash:0,flashCard:-1,jolt:0,lastStrike:-2,sent:0,hold:0};
     result=null;page='battle';sound('start');
   }
-  function finish(won, withdrawal){
+  function finish(won, withdrawal, expired=false){
     const b=battle;
-    const coins=b.gold+Math.floor((b.stage.hp-b.right)*.28)+(won ? b.stage.bonus : 0);
+    const coins=b.gold+Math.floor((b.stage.hp-b.right)*.28)+(won ? b.stage.bonus : b.t>=18&&b.sent>0&&!withdrawal?14:0);
     progress.gold+=Math.max(0,coins);
     const first=won && !progress.wins[b.stageId];
     if(won) progress.wins[b.stageId]=true;
-    result={won,withdrawal,first,coins,duration:b.t,stageId:b.stageId};
+    result={won,withdrawal,expired,first,coins,duration:b.t,stageId:b.stageId};
     persist();page='result';sound(won?'win':withdrawal?'click':'loss');
   }
   function advance(){
@@ -177,30 +201,35 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   function spawn(side,type){
     const b=battle, age=side===1?progress.age:b.stage.type, u=TROOPS[age][type];
     const scale=side===1?1:b.stage.scale;
-    const hp=u.hp*scale;
+    const hp=u.hp*scale*(side===-1&&b.stage.armor&&type===2?.65:1);
     b.units.push({id:++b.id,x:side===1?61:329,side,age,type,u,hp,max:hp,hit:u.hit*(side===1?(progress.age?1.33:1):scale),cool:.2,flash:0,walk:0,strike:0});
   }
   function dispatch(i){
     const b=battle,u=TROOPS[progress.age][i];
     if(b.food+.0001<u.cost || b.t<b.deployAt || b.units.filter(x=>x.side===1).length>=18)return false;
     b.food=Math.max(0,b.food-u.cost);b.deployAt=b.t+.28;spawn(1,i);
-    b.flashCard=i;b.cardFlash=.23;sparks(60,ground-1,'#f5c78e',6);sound('deploy');return true;
+    b.flashCard=i;b.cardFlash=.33;b.sent++;b.hold=b.t+1.05;sparks(60,ground-1,'#f5c78e',6);sound('deploy');return true;
   }
   function deploy(i){
     const b=battle;
     if(!progress.unlocked[i])return tell('Recruit this troop in the workshop.');
-    if(b.queued===i){b.queued=-1;sound('click');return;}
+    if(b.queued===i)return;
     b.queued=dispatch(i)?-1:i;
     if(b.queued>=0)sound('click');
   }
+  function cancelRecruit(){if(battle.queued>=0){battle.queued=-1;sound('click');}}
+  const LIMIT=155;
+  const queueTime=(b,u)=>Math.max(0,(u.cost-b.food)/rate(),b.deployAt-b.t);
   function sparks(x,y,color,n){
     for(let i=0;i<n;i++)battle.sparks.push({x,y,dx:Math.sin(i*54.83+clock)*43,dy:-14-i%4*13,life:.28+i%3*.10,max:.48,color,big:i%3===0});
   }
   const ground=359;
-  function damage(side,target,amount){
+  function damage(side,target,amount,attackerType=-1){
     if(target){
       if(target.hp<=0)return;
-      target.hp-=amount;target.flash=.17;
+      const armored=battle.stage.armor&&target.side===-1&&target.type===2;
+      if(armored)amount*=attackerType===0?.23:attackerType===1?2.4:1.25;
+      target.hp-=amount;target.flash=armored&&attackerType===0?.08:.17;
       sparks(target.x,ground-14,side===1?PALETTE.gold:PALETTE.fire,3);
       if(target.hp<=0 && target.side===-1) battle.gold+=target.u.bounty;
     } else if(side===1){battle.right=Math.max(0,battle.right-amount);battle.jolt=.18;sparks(341,ground-24,PALETTE.gold,9);}
@@ -235,7 +264,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
           u.cool=u.u.rate;u.strike=.26;
           const targetX=enemy?enemy.x:baseX;
           if(u.type===1) b.shots.push({x:u.x, tx:targetX, side:u.side,target:enemy,hit:u.hit,time:0,duration:.23+Math.abs(targetX-u.x)/370});
-          else damage(u.side,enemy,u.hit);
+          else {
+            damage(u.side,enemy,u.hit,u.type);
+            if(enemy&&b.stage.sweep&&u.side===-1&&u.type===2){
+              for(const v of b.units){if(v!==enemy&&v.side===1&&v.hp>0&&Math.abs(v.x-enemy.x)<=28)damage(u.side,v,u.hit*.79,u.type);}
+            }
+          }
         }
       } else if(friendly>9){
         const step=Math.max(0,Math.min(u.u.speed*dt,friendly-9,db));
@@ -243,12 +277,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       }
     }
     b.units=b.units.filter(u=>u.hp>0);
-    for(const shot of b.shots){shot.time+=dt;if(shot.time>=shot.duration)damage(shot.side,shot.target,shot.hit);}
+    for(const shot of b.shots){shot.time+=dt;if(shot.time>=shot.duration)damage(shot.side,shot.target,shot.hit,1);}
     b.shots=b.shots.filter(s=>s.time<s.duration);
     for(const e of b.sparks){e.life-=dt;e.x+=e.dx*dt;e.dy+=95*dt;e.y+=e.dy*dt;}
     b.sparks=b.sparks.filter(e=>e.life>0);
     if(b.right<=0)finish(true,false);
-    else if(b.left<=0 || b.t>=155)finish(false,false);
+    else if(b.left<=0)finish(false,false);
+    else if(b.t>=LIMIT)finish(false,false,true);
   }
 
   function resize(){
@@ -261,8 +296,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const bottom = a && Number.isFinite(a.bottom) ? bound((info.screenHeight||vh)-a.bottom,0,vh*.18) : Math.min(18,vh*.025);
     const left = a ? bound(a.left||0,0,vw*.2) : 0;
     const right = a && Number.isFinite(a.right) ? bound((info.screenWidth||vw)-a.right,0,vw*.2) : 0;
-    mult=Math.min((vw-left-right)/w,(vh-top-bottom)/h);
-    ox=left+(vw-left-right-w*mult)/2;oy=top+(vh-top-bottom-h*mult)/2;
+    const sx=(vw-left-right)/w,sy=(vh-top-bottom)/h;
+    mult=Math.min(sx,sy*1.18);multY=Math.min(sy,mult);
+    ox=left+(vw-left-right-w*mult)/2;oy=top+(vh-top-bottom-h*multY)/2;
   }
   function round(x,y,W,H,r,fill,stroke){
     r=Math.min(r,W/2,H/2);
@@ -285,14 +321,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     else if(type==='age'){line([x-10,y+6,x-3,y-2,x+1,y+1,x+8,y-7],PALETTE.gold,2.5);line([x+2,y-7,x+8,y-7,x+8,y-1],PALETTE.gold,2.5);}
     else if(type==='wall'){poly([x-8,y-6,x+8,y-6,x+7,y+3,x,y+9,x-7,y+3],null,PALETTE.gold,2);line([x-3,y+1,x+3,y+1],PALETTE.gold,2);}
   }
-  function target(x,y,W,H,fn){hits.push({x,y,W,H,fn});}
+  function target(x,y,W,H,fn,name){hits.push({x,y,W,H,fn,name});}
   function button(t,x,y,W,H,fn,kind){
     const primary=kind==='primary',dark=kind==='dim';
     seal(x,y+4,W,H,'#140f12','#140f12');
     seal(x,y,W,H,primary?'#dc9a65':dark?'#2c2324':'#372827',primary?'#f5cd92':dark?'#6a5146':'#936d58');
     if(primary)line([x+12,y+5,x+W-12,y+5],'#f7d7a58c',1);
     text(t,x+W/2,y+H/2,15,primary?'#2c1b1b':dark?PALETTE.dim:PALETTE.pale,800,'center');
-    if(fn)target(x,y,W,H,fn);
+    if(fn){const dy=Math.max(0,(64-H)/2);target(x,y-dy,W,H+2*dy,fn,t); }
   }
   function bar(x,y,W,H,frac,color){box(x,y,W,H,'#211719d9');if(frac>.004)box(x,y,W*bound(frac,0,1),H,color);}
 
@@ -339,9 +375,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const enemy=u.side===-1, col=enemy?'#c36451':'#428675', age=u.age, type=u.type;
     const sway=Math.sin(u.walk||0)*1.45, flash=u.flash>0, attack=u.strike>0;
     ctx.save();ctx.translate(x,y);ctx.scale((enemy?-1:1)*s,s);
+    const cut='#241c20';
+    if(enemy)poly([-3,-16,-12,-20,-13,-11,-4,-9],type===2?'#a9604c':'#ab5b4f',cut,1.2);
+    else if(type===1)poly([-3,-15,-10,-12,-9,-4,-4,-7],'#96aa83',cut,1.1);
     oval(-1,2,type===2&&age===0?15:9,3.2,'rgba(20,34,34,.45)');
     if(type===2 && age===0){
-      round(-12,-17,23,15,7,flash?'#f9e6bd':'#8c7668');
+      round(-12,-17,23,15,5,flash?'#f9e6bd':'#8c7668',cut);
       round(4,-18,11,12,4,'#ad8c75');oval(6,-14,4,5,'#806b63');
       line([13,-12,14,-5,17,-5],'#967868',3);line([10,-9,15,-8,18,-11],'#f4d9a2',1.5);
       line([-8,-6,-8+sway,0,-5+sway,0],'#6b554e',3);line([3,-6,3-sway,0,6-sway,0],'#6b554e',3);
@@ -350,17 +389,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       line([0,-23,9,-27,13,-30],'#e4c29b',1.4);
     } else {
       line([-3,-8,-4+sway,0,-1+sway,0],'#534138',2.6);line([3,-8,3-sway,0,6-sway,0],'#534138',2.6);
-      poly([-6,-17,2,-19,7,-11,5,-6,-6,-7],flash?'#fff4cf':col);
+      poly([-6,-17,2,-19,7,-11,5,-6,-6,-7],flash?'#fff4cf':col,cut,1.1);
       poly([-5,-13,5,-13,6,-10,-4,-9],enemy?'#743e3b':'#294e43');
       oval(0,-21,5.1,5.4,'#deb08a');
       if(age===1 && type<2){oval(-1,-24,7,2,'#e6bf7c');round(-5,-28,7,4,2,'#d3a366');}
       else poly([-6,-20,-7,-24,-3,-28,2,-27,5,-23,1,-24,-1,-19], type===2?'#272e2f':'#69513f');
       oval(3,-21,1,1,'#26302d');line([4,-15,attack?11:7,-12],'#d4a785',3);
       if(type===1){line([4,-11,9,-13,11,-18], '#93664d',1.4);oval(11,-18,2,2,'#dadbc0');}
-      else if(age===0){line([7,-12,attack?16:9,attack?-11:-22], '#5d4638',3);oval(attack?16:9,attack?-11:-22,2.9,3.1,'#8b674c');}
+      else if(age===0){if(!enemy)poly([-10,-14,-6,-16,-2,-12,-4,-6,-9,-7],'#a8986d',cut,.8);line([7,-12,attack?16:9,attack?-11:-22], '#5d4638',3);oval(attack?16:9,attack?-11:-22,2.9,3.1,'#8b674c');}
       else if(type===2){line([5,-7,attack?17:13,attack?-14:-21],'#b39368',2);poly([11,-21,14,-23,22,-22,19,-18,17,-19,18,-21],'#dae2d2');}
       else {line([4,-9,attack?17:13,attack?-10:-16],'#ab845e',2);line([12,-15,17,-15,19,-18],'#d0d9cc',1.4);}
     }
+    if(u.armor)poly([-13,-15,-5,-17,-3,-9,-7,-4,-13,-6],'#9d9a9e',cut,1.2);
+    if(u.sweep&&attack)line([9,-22,19,-20,23,-13,19,-8],'#fff2bd',1.5);
     ctx.restore();
   }
   // A small hand-cut atlas. Lithograph-like hatching, stage silhouettes and the
@@ -453,11 +494,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     keep(45,1,progress.age,b&&b.left<=0);keep(345,-1,stage.type,b&&b.right<=0);
     if(b){
       for(const u of b.units){
-        const z=(u.id%3-1)*2.5,s=u.type===2&&u.age===0?1.42:1.27;
+        const z=(u.id%3-1)*2.5,s=u.type===2&&u.age===0?1.7:1.50;
         const strike=u.strike>0?Math.sin(u.strike/.26*Math.PI)*3*u.side:0;
-        troop(u.x+strike,floor+z,u,s);
-        if(u.hp<u.max)bar(u.x-8,floor-42+z,16,2,u.hp/u.max,u.side===1?PALETTE.bright:PALETTE.fire);
+        troop(u.x+strike,floor+z,{...u,armor:b.stage.armor&&u.side===-1&&u.type===2,sweep:b.stage.sweep&&u.side===-1&&u.type===2},s);
+        if(u.side===-1&&u.x>319)poly([u.x-4,floor+6,u.x+4,floor+6,u.x,floor+11],'#faac89');
+        if(u.hp<u.max)bar(u.x-9,floor-47+z,18,2.5,u.hp/u.max,u.side===1?PALETTE.bright:PALETTE.fire);
       }
+      if(b.hold>b.t){const f=bound((b.hold-b.t)*2,0,1);ctx.globalAlpha=f;line([53,470,85,470,81,467],PALETTE.gold,1.1);text('SENT',69,481,10,PALETTE.pale,850,'center');ctx.globalAlpha=1;}
       for(const p of b.shots){
         const t=p.time/p.duration,x=p.x+(p.tx-p.x)*t, y=floor-18-Math.sin(Math.PI*t)*21;
         line([x-p.side*5,y+1,x,y], '#ffe4abaf',1.25);oval(x,y,2.1,1.8,PALETTE.pale);
@@ -486,7 +529,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     mark(28,28,.68,PALETTE.gold);
     text(mode==='camp'?'FIELD BOOK':'EMBERFRONT',47,28,12,PALETTE.pale,800);
     if(typeof host.toggleAudio==='function'){
-      muteIcon(252,27); target(229,3,45,49,()=>{host.toggleAudio();});
+      muteIcon(252,27); target(223,0,59,64,()=>{host.toggleAudio();},(host.audioOn()?'Mute':'Unmute')+' game audio');
     }
     coin(291,27,6.3);text(String(progress.gold),305,28,14,PALETTE.pale,750);
   }
@@ -508,16 +551,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       if(view===active){box(c-35,679,70,2,PALETTE.gold);box(x+7,687,104,61,'#f5cd9811');}
       if(i>0)line([x-2,697,x-2,734],PALETTE.edge,1);
       icon(art,c,702);text(txt,c,728,13,view===active?PALETTE.pale:PALETTE.dim,750,'center');
-      target(x,679,118,69,()=>{page=view;sound('click');});
+      target(x,679,118,69,()=>{page=view;sound('click');},txt);
     }
   }
   function stageSelector(){
     for(let i=0;i<2;i++){
-      const id=progress.age*2+i,x=284+i*36,c=x+13,open=i===0||progress.wins[id-1],chosen=progress.stage===id;
-      poly([c,447,x+27,454,x+27,475,c,482,x,475,x,454],chosen?PALETTE.gold:null,open?PALETTE.gold:PALETTE.edge,1);
-      text(names[id],c,465,12,chosen?PALETTE.ink:open?PALETTE.pale:PALETTE.dim,800,'center');
-      if(progress.wins[id])oval(c,487,2.6,2.6,PALETTE.gold);
-      target(x-4,438,35,54,()=>{if(!open)return tell('Win '+STAGES[id-1].name+' first.');progress.stage=id;persist();sound('click');});
+      const id=progress.age*2+i,x=246+i*63,c=x+26,open=i===0||progress.wins[id-1],chosen=progress.stage===id;
+      seal(x,444,52,52,chosen?PALETTE.gold:'#261d21',open?PALETTE.gold:PALETTE.edge);
+      text(names[id],c,470,14,chosen?PALETTE.ink:open?PALETTE.pale:PALETTE.dim,800,'center');
+      if(progress.wins[id])oval(c,490,2.6,2.6,chosen?PALETTE.ink:PALETTE.gold);
+      target(x-2,438,58,64,()=>{if(!open)return tell('Win '+STAGES[id-1].name+' first.');progress.stage=id;persist();sound('click');},'Select '+STAGES[id].name+(open?'':' (locked)'));
     }
   }
   function camp(){
@@ -546,29 +589,31 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const u=TROOPS[progress.age][i], open=progress.unlocked[i], afford=playing?open&&battle.food+.0001>=u.cost:progress.gold>=u.unlock;
     const W=114,H=playing?151:141,c=x+W/2,queued=playing&&battle.queued===i, pulse=playing&&battle.flashCard===i&&battle.cardFlash>0;
     const tint=afford?'#54362d':'#2b2425';
-    seal(x,y+5,W,H,'#120e11','#120e11');seal(x,y,W,H,pulse?'#885443':tint,queued?'#f7be91':afford?'#c88e67':'#705446');
+    seal(x,y+5,W,H,'#120e11','#120e11');seal(x,y,W,H,pulse?'#885443':playing&&!open?'#231d1e':tint,queued?'#f7be91':afford?'#c88e67':'#705446');
     const archiv=['#d58664','#e5b97c','#f1d7a3'][i];
     const r=randomSeed(71+i*33);
     for(let j=0;j<27;j++){const xx=x+6+r()*(W-12),yy=y+7+r()*(H-14);box(xx,yy,1+r()*2,.7,'#f6ce951f');}
-    line([x+8,y+19,x+17,y+19],archiv+'ac',1);text(playing?(i+1).toString().padStart(2,'0'):u.role,playing?x+23:c,y+19,9,archiv,750,playing?'left':'center');
+    line([x+8,y+19,x+17,y+19],archiv+'ac',1);text(u.role,c,y+19,playing?11:10,open?archiv:PALETTE.dim,780,'center');
     oval(c,y+56,24,24, 'rgba(241,195,125,.09)');
     line([c-18,y+58,c-11,y+54,c+10,y+54,c+19,y+58],archiv+'55',.8);
-    ctx.save();if(!open)ctx.globalAlpha=.57;
+    ctx.save();if(!open)ctx.globalAlpha=playing?.29:.57;
     troop(c,y+78,{side:1,type:i,age:progress.age,walk:0},i===2&&progress.age===0?1.79:1.90);ctx.restore();
     text(u.name,c,y+94,12,PALETTE.pale,780,'center');
     line([x+9,y+108,x+W-9,y+108],afford?'#f4cd8a83':'#977563a0',1);
     if(playing){
-      if(!open){text('Locked',c,y+127,12,PALETTE.dim,750,'center');}
-      else if(queued){text('Queued · '+u.cost,c,y+126,13,PALETTE.gold,800,'center');text('Tap to cancel',c,y+141,9,PALETTE.dim,650,'center');}
-      else {
-        grain(c-11,y+127,.64,afford?PALETTE.gold:PALETTE.dim);
-        text(String(u.cost),c+5,y+127,15,afford?PALETTE.pale:PALETTE.dim,800,'center');
-        if(!afford)bar(x+22,y+140,W-44,2,battle.food/u.cost,PALETTE.gold);
+      const b=battle;
+      if(!open){text('Locked',c,y+129,13,PALETTE.dim,750,'center');}
+      else if(queued){
+        const eta=queueTime(b,u);
+        text(eta>.035?'Queued · '+Math.ceil(eta-.01)+'s':'Queued · lane full',c,y+126,13,PALETTE.gold,825,'center');
+      } else {
+        text(afford?'Ready · '+u.cost:'Queue · '+u.cost+' food',c,y+128,13,afford?PALETTE.pale:PALETTE.dim,800,'center');
+        if(!afford)bar(x+22,y+140,W-44,2,b.food/u.cost,PALETTE.gold);
       }
-      target(x,y,W,H,()=>deploy(i));
+      target(x,y,W,H,()=>deploy(i),(open?(queued?'Queued ':afford?'Send ':'Queue '):'Locked: ')+u.name);
     }else {
       text(open?'Recruited':'Unlock · '+u.unlock,c,y+126,12,open?PALETTE.dim:afford?PALETTE.gold:PALETTE.dim,780,'center');
-      if(!open)target(x,y,W,H,()=>unlock(i));
+      if(!open)target(x,y,W,H,()=>unlock(i),'Recruit '+u.name+' for '+u.unlock+' gold');
     }
   }
   function battlePanel(){
@@ -576,22 +621,34 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     scene(b.stageId,false);frameTop('battle');
     text('BATTLE '+names[b.stageId],20,77,10,PALETTE.gold,800);
     display(b.stage.name,18,108,31);
-    seal(312,72,57,36,'#291d22','#8a6351');
-    line([334,84,334,96],PALETTE.pale,2.4);line([346,84,346,96],PALETTE.pale,2.4);
-    target(300,66,79,47,()=>{page='pause';});
-    const rem=Math.max(0,b.next-b.t), urgent=rem<3;
-    const cx=197;
-    text('YOUR KEEP',19,153,10,PALETTE.pale,850);text('RIVAL KEEP',371,153,10,PALETTE.pale,850,'right');
-    bar(20,168,105,4,b.left/b.leftMax,PALETTE.bright);bar(265,168,105,4,b.right/b.stage.hp,PALETTE.fire);
-    text(String(Math.ceil(b.left))+' / '+b.leftMax,20,186,11,PALETTE.pale,670);text(String(Math.ceil(b.right))+' / '+b.stage.hp,370,186,11,PALETTE.pale,670,'right');
-    text(urgent?'INCOMING':'NEXT WAVE',cx,151,10,urgent?'#ffd7b2':PALETTE.pale,850,'center');
-    text(Math.ceil(rem)+'s',cx,172,18,urgent?'#ffd7b2':PALETTE.pale,850,'center');
-    box(0,509,w,246,PALETTE.ink);line([18,510,372,510],PALETTE.edge,1);
-    grain(28,533,.82,PALETTE.gold);text(String(Math.floor(b.food+.0001)),45,533,25,PALETTE.pale,850);text('FOOD',85,533,10,PALETTE.dim,800);
-    coin(323,533,6);text(String(b.gold),369,533,15,PALETTE.gold,800,'right');
-    for(let i=0;i<3;i++)troopCard(i,14+i*124,558,true);
-    const hint=b.queued>=0?'Your next recruit will march as soon as it can.':b.t<7?'Tap a recruit to send it.':'Tap early to queue your next recruit.';
-    text(hint,195,734,12,PALETTE.dim,600,'center');
+    seal(310,69,62,40,'#291d22','#aa846f');
+    line([335,81,335,97],PALETTE.pale,2.5);line([347,81,347,97],PALETTE.pale,2.5);
+    target(306,53,72,66,()=>{page='pause';},'Pause');
+    const rem=Math.max(0,b.next-b.t), urgent=rem<3, cx=195;
+    const nextId=b.stage.pattern[b.wave%b.stage.pattern.length];
+    const incoming=b.stage.armor&&nextId===2?'Armored Mammoth':b.stage.sweep&&nextId===2?'Sweeping Scythe':TROOPS[b.stage.type][nextId].name;
+    const time=Math.max(0,Math.ceil(LIMIT-b.t));
+    seal(15,131,360,87,'#281d22','#a07761');
+    text('YOUR KEEP',23,150,10,PALETTE.pale,850);text('RIVAL KEEP',367,150,10,PALETTE.pale,850,'right');
+    bar(23,164,91,5,b.left/b.leftMax,PALETTE.bright);bar(276,164,91,5,b.right/b.stage.hp,PALETTE.fire);
+    text(String(Math.ceil(b.left))+' / '+b.leftMax,23,184,13,PALETTE.pale,720);
+    text(String(Math.ceil(b.right))+' / '+b.stage.hp,367,184,13,PALETTE.pale,720,'right');
+    text('INCOMING FROM RIGHT',cx,149,9,urgent?'#ffce9c':PALETTE.dim,850,'center');
+    text(incoming,cx,170,12,PALETTE.pale,800,'center');
+    text(Math.ceil(rem)+'s',cx,190,17,urgent?'#ffbc83':PALETTE.pale,850,'center');
+    if(time<=20){seal(121,228,148,28,'#352119','#f0aa78');text('Time left: '+time+'s',195,242,14,'#ffe7c5',850,'center');}
+    else if(b.t<8&&b.stageId===1){seal(79,232,232,28,'#352523','#b68965');text('Throwers pierce Mammoth armor',195,246,12,PALETTE.pale,790,'center');}
+    else if(b.t<9&&b.stageId===3){seal(79,232,232,28,'#352523','#b68965');text('Scythes sweep clustered troops',195,246,12,PALETTE.pale,790,'center');}
+    box(0,501,w,254,PALETTE.ink);line([18,502,372,502],PALETTE.edge,1);
+    grain(28,528,.82,PALETTE.gold);text(String(Math.floor(b.food+.0001)),45,528,25,PALETTE.pale,850);text('FOOD',85,528,11,PALETTE.dim,800);
+    coin(323,528,6);text(String(b.gold),369,528,15,PALETTE.gold,800,'right');
+    if(b.queued>=0){
+      seal(136,511,121,34,'#4a302a','#cd9773');text('Cancel queue',196,528,12,PALETTE.pale,825,'center');
+      target(120,488,152,66,cancelRecruit,'Cancel queued recruit');
+    } else if(b.stageId===0&&b.sent===0){text('Send a Club Guard',196,528,13,PALETTE.gold,850,'center');}
+    for(let i=0;i<3;i++)troopCard(i,14+i*124,553,true);
+    const hint=b.stageId===0&&b.sent===0?'Break their keep. Your troops fight on their own.':b.queued>=0?'Queued troops march when you have enough food.':'Tap early to queue a recruit.';
+    text(hint,195,732,13,PALETTE.dim,650,'center');
   }
   function workshop(){
     text('RECRUITS',18,153,10,PALETTE.gold,800);
@@ -637,7 +694,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     mark(195,459,1.38,r.won?PALETTE.gold:PALETTE.fire);
     display(r.won?(r.stageId===3?'Campaign won':'Victory'):(r.withdrawal?'Retreated':'Defeat'),195,514,43,'center');
     text('+'+r.coins+' gold',195,554,19,PALETTE.gold,800,'center');
-    button(r.won&&r.stageId===1?'Open Ages':'Return to map',24,594,342,54,()=>{advance();if(r.won&&r.stageId===1)page='age';},'primary');
+    const tip=r.expired?'Time expired before their keep fell.':r.withdrawal?'Your earned gold is safe.':!r.won?(r.stageId===1?'Guard in front. Thrower behind.':r.stageId===3?'Spread your attack or shield ranged troops.':'Your keep fell. Improve it in the Workshop.'):r.stageId===0?'Recruit a Stone Thrower for the Quarry.':r.stageId===1?'Farm Age is ready.':r.stageId===2?'Recruit a Slinger or Scythe Guard for the ridge.':'Harvest Ridge is yours.';
+    text(tip,195,580,13,PALETTE.dim,720,'center');
+    button(r.won&&r.stageId===1?'Open Ages':'Return to map',24,601,342,54,()=>{advance();if(r.won&&r.stageId===1)page='age';},'primary');
     button('Replay',18,679,171,61,()=>{progress.stage=r.stageId;start();},'other');
     button('Workshop',200,679,172,61,()=>{advance();page='work';},'other');
   }
@@ -648,12 +707,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     display(isAge?'Start a new age?':'Leave the battle?',43,318,29);
     text(isAge?'Gold, upgrades and recruits reset.':'You keep the gold you’ve earned.',44,354,14,PALETTE.dim,650);
     text(isAge?'Your wins carry over. Troops gain +33% attack.':'Retreating ends the battle.',44,379,12,PALETTE.dim,650);
-    button(isAge?'Cancel':'Resume',44,409,138,49,()=>{page=isAge?'age':'battle';},'other');
-    button(isAge?'Evolve':'Retreat',193,409,153,49,isAge?evolve:()=>finish(false,true),'primary');
+    button(isAge?'Cancel':'Resume',44,405,138,61,()=>{page=isAge?'age':'battle';},isAge?'other':'primary');
+    button(isAge?'Evolve':'Retreat',193,405,153,61,isAge?evolve:()=>finish(false,true),isAge?'primary':'other');
   }
   function draw(){
     ctx.setTransform(dpr,0,0,dpr,0,0);box(0,0,vw,vh,PALETTE.ink);
-    ctx.setTransform(dpr*mult,0,0,dpr*mult,dpr*ox,dpr*oy);
+    ctx.setTransform(dpr*mult,0,0,dpr*multY,dpr*ox,dpr*oy);
     const actual=page;
     if(actual==='pause') page='battle';
     if(actual==='confirmAge') page='age';
@@ -661,8 +720,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     if(page==='camp')camp();else if(page==='battle')battlePanel();else if(page==='work')workshop();else if(page==='age')evolution();else endScreen();
     page=actual;
     if(actual==='pause'||actual==='confirmAge')panel(actual==='confirmAge');
-    const message=notice&&clock<noticeUntil ? notice : storageOK?'':'Progress could not be saved on this device.';
-    if(message){const y=actual==='battle'?468:640;seal(34,y,322,28,'#2c1f22f5','#b78464');text(message,195,y+14,12,PALETTE.pale,750,'center');}
+    const message=notice&&clock<noticeUntil ? notice : '';
+    if(!storageOK){seal(107,54,176,23,'#412724','#d79d70');text('Progress only lasts this session',195,66,10,PALETTE.pale,800,'center');}
+    if(message){const y=actual==='battle'?464:640;seal(34,y,322,28,'#2c1f22f5','#b78464');text(message,195,y+14,12,PALETTE.pale,750,'center');}
+    if(typeof host.controls==='function')host.controls(hits.filter(t=>t.name),{ox,oy,mult,multY},fn=>{fn();draw();});
   }
   function point(raw){
     if(!raw)return null;
@@ -673,7 +734,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   }
   function hit(p){
     if(!p||hidden)return;
-    const x=(p.x-ox)/mult,y=(p.y-oy)/mult;
+    const x=(p.x-ox)/mult,y=(p.y-oy)/multY;
     for(let i=hits.length-1;i>=0;i--){
       const a=hits[i];if(x>=a.x&&x<=a.x+a.W&&y>=a.y&&y<=a.y+a.H){a.fn();draw();return;}
     }
@@ -709,14 +770,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   if(typeof host.onKeyboard==='function')host.onKeyboard(key=>{
     if(hidden)return false;
     if(page==='battle' && /^[123]$/.test(key)){deploy(Number(key)-1);draw();return true;}
+    if(page==='battle' && (key==='Delete'||key==='Backspace') && battle.queued>=0){cancelRecruit();draw();return true;}
     if(key==='Escape' && (page==='battle'||page==='pause')){page=page==='battle'?'pause':'battle';draw();return true;}
     if(key==='Enter' && page==='camp'){start();draw();return true;}
     return false;
   });
+  if(typeof host.storageAvailable==='function')storageOK=host.storageAvailable();
   resize();draw();schedule(frame);
   if(typeof host.__emberfrontTest==='function')host.__emberfrontTest(()=>({
-    page,progress:copy(progress),battle:battle?{t:battle.t,food:battle.food,gold:battle.gold,left:battle.left,right:battle.right,queued:battle.queued,units:battle.units.map(u=>({side:u.side,type:u.type,x:u.x,hp:u.hp})),stage:battle.stageId}:null,
-    result:result?copy(result):null, rate:rate(),layout:{ox,oy,mult,dpr,vw,vh},storageOK
+    page,progress:copy(progress),battle:battle?{t:battle.t,food:battle.food,gold:battle.gold,next:battle.next,wave:battle.wave,limit:LIMIT,foodRate:rate(),left:battle.left,right:battle.right,queued:battle.queued,units:battle.units.map(u=>({side:u.side,type:u.type,x:u.x,hp:u.hp})),stage:battle.stageId}:null,
+    result:result?copy(result):null, rate:rate(),layout:{ox,oy,mult,multY,dpr,vw,vh},storageOK
   }));
 })();
 
