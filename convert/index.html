@@ -166,7 +166,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M8 6 l-5 6 5 6 M16 6 l5 6 -5 6"/></svg>Data and spreadsheets<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> CSV, TSV, JSON, JSON5, YAML, TOML, INI/CONF/ENV/PROPERTIES, XML, PLIST, JSONL, MessagePack, BSON, HAR, OPML, NZB, Torrent, Parquet, XLSX, XLS, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), DBF (dBase), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, BSON, MessagePack, XLSX, ODS, PY/MD (notebooks)</div>
+      <div class="body"><b>In:</b> CSV, TSV/TAB, PSV, JSON/JSONC/JSON5, YAML, TOML, INI/CONF/ENV/PROPERTIES, XML, PLIST, JSONL, MessagePack, BSON, HAR, OPML, NZB, Torrent, Parquet, XLSX, XLS, ODS, VCF (contacts), ICS (calendar), BIB/RIS (references), SQLite (sqlite, db), DBF (dBase), IPYNB (notebooks)<br><b>Out:</b> CSV, TSV, JSON, YAML, TOML, INI, XML, PLIST, JSONL, BSON, MessagePack, XLSX, ODS, Markdown tables (from CSV/TSV), PY/MD (notebooks)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 6 h16 M4 12 h16 M4 18 h10"/></svg>Subtitles and lyrics<span class="chev">&#9656;</span></summary>
@@ -186,7 +186,7 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="10" r="3"/><path d="M12 21 c-4 -5 -7 -8 -7 -11 a7 7 0 0 1 14 0 c0 3 -3 6 -7 11"/></svg>Maps and CAD<span class="chev">&#9656;</span></summary>
-      <div class="body">GeoJSON to KML, GPX, WKT or TopoJSON; KML and GPX to GeoJSON, WKT and to each other; WKT to GeoJSON. TopoJSON, OSM map data and SHP shapefiles (geometry only) become GeoJSON; OSM also becomes KML or GPX. DXF drawings (lines, polylines, circles, arcs, points) become SVG.</div>
+      <div class="body">GeoJSON to KML, GPX, WKT or TopoJSON; KML and GPX to GeoJSON, WKT and to each other; WKT to GeoJSON. TopoJSON, GeoJSONL/NDGeoJSON (one Feature per line), OSM map data and SHP shapefiles (geometry only) become GeoJSON; OSM also becomes KML or GPX. DXF drawings (lines, polylines, circles, arcs, points) become SVG.</div>
     </details>
   </div>
 
@@ -206,7 +206,7 @@
     <li>Archives unpack on-device: up to 200 files and 192 MB unpacked, from archives up to 64 MB. 7Z, RAR, TAR.BZ2, TAR.XZ, CAB, ISO and single-file GZ/BZ2/XZ use a small engine that downloads once. Encrypted archives fail cleanly. Extracted files keep their folder paths in their names.</li>
     <li>SQLite databases convert to one CSV per table or a single JSON object. PSD input uses the flattened preview saved in the file (layer data is not converted).</li>
     <li>Email conversion reads the subject, addresses, date and the plain-text body (or an HTML body reduced to text); attachments are not extracted. MOBI/AZW3 becomes plain text (formatting and images are not kept).</li>
-    <li>Map conversions keep geometry and a name property only. DXF to SVG draws lines, polylines, circles, arcs and points; other entities are skipped.</li>
+    <li>KML and GPX conversions may omit other feature properties. DXF to SVG draws lines, polylines, circles, arcs and points; other entities are skipped.</li>
     <li>LaTeX to text is a plain-text approximation: sections, bold/italic and lists survive; math, tables and references do not.</li>
     <li>Word, OpenDocument, PowerPoint, EPUB, FB2 and XPS input becomes plain text: layout, images and styling are not kept. EPUB text follows the book's chapter order. DOCX output keeps text and simple headings/lists only.</li>
     <li>3MF, COLLADA and glTF meshes convert geometry only (no materials, textures or scene hierarchy; glTF node transforms are applied). COLLADA input supports plain triangle meshes. glTF input needs a GLB or an embedded buffer, not external .bin files.</li>
@@ -4756,7 +4756,107 @@ function textToOdt(text, base, isMd){
   });
 }
 
+// Batch 12: commented JSON, delimited tables and line-delimited GeoJSON.
+DATA_PAIRS.jsonc = ["json"];
+DATA_PAIRS.tab = ["csv","tsv","json"];
+DATA_PAIRS.psv = ["csv","tsv","json"];
+GEO_PAIRS.geojsonl = ["geojson"];
+GEO_PAIRS.ndgeojson = ["geojson"];
+DATA_PAIRS.csv.push("md"); DATA_PAIRS.tsv.push("md");
+function jsoncToJson12(input){
+  var out = [], quoted = false, escaped = false, comma = -1, prev = "", validComma = false;
+  input = input.replace(/^\uFEFF/, "");
+  for (var i = 0; i < input.length; i++) {
+    var ch = input[i], next = input[i+1];
+    if (quoted) {
+      out.push(ch);
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      out.push(" ");
+      i += 2;
+      while (i < input.length && input[i] !== "\r" && input[i] !== "\n") i++;
+      i--; continue;
+    }
+    if (ch === "/" && next === "*") {
+      var end = input.indexOf("*/", i+2);
+      if (end < 0) throw new Error("Unclosed JSON block comment.");
+      out.push(" " + input.slice(i+2,end).replace(/[^\r\n]/g,""));
+      i = end+1; continue;
+    }
+    if (!/[ \t\r\n]/.test(ch)) {
+      if ((ch === "]" || ch === "}") && comma >= 0) {
+        if (!validComma)
+          throw new Error("Unexpected trailing comma in commented JSON.");
+        out[comma] = "";
+      }
+      if (ch === ",") validComma = !!prev && !",{[".includes(prev);
+      comma = ch === "," ? out.length : -1; prev = ch;
+    }
+    if (ch === '"') quoted = true;
+    out.push(ch);
+  }
+  var json = out.join("").trim();
+  JSON.parse(json);
+  return new Blob([json,"\n"], {type:"application/json"});
+}
+function tableOut12(text, src, target){
+  text = text.replace(/^\uFEFF/, "");
+  var from = src === "psv" ? "|" : src === "csv" ? "," : "\t";
+  var state = 0;
+  for (var i=0; i<text.length; i++) {
+    var c = text[i];
+    if (state === 2) {
+      if (c === '"') { if (text[i+1] === '"') i++; else state = 3; }
+    } else if (c === from || c === "\r" || c === "\n") state = 0;
+    else if (c === '"' && state === 0) state = 2;
+    else if (state === 3 || c === '"') throw new Error("Unexpected character beside a quoted field.");
+    else state = 1;
+  }
+  if (state === 2) throw new Error("Unclosed quoted field.");
+  if (target === "json") return new Blob([csvToJson(text,from)], {type:"application/json"});
+  var rows = parseCSV(text,from);
+  if (!rows.length) throw new Error("No rows found in that table.");
+  if (target === "md") {
+    var width = rows[0].length;
+    if (rows.some(function(r){return r.length !== width;})) throw new Error("Markdown tables need the same number of cells in every row.");
+    function safeCell(s){
+      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/[\\|`*_\[\]~]/g,"\\$&").replace(/\r\n|[\r\n]/g,"<br>");
+    }
+    function line(r){return "| "+r.join(" | ")+" |";}
+    return new Blob([[line(rows[0].map(safeCell)),line(rows[0].map(function(){return "---";}))].concat(rows.slice(1).map(function(r){return line(r.map(safeCell));})).join("\n")+"\n"], {type:"text/markdown"});
+  }
+  var to = target === "tsv" ? "\t" : ",";
+  function quote(v){return v.includes(to) || /["\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;}
+  return new Blob([rows.map(function(r){return r.map(quote).join(to);}).join("\r\n")+"\r\n"], {type:target === "tsv" ? "text/tab-separated-values" : "text/csv"});
+}
+function lineGeo12(text){
+  var features = [];
+  text.split(/\r\n|\n|\r/).forEach(function(line, i){
+    line = line.trim(); if (!line) return;
+    var f;
+    try { f = JSON.parse(line); } catch (e) { throw new Error("Invalid JSON on line "+(i+1)+"."); }
+    if (!f || f.type !== "Feature" || !Object.hasOwn(f,"geometry") || !Object.hasOwn(f,"properties") ||
+        (f.geometry !== null && (!f.geometry || !["Point","MultiPoint","LineString","MultiLineString","Polygon","MultiPolygon","GeometryCollection"].includes(f.geometry.type))) ||
+        (f.properties !== null && (typeof f.properties !== "object" || Array.isArray(f.properties))))
+      throw new Error("Expected one GeoJSON Feature on line "+(i+1)+".");
+    features.push(line);
+  });
+  return new Blob(['{"type":"FeatureCollection","features":[\n',features.join(",\n"),'] }\n'], {type:"application/geo+json"});
+}
+
 async function convertFile(file, ext, target){
+  if ((ext === "jsonc" && target === "json") || (["tab","psv"].includes(ext) && ["csv","tsv","json"].includes(target)) ||
+      (["csv","tsv"].includes(ext) && target === "md") || (["geojsonl","ndgeojson"].includes(ext) && target === "geojson")) {
+    if (file.size > 24*1024*1024) throw new Error("Text data is limited to 24 MB.");
+    var text12 = await file.text();
+    if (ext === "jsonc") return jsoncToJson12(text12);
+    if (target === "geojson") return lineGeo12(text12);
+    return tableOut12(text12,ext,target);
+  }
   if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
   if (ext === "dbf" && target === "csv") return file.arrayBuffer().then(dbfToCsv);
   if (MAIL_PAIRS[ext] && target === "txt") return file.text().then(function(t){ return new Blob([ext === "eml" ? emlToText(t) : mboxToText(t)], { type: "text/plain" }); });
