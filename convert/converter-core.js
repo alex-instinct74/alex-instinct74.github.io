@@ -1,0 +1,4605 @@
+(function(){
+"use strict";
+
+// ---------- format tables ----------
+var IMAGE_IN = ["png","jpg","jpeg","jfif","webp","gif","bmp","ico","cur","svg","svgz","heic","heif","tif","tiff","avif","apng","jxl","qoi","ppm","pgm","pbm","pnm","tga","pcx","psd","psb"];
+var IMAGE_OUT = ["png","jpeg","webp","ico","bmp","gif"];
+var AUDIO_IN = ["wav","mp3","ogg","oga","flac","m4a","aac"];
+var AUDIO_OUT = ["wav","mp3"];
+var DOC_PAIRS = { __proto__:null,
+  txt:  ["pdf","md","html","rtf"],
+  md:   ["html","txt","pdf"],
+  markdown: ["html","txt","pdf"],
+  html: ["txt"],
+  htm:  ["txt"],
+  rtf:  ["txt"],
+  pdf:  ["txt"],
+  tex:  ["txt"]
+};
+DOC_PAIRS.log = ["pdf","md","html","rtf","docx"];
+DOC_PAIRS.txt.push("docx"); DOC_PAIRS.md.push("docx"); DOC_PAIRS.markdown.push("docx");
+var DATA_PAIRS = { __proto__:null,
+  csv:  ["json","tsv","xlsx"],
+  tsv:  ["csv","json","xlsx"],
+  json: ["csv","tsv","yaml","xml","xlsx"],
+  yaml: ["json"],
+  yml:  ["json"],
+  xml:  ["json"]
+};
+var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], ssa:["srt","vtt"], lrc:["srt","vtt"], sbv:["srt","vtt"], sub:["srt","vtt"] };
+var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json","ods"], ods:["csv","tsv","json","xlsx"] };
+var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"],
+  "7z":["extract"], rar:["extract"], "tar.bz2":["extract"], tbz2:["extract"], tbz:["extract"], "tar.xz":["extract"], txz:["extract"], cab:["extract"], iso:["extract"], gz:["extract"], bz2:["extract"], xz:["extract"], lzma:["extract"], z:["extract"],
+  cbt:["extract"], cb7:["extract"], cbg:["extract"] };
+var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], db:["csv","json"], dbf:["csv"] };
+var NB_PAIRS = { __proto__:null, ipynb:["py","md"] };
+var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], woff2:["sfnt"], eot:["sfnt"], ttc:["extract"] };
+var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
+var CARD_PAIRS = { __proto__:null, vcf:["csv","json"], ics:["csv","json"] };
+var MAIL_PAIRS = { __proto__:null, eml:["txt"], mbox:["txt"] };
+var GEO_PAIRS = { __proto__:null, geojson:["kml","gpx"], kml:["geojson"], gpx:["geojson"], wkt:["geojson"] };
+var CAD_PAIRS = { __proto__:null, dxf:["svg"] };
+var EBOOK2_PAIRS = { __proto__:null, mobi:["txt"], azw3:["txt"], azw:["txt"], prc:["txt"] };
+DATA_PAIRS.toml = ["json"]; DATA_PAIRS.ini = ["json"]; DATA_PAIRS.jsonl = ["json"]; DATA_PAIRS.ndjson = ["json"]; DATA_PAIRS.plist = ["json"];
+DATA_PAIRS.bib = ["json","csv"]; DATA_PAIRS.ris = ["json","csv"];
+DATA_PAIRS.conf = ["json"]; DATA_PAIRS.env = ["json"];
+DATA_PAIRS.geojson = ["kml","gpx"]; DATA_PAIRS.wkt = ["geojson"];
+DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
+var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
+var MODEL_ASYNC = { __proto__:null, "3mf":1, dae:1, glb:1, gltf:1 };
+
+// ---------- batch 1: subtitles, xml/json, yaml, rtf, bmp, tiff, avif, pdf-in, xlsx ----------
+
+// lazy CDN library loader (libraries load from jsDelivr; files themselves never leave the tab)
+var _libCache = {};
+function loadLib(name, src, ready){
+  if (_libCache[name]) return _libCache[name];
+  if (ready && ready()) return (_libCache[name] = Promise.resolve());
+  _libCache[name] = new Promise(function(res, rej){
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function(){ res(); };
+    s.onerror = function(){ rej(new Error("Could not load the " + name + " library. Check your connection and try again.")); };
+    document.head.appendChild(s);
+  });
+  return _libCache[name];
+}
+var SRC_JSYAML = "https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js";
+var SRC_XLSX = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+var SRC_UTIF = "https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js";
+var SRC_PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+var SRC_PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+// ---------- subtitles ----------
+var SUB_TIME_SRT = /(\d{1,2}:\d{2}:\d{2},\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2},\d{3})/;
+var SUB_TIME_VTT = /((?:\d{1,2}:)?\d{1,2}:\d{2}\.\d{3})\s+-->\s+((?:\d{1,2}:)?\d{1,2}:\d{2}\.\d{3})([^\n]*)/;
+function normSubTime(t){ var p = t.split(":"); while (p.length < 3) p.unshift("00"); return p.join(":"); }
+
+function subBlocks(text){
+  var norm = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  return norm.split(/\n{2,}/).map(function(b){ return b.trim(); }).filter(function(b){ return b; });
+}
+function srtToVtt(text){
+  var out = ["WEBVTT"];
+  var n = 0;
+  subBlocks(text).forEach(function(block){
+    var lines = block.split("\n");
+    var ti = lines.findIndex(function(l){ return SUB_TIME_SRT.test(l); });
+    if (ti < 0) return;
+    var timing = lines[ti].replace(SUB_TIME_SRT, "$1 --> $2").replace(/,/g, ".");
+    var body = lines.slice(ti + 1).join("\n");
+    if (!body.trim()) return;
+    n++;
+    out.push(timing + "\n" + body);
+  });
+  if (!n) throw new Error("No SRT cues found. SRT cues look like: 00:00:01,000 --> 00:00:02,000");
+  return out.join("\n\n") + "\n";
+}
+function vttToSrt(text){
+  var blocks = subBlocks(text.replace(/^WEBVTT[^\n]*(\n|$)/i, ""));
+  var out = [], n = 0;
+  blocks.forEach(function(block){
+    if (/^(NOTE|STYLE|REGION)(\s|$)/.test(block)) return;
+    var lines = block.split("\n");
+    var ti = lines.findIndex(function(l){ return SUB_TIME_VTT.test(l); });
+    if (ti < 0) return;
+    var timing = lines[ti].replace(SUB_TIME_VTT, function(m, a, b){ return normSubTime(a) + " --> " + normSubTime(b); }).replace(/\./g, ",");
+    var body = lines.slice(ti + 1).join("\n");
+    if (!body.trim()) return;
+    n++;
+    out.push(n + "\n" + timing + "\n" + body);
+  });
+  if (!n) throw new Error("No WebVTT cues found. VTT cues look like: 00:00:01.000 --> 00:00:02.000");
+  return out.join("\n\n") + "\n";
+}
+function assTimeToMs(t){
+  var m = /(\d+):(\d{2}):(\d{2})\.(\d{2})/.exec(t.trim());
+  if (!m) return null;
+  return ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000 + (+m[4]) * 10;
+}
+function msToSrtTime(ms){
+  var h = Math.floor(ms / 3600000); ms -= h * 3600000;
+  var m = Math.floor(ms / 60000); ms -= m * 60000;
+  var s = Math.floor(ms / 1000); ms -= s * 1000;
+  function p(x, l){ return String(x).padStart(l, "0"); }
+  return p(h, 2) + ":" + p(m, 2) + ":" + p(s, 2) + "," + p(ms, 3);
+}
+function assToSrt(text){
+  var lines = text.replace(/\r\n?/g, "\n").split("\n");
+  var inEvents = false, fmt = null;
+  var cues = [];
+  lines.forEach(function(line){
+    if (/^\s*\[Events\]\s*$/i.test(line)) { inEvents = true; return; }
+    if (/^\s*\[/.test(line)) { inEvents = false; return; }
+    if (!inEvents) return;
+    var fm = /^\s*Format\s*:\s*(.+)$/i.exec(line);
+    if (fm) { fmt = fm[1].split(",").map(function(f){ return f.trim().toLowerCase(); }); return; }
+    var dm = /^\s*Dialogue\s*:\s*(.*)$/i.exec(line);
+    if (!dm || !fmt) return;
+    var parts = dm[1].split(",");
+    var ti = fmt.indexOf("text");
+    if (ti < 0) return;
+    var head = parts.slice(0, ti);
+    var textPart = parts.slice(ti).join(",");
+    var rec = {};
+    fmt.slice(0, ti).forEach(function(f, i){ rec[f] = head[i]; });
+    var st = assTimeToMs(rec.start || ""), en = assTimeToMs(rec.end || "");
+    if (st === null || en === null) return;
+    var body = textPart
+      .replace(/\{[^}]*\}/g, "")
+      .replace(/\\N/gi, "\n")
+      .replace(/\\h/g, " ")
+      .trim();
+    if (!body) return;
+    cues.push({ start: st, end: en, body: body });
+  });
+  if (!cues.length) throw new Error("No subtitle lines found in that ASS/SSA file.");
+  return cues.map(function(c, i){
+    return (i + 1) + "\n" + msToSrtTime(c.start) + " --> " + msToSrtTime(c.end) + "\n" + c.body;
+  }).join("\n\n") + "\n";
+}
+function convertSubtitle(file, ext, target){
+  return file.text().then(function(text){
+    var out;
+    if (ext === "srt" && target === "vtt") out = srtToVtt(text);
+    else if (ext === "vtt" && target === "srt") out = vttToSrt(text);
+    else if ((ext === "ass" || ext === "ssa") && target === "srt") out = assToSrt(text);
+    else if ((ext === "ass" || ext === "ssa") && target === "vtt") out = srtToVtt(assToSrt(text));
+    else if (ext === "srt" && target === "ass") out = srtToAss(text);
+    else if (ext === "vtt" && target === "ass") out = srtToAss(vttToSrt(text));
+    else throw new Error("That subtitle conversion is not supported.");
+    return new Blob([out], { type: target === "vtt" ? "text/vtt" : "text/plain" });
+  });
+}
+
+// ---------- xml <-> json ----------
+function xmlToJson(text){
+  var doc = new DOMParser().parseFromString(text, "text/xml");
+  var err = doc.querySelector("parsererror");
+  if (err) throw new Error("That XML could not be parsed.");
+  function conv(el){
+    var o = Object.create(null);
+    if (el.attributes && el.attributes.length) {
+      var at = Object.create(null);
+      for (var i = 0; i < el.attributes.length; i++) at[el.attributes[i].name] = el.attributes[i].value;
+      o["@attributes"] = at;
+    }
+    var kids = [];
+    for (var i2 = 0; i2 < el.childNodes.length; i2++) {
+      var n = el.childNodes[i2];
+      if (n.nodeType === 1) kids.push(n);
+      else if (n.nodeType === 3 && n.nodeValue.trim()) {
+        o["#text"] = (o["#text"] ? o["#text"] + " " : "") + n.nodeValue.trim();
+      }
+    }
+    kids.forEach(function(k){
+      var v = conv(k);
+      if (o[k.nodeName] === undefined) o[k.nodeName] = v;
+      else if (Array.isArray(o[k.nodeName])) o[k.nodeName].push(v);
+      else o[k.nodeName] = [o[k.nodeName], v];
+    });
+    return o;
+  }
+  var root = Object.create(null);
+  root[doc.documentElement.nodeName] = conv(doc.documentElement);
+  return JSON.stringify(root, null, 2);
+}
+function jsonToXml(text){
+  var data = JSON.parse(text);
+  if (data === null || typeof data !== "object") throw new Error("JSON to XML needs an object at the top level.");
+  function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function escA(s){ return esc(s).replace(/"/g, "&quot;"); }
+  function okName(n){ return /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(n); }
+  function build(name, val){
+    var tag = okName(name) ? name : "item";
+    if (val === null || val === undefined) return "<" + tag + "/>";
+    if (Array.isArray(val)) return val.map(function(v){ return build(name, v); }).join("");
+    if (typeof val === "object") {
+      var attrs = "", inner = "";
+      Object.keys(val).forEach(function(k){
+        if (k === "@attributes" && val[k] && typeof val[k] === "object") {
+          Object.keys(val[k]).forEach(function(a){
+            if (okName(a)) attrs += " " + a + "=\"" + escA(val[k][a]) + "\"";
+          });
+        } else if (k === "#text") inner += esc(val[k]);
+        else inner += build(k, val[k]);
+      });
+      return "<" + tag + attrs + ">" + inner + "</" + tag + ">";
+    }
+    return "<" + tag + ">" + esc(val) + "</" + tag + ">";
+  }
+  var keys = Object.keys(data);
+  var body = keys.length === 1 && okName(keys[0])
+    ? build(keys[0], data[keys[0]])
+    : "<root>" + keys.map(function(k){ return build(k, data[k]); }).join("") + "</root>";
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + body + "\n";
+}
+
+// ---------- yaml <-> json (js-yaml) ----------
+function convertYaml(file, ext, target){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    return file.text();
+  }).then(function(text){
+    if (target === "json") {
+      var docs = [];
+      window.jsyaml.loadAll(text, function(d){ docs.push(d); });
+      if (!docs.length) throw new Error("Empty YAML document.");
+      var val = docs.length === 1 ? docs[0] : docs;
+      return new Blob([JSON.stringify(val, null, 2) + "\n"], { type: "application/json" });
+    }
+    var data = JSON.parse(text);
+    return new Blob([window.jsyaml.dump(data)], { type: "text/yaml" });
+  });
+}
+
+// ---------- rtf ----------
+function txtToRtf(text){
+  var body = text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
+    var out = "";
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i], code = line.charCodeAt(i);
+      if (c === "\\" || c === "{" || c === "}") out += "\\" + c;
+      else if (code < 128) out += c;
+      else {
+        var s = code > 32767 ? code - 65536 : code;
+        out += "\\u" + s + "?";
+      }
+    }
+    return out;
+  }).join("\\line\n");
+  return "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Courier New;}}\\f0\\fs20\n" + body + "\n}";
+}
+function rtfToTxt(rtf){
+  var out = "";
+  var i = 0, n = rtf.length;
+  var depth = 0, skipDepth = -1;
+  var stack = [];
+  var skipGroups = { fonttbl: 1, colortbl: 1, stylesheet: 1, info: 1, pict: 1, object: 1, xmlnstbl: 1, datafield: 1, generator: 1, header: 1, footer: 1, headerl: 1, headerr: 1, headerf: 1, footerl: 1, footerr: 1, footerf: 1, footnote: 1, annotation: 1, xe: 1, tc: 1, field: 0 };
+  while (i < n) {
+    var c = rtf[i];
+    if (c === "{") {
+      stack.push(skipDepth);
+      if (rtf[i + 1] === "\\" && rtf[i + 2] === "*") { if (skipDepth < 0) skipDepth = depth; }
+      depth++; i++;
+    } else if (c === "}") {
+      depth--;
+      skipDepth = stack.length ? stack.pop() : -1;
+      i++;
+    } else if (c === "\\") {
+      var hx = /^\\'([0-9a-fA-F]{2})/.exec(rtf.slice(i, i + 4));
+      var m = hx ? null : /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i, i + 32));
+      if (hx) {
+        if (skipDepth < 0) out += String.fromCharCode(parseInt(hx[1], 16));
+        i += hx[0].length;
+      } else if (m) {
+        var word = m[1].toLowerCase(), arg = m[2] !== undefined && m[2] !== "" ? parseInt(m[2], 10) : null;
+        if (skipDepth < 0 && skipGroups[word] === 1) skipDepth = depth - 1;
+        else if (skipDepth < 0) {
+          if (word === "par" || word === "line" || word === "row") out += "\n";
+          else if (word === "tab") out += "\t";
+          else if (word === "emdash") out += "--";
+          else if (word === "endash") out += "-";
+          else if (word === "bullet") out += "- ";
+          else if (word === "u" && arg !== null) {
+            out += String.fromCharCode(arg < 0 ? arg + 65536 : arg);
+            i += m[0].length;
+            var fb = /^\\'[0-9a-fA-F]{2}/.exec(rtf.slice(i, i + 4));
+            if (fb) i += fb[0].length;
+            else if (i < n && rtf[i] !== "\\" && rtf[i] !== "{" && rtf[i] !== "}") i++;
+            continue;
+          }
+        }
+        i += m[0].length;
+      } else {
+        var sym = rtf[i + 1];
+        if (skipDepth < 0) {
+          if (sym === "{" || sym === "}" || sym === "\\") out += sym;
+          else if (sym === "~") out += " ";
+          else if (sym === "_") out += "-";
+        }
+        i += 2;
+      }
+    } else if (c === "\n" || c === "\r") i++;
+    else {
+      if (skipDepth < 0) out += c;
+      i++;
+    }
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// ---------- bmp encode ----------
+function canvasToBmp(canvas){
+  var w = canvas.width, h = canvas.height;
+  var ctx = canvas.getContext("2d");
+  var data = ctx.getImageData(0, 0, w, h).data;
+  var rowSize = Math.ceil(w * 3 / 4) * 4;
+  var imgSize = rowSize * h;
+  var out = new Uint8Array(54 + imgSize);
+  var dv = new DataView(out.buffer);
+  out[0] = 0x42; out[1] = 0x4D; // BM
+  dv.setUint32(2, out.length, true);
+  dv.setUint32(10, 54, true);
+  dv.setUint32(14, 40, true);
+  dv.setInt32(18, w, true);
+  dv.setInt32(22, h, true);
+  dv.setUint16(26, 1, true);
+  dv.setUint16(28, 24, true);
+  dv.setUint32(34, imgSize, true);
+  for (var y = 0; y < h; y++) {
+    var rowStart = 54 + (h - 1 - y) * rowSize;
+    for (var x = 0; x < w; x++) {
+      var si = (y * w + x) * 4;
+      var a = data[si + 3] / 255; // flatten transparency onto white
+      out[rowStart + x * 3]     = Math.round(data[si + 2] * a + 255 * (1 - a));
+      out[rowStart + x * 3 + 1] = Math.round(data[si + 1] * a + 255 * (1 - a));
+      out[rowStart + x * 3 + 2] = Math.round(data[si] * a + 255 * (1 - a));
+    }
+  }
+  return new Blob([out], { type: "image/bmp" });
+}
+
+// ---------- tiff decode (UTIF) ----------
+function tiffToCanvas(file){
+  return loadLib("TIFF", SRC_UTIF, function(){ return !!window.UTIF; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var ifds = window.UTIF.decode(ab);
+    if (!ifds.length) throw new Error("No image found in that TIFF file.");
+    var page = ifds[0];
+    window.UTIF.decodeImage(ab, page);
+    var rgba = window.UTIF.toRGBA8(page);
+    if (!rgba || !page.width || !page.height) throw new Error("This browser could not decode that TIFF file.");
+    var canvas = document.createElement("canvas");
+    canvas.width = page.width; canvas.height = page.height;
+    canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), page.width, page.height), 0, 0);
+    return canvas;
+  });
+}
+
+// ---------- pdf -> txt (pdf.js) ----------
+function pdfToTxt(file){
+  return loadLib("PDF", SRC_PDFJS, function(){ return !!window.pdfjsLib; }).then(function(){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = SRC_PDFJS_WORKER;
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.pdfjsLib.getDocument({ data: ab, isEvalSupported: false, enableXfa: false }).promise;
+  }).then(function(pdf){
+    var parts = [];
+    var chain = Promise.resolve();
+    var _loop = function(n){
+      chain = chain.then(function(){
+        return pdf.getPage(n).then(function(page){
+          return page.getTextContent().then(function(tc){
+            parts.push(tc.items.map(function(it){ return it.str; }).join(" ").replace(/[ \t]+/g, " ").trim());
+          });
+        });
+      });
+    };
+    for (var n = 1; n <= pdf.numPages; n++) _loop(n);
+    return chain.then(function(){
+      var text = parts.join("\n\n").trim();
+      if (!text) throw new Error("No text found. Scanned PDFs are photos of pages and have no text to extract.");
+      return new Blob([text + "\n"], { type: "text/plain" });
+    });
+  });
+}
+
+// ---------- spreadsheets (SheetJS) ----------
+function sheetToOut(file, target){
+  return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var wb = window.XLSX.read(ab, { type: "array" });
+    var name = wb.SheetNames[0];
+    if (!name) throw new Error("That workbook has no sheets.");
+    var ws = wb.Sheets[name];
+    if (target === "csv") return new Blob([window.XLSX.utils.sheet_to_csv(ws)], { type: "text/csv" });
+    if (target === "tsv") return new Blob([window.XLSX.utils.sheet_to_csv(ws, { FS: "\t" })], { type: "text/tab-separated-values" });
+    var rows = window.XLSX.utils.sheet_to_json(ws);
+    return new Blob([JSON.stringify(rows, null, 2) + "\n"], { type: "application/json" });
+  });
+}
+function tableToXlsx(file, ext, bookType){
+  bookType = bookType || "xlsx";
+  return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){
+    return file.text();
+  }).then(function(text){
+    var ws;
+    if (ext === "json") {
+      var data = JSON.parse(text);
+      if (!Array.isArray(data) || !data.length) throw new Error("JSON to XLSX needs an array of objects (a list of rows).");
+      ws = window.XLSX.utils.json_to_sheet(data);
+    } else {
+      var rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+      if (!rows.length) throw new Error("Empty table.");
+      ws = window.XLSX.utils.aoa_to_sheet(rows);
+    }
+    var wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    var out = window.XLSX.write(wb, { bookType: bookType, type: "array" });
+    return new Blob([out], { type: bookType === "ods" ? "application/vnd.oasis.opendocument.spreadsheet" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  });
+}
+
+// ---------- batch 2: archives (zip/tar/tgz), office docs (docx/odt/epub/pptx/fb2), more subtitles, more data ----------
+var SRC_JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+var SRC_PAKO = "https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js";
+
+// ---------- tar parsing (ustar + gnu longname) ----------
+function parseTar(bytes){
+  var files = [], pos = 0, longName = null;
+  function octal(arr, off, len){
+    var s = "";
+    for (var i = 0; i < len; i++) { var c = arr[off + i]; if (c === 0 || c === 32) { if (s) break; continue; } s += String.fromCharCode(c); }
+    return s ? parseInt(s, 8) : 0;
+  }
+  function str(arr, off, len){
+    var s = "";
+    for (var i = 0; i < len && arr[off + i] !== 0; i++) s += String.fromCharCode(arr[off + i]);
+    return s;
+  }
+  while (pos + 512 <= bytes.length) {
+    if (bytes[pos] === 0 && bytes[pos + 1] === 0) break; // zero block = end
+    var name = str(bytes, pos, 100);
+    var size = octal(bytes, pos + 124, 12);
+    var type = String.fromCharCode(bytes[pos + 156]);
+    var prefix = str(bytes, pos + 345, 155);
+    if (prefix) name = prefix + "/" + name;
+    var bodyStart = pos + 512;
+    if (bodyStart + size > bytes.length) throw new Error("Truncated tar archive.");
+    if (type === "L") { // GNU longname: applies to next entry
+      longName = new TextDecoder().decode(bytes.subarray(bodyStart, bodyStart + size)).replace(/\0+$/, "");
+    } else if (type === "0" || type === "\0" || type === "") {
+      files.push({ name: longName || name, data: bytes.slice(bodyStart, bodyStart + size) });
+      longName = null;
+    } else {
+      longName = null; // directories, links, pax headers: skip
+    }
+    pos = bodyStart + Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+
+// ---------- archive extraction ----------
+var ARCHIVE_MAX_FILE = 64 * 1024 * 1024;      // compressed input cap
+var ARCHIVE_MAX_TOTAL = 192 * 1024 * 1024;    // decompressed total cap
+var ARCHIVE_MAX_COUNT = 200;
+
+function extractFiles(entries){
+  var out = [], total = 0;
+  entries.sort(function(a, b){ return a.name < b.name ? -1 : 1; });
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    if (!e.name || /\/$/.test(e.name) || e.name.indexOf("__MACOSX/") === 0) continue;
+    total += e.data.length;
+    if (out.length >= ARCHIVE_MAX_COUNT) throw new Error("More than " + ARCHIVE_MAX_COUNT + " files inside; only the first " + ARCHIVE_MAX_COUNT + " would be safe to extract here.");
+    if (total > ARCHIVE_MAX_TOTAL) throw new Error("The archive unpacks to more than 192 MB; too big for an in-browser extract.");
+    var clean = e.name.split("/").map(function(p){ return p.replace(/[\\/:*?"<>|]/g, "_"); }).join("/");
+    out.push({ name: clean, blob: new Blob([e.data]) });
+  }
+  if (!out.length) throw new Error("No files found in that archive.");
+  return out;
+}
+
+function extractZip(file){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var entries = [];
+    zip.forEach(function(rel, entry){
+      if (!entry.dir) entries.push(entry);
+    });
+    return Promise.all(entries.map(function(e){
+      return e.async("uint8array").then(function(d){ return { name: e.name, data: d }; });
+    })).then(function(list){ return { multi: extractFiles(list), kind: "extract" }; });
+  });
+}
+
+function extractTar(file, gzipped){
+  var work = gzipped
+    ? loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+        try { return window.pako.ungzip(new Uint8Array(ab)); }
+        catch (e) { throw new Error("That gzip stream could not be decompressed."); }
+      })
+    : file.arrayBuffer().then(function(ab){ return new Uint8Array(ab); });
+  return work.then(function(bytes){
+    return { multi: extractFiles(parseTar(bytes)), kind: "extract" };
+  });
+}
+
+// ---------- zip creation ----------
+function bundleZip(files){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    var zip = new window.JSZip();
+    var seen = {};
+    files.forEach(function(f){
+      var name = f.name || "file";
+      if (seen[name]) {
+        var base = name.replace(/(\.[^.]*)?$/, ""), ext = (name.match(/\.[^.]*$/) || [""])[0], i = 2;
+        while (seen[base + "-" + i + ext]) i++;
+        name = base + "-" + i + ext;
+      }
+      seen[name] = true;
+      zip.file(name, f);
+    });
+    return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  });
+}
+
+// ---------- office docs -> txt (via JSZip + XML) ----------
+function xmlDoc(text){
+  var doc = new DOMParser().parseFromString(text, "text/xml");
+  if (doc.querySelector("parsererror")) throw new Error("That document's XML could not be parsed.");
+  return doc;
+}
+function tagText(el, ns, tag){
+  // collect text of descendant nodes named ns:tag (or local-name match)
+  var out = "";
+  var all = el.getElementsByTagNameNS("*", tag);
+  for (var i = 0; i < all.length; i++) out += all[i].textContent;
+  return out;
+}
+function parasOf(doc, tagNames){
+  var paras = [];
+  function walk(node){
+    if (node.nodeType !== 1) return;
+    if (tagNames.indexOf(node.localName) >= 0) {
+      var t = node.textContent.replace(/\s+/g, " ").trim();
+      if (t) paras.push(t);
+      return;
+    }
+    for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+  }
+  walk(doc.documentElement);
+  return paras;
+}
+function docxToTxt(zip){
+  var f = zip.file("word/document.xml");
+  if (!f) throw new Error("Not a Word document (word/document.xml missing).");
+  return f.async("text").then(function(text){
+    var paras = parasOf(xmlDoc(text), ["p"]);
+    if (!paras.length) throw new Error("No text found in that document.");
+    return paras.join("\n\n") + "\n";
+  });
+}
+function odtToTxt(zip){
+  var f = zip.file("content.xml");
+  if (!f) throw new Error("Not an OpenDocument text file (content.xml missing).");
+  return f.async("text").then(function(text){
+    var paras = parasOf(xmlDoc(text), ["p", "h"]);
+    if (!paras.length) throw new Error("No text found in that document.");
+    return paras.join("\n\n") + "\n";
+  });
+}
+function pptxToTxt(zip){
+  var names = Object.keys(zip.files).filter(function(n){
+    return /^ppt\/slides\/slide\d+\.xml$/.test(n);
+  }).sort(function(a, b){
+    return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10);
+  });
+  if (!names.length) throw new Error("Not a PowerPoint file (no slides found).");
+  return Promise.all(names.map(function(n){ return zip.file(n).async("text"); })).then(function(texts){
+    return texts.map(function(text, i){
+      var paras = parasOf(xmlDoc(text), ["p"]);
+      return "Slide " + (i + 1) + "\n" + paras.join("\n");
+    }).join("\n\n") + "\n";
+  });
+}
+function epubToTxt(zip){
+  var container = zip.file("META-INF/container.xml");
+  if (!container) throw new Error("Not an EPUB (container.xml missing).");
+  return container.async("text").then(function(c){
+    var cdoc = xmlDoc(c);
+    var roots = cdoc.getElementsByTagNameNS("*", "rootfile");
+    if (!roots.length) throw new Error("Not an EPUB (no rootfile).");
+    var opfPath = roots[0].getAttribute("full-path");
+    var opf = zip.file(opfPath);
+    if (!opf) throw new Error("Not an EPUB (package file missing).");
+    var base = opfPath.replace(/[^/]*$/, "");
+    return opf.async("text").then(function(o){
+      var odoc = xmlDoc(o);
+      var manifest = {};
+      var items = odoc.getElementsByTagNameNS("*", "item");
+      for (var i = 0; i < items.length; i++) manifest[items[i].getAttribute("id")] = items[i].getAttribute("href");
+      var title = "";
+      var t = odoc.getElementsByTagNameNS("*", "title");
+      if (t.length) title = t[0].textContent.trim();
+      var refs = odoc.getElementsByTagNameNS("*", "itemref");
+      var paths = [];
+      for (var r = 0; r < refs.length; r++) {
+        var href = manifest[refs[r].getAttribute("idref")];
+        if (href) paths.push(base + href);
+      }
+      if (!paths.length) throw new Error("That EPUB has no readable chapters.");
+      return Promise.all(paths.map(function(p){
+        var f = zip.file(p);
+        return f ? f.async("text") : Promise.resolve("");
+      })).then(function(chapters){
+        var body = chapters.map(function(ch){
+          try {
+            var d = new DOMParser().parseFromString(ch, "text/html");
+            return (d.body ? d.body.textContent : "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
+          } catch (e) { return ""; }
+        }).filter(function(s){ return s; }).join("\n\n");
+        if (!body) throw new Error("No readable text found in that EPUB.");
+        return (title ? title + "\n\n" : "") + body + "\n";
+      });
+    });
+  });
+}
+function officeToTxt(file, ext){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("Office documents are limited to 48 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var p = ext === "docx" ? docxToTxt(zip) : (ext === "odt" || ext === "odp") ? odtToTxt(zip) : ext === "pptx" ? pptxToTxt(zip) : epubToTxt(zip);
+    return p.then(function(txt){ return new Blob([txt], { type: "text/plain" }); });
+  }, function(){ throw new Error("That file is not a readable " + ext.toUpperCase() + " (it should be a ZIP-based document)."); });
+}
+function fb2ToTxt(file){
+  return file.text().then(function(text){
+    var doc = xmlDoc(text);
+    var title = tagText(doc, null, "book-title");
+    var paras = parasOf(doc, ["p"]);
+    if (!paras.length) throw new Error("No text found in that FB2 book.");
+    return new Blob([(title ? title + "\n\n" : "") + paras.join("\n\n") + "\n"], { type: "text/plain" });
+  });
+}
+
+// ---------- more subtitles: lrc, sbv, microdvd sub ----------
+function lrcToCues(text){
+  var cues = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^\[(\d+):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/.exec(line.trim());
+    if (!m) return;
+    var ms = (+m[1]) * 60000 + (+m[2]) * 1000 + (m[3] ? +m[3].padEnd(3, "0") : 0);
+    if (m[4]) cues.push({ start: ms, body: m[4] });
+  });
+  cues.sort(function(a, b){ return a.start - b.start; });
+  if (!cues.length) throw new Error("No timed lyrics found. LRC lines look like: [01:23.45] words");
+  cues.forEach(function(c, i){
+    c.end = i + 1 < cues.length ? cues[i + 1].start : c.start + 3000;
+  });
+  return cues;
+}
+function sbvToCues(text){
+  var cues = [];
+  subBlocks(text).forEach(function(block){
+    var lines = block.split("\n");
+    var m = /^(\d+):(\d{2}):(\d{2})\.(\d{3}),(\d+):(\d{2}):(\d{2})\.(\d{3})$/.exec(lines[0].trim());
+    if (!m) return;
+    var st = ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000 + (+m[4]);
+    var en = ((+m[5]) * 3600 + (+m[6]) * 60 + (+m[7])) * 1000 + (+m[8]);
+    var body = lines.slice(1).join("\n").trim();
+    if (body) cues.push({ start: st, end: en, body: body });
+  });
+  if (!cues.length) throw new Error("No SBV cues found. SBV cues look like: 0:01:00.000,0:01:02.000");
+  return cues;
+}
+function microdvdToCues(text){
+  var fps = 25, cues = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^\{(\d+)\}\{(\d*)\}(.*)$/.exec(line.trim());
+    if (!m) return;
+    var st = +m[1], en = m[2] ? +m[2] : st + 50;
+    if (st === 1 && /^\d+(\.\d+)?$/.test(m[3].trim())) { fps = parseFloat(m[3]); return; } // fps declaration line
+    var body = m[3].split("|").join("\n").replace(/\{[^}]*\}/g, "").trim();
+    if (body) cues.push({ start: Math.round(st / fps * 1000), end: Math.round(en / fps * 1000), body: body });
+  });
+  if (!cues.length) throw new Error("No MicroDVD cues found. They look like: {100}{150} words");
+  return cues;
+}
+function cuesToSrt(cues){
+  return cues.map(function(c, i){
+    return (i + 1) + "\n" + msToSrtTime(c.start) + " --> " + msToSrtTime(c.end) + "\n" + c.body;
+  }).join("\n\n") + "\n";
+}
+
+// ---------- more data: toml (via smol-toml), ini, jsonl, plist ----------
+var SRC_TOML = "https://cdn.jsdelivr.net/npm/smol-toml@1.3.1/+esm";
+function convertToml(file, ext, target){
+  if (!_libCache.toml) _libCache.toml = import(SRC_TOML).catch(function(){
+    delete _libCache.toml;
+    throw new Error("Could not load the TOML library. Check your connection and try again.");
+  });
+  return _libCache.toml.then(function(lib){
+    return file.text().then(function(text){
+      if (target === "json") return new Blob([JSON.stringify(lib.parse(text), null, 2) + "\n"], { type: "application/json" });
+      return new Blob([lib.stringify(JSON.parse(text))], { type: "text/plain" });
+    });
+  });
+}
+function iniToJson(text){
+  var root = Object.create(null), cur = root;
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var t = line.trim();
+    if (!t || t[0] === ";" || t[0] === "#") return;
+    var s = /^\[(.*)\]$/.exec(t);
+    if (s) { cur = root[s[1].trim()] = Object.create(null); return; }
+    var kv = /^([^=:]+)[=:](.*)$/.exec(t);
+    if (kv) cur[kv[1].trim()] = kv[2].trim();
+  });
+  return JSON.stringify(root, null, 2) + "\n";
+}
+function jsonToIni(text){
+  var data = JSON.parse(text);
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON to INI needs an object at the top level.");
+  var scalars = [], sections = [];
+  Object.keys(data).forEach(function(k){
+    var v = data[k];
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+      var sec = ["[" + k + "]"];
+      Object.keys(v).forEach(function(k2){ sec.push(k2 + "=" + (v[k2] === null ? "" : String(v[k2]))); });
+      sections.push(sec.join("\n"));
+    } else if (!Array.isArray(v)) scalars.push(k + "=" + (v === null ? "" : String(v)));
+  });
+  return scalars.concat(sections).join("\n\n") + "\n";
+}
+function jsonlToJson(text){
+  var arr = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line, i){
+    if (!line.trim()) return;
+    try { arr.push(JSON.parse(line)); }
+    catch (e) { throw new Error("Line " + (i + 1) + " is not valid JSON."); }
+  });
+  if (!arr.length) throw new Error("Empty JSONL file.");
+  return JSON.stringify(arr, null, 2) + "\n";
+}
+function jsonToJsonl(text){
+  var data = JSON.parse(text);
+  if (!Array.isArray(data)) throw new Error("JSON to JSONL needs an array at the top level.");
+  return data.map(function(d){ return JSON.stringify(d); }).join("\n") + "\n";
+}
+function plistToJson(text){
+  var doc = xmlDoc(text);
+  function val(el){
+    switch (el.localName) {
+      case "dict": {
+        var o = Object.create(null);
+        var kids = []; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 1) kids.push(el.childNodes[i]);
+        for (var k = 0; k + 1 < kids.length; k += 2) o[kids[k].textContent] = val(kids[k + 1]);
+        return o;
+      }
+      case "array": {
+        var a = []; for (var j = 0; j < el.childNodes.length; j++) if (el.childNodes[j].nodeType === 1) a.push(val(el.childNodes[j]));
+        return a;
+      }
+      case "string": case "data": case "date": return el.textContent;
+      case "integer": return parseInt(el.textContent, 10);
+      case "real": return parseFloat(el.textContent);
+      case "true": return true;
+      case "false": return false;
+      default: return el.textContent;
+    }
+  }
+  var plist = doc.getElementsByTagNameNS("*", "plist")[0];
+  if (!plist) throw new Error("Not a plist file.");
+  var first = null;
+  for (var i = 0; i < plist.childNodes.length; i++) if (plist.childNodes[i].nodeType === 1) { first = plist.childNodes[i]; break; }
+  if (!first) throw new Error("Empty plist.");
+  return JSON.stringify(val(first), null, 2) + "\n";
+}
+
+// ---------- batch 3: fonts (woff<->ttf/otf, ttc, eot), more images (qoi, pnm, tga, pcx, gif out, svgz, cur, apng, jfif) ----------
+var SRC_OMGGIF = "https://cdn.jsdelivr.net/npm/omggif@1.0.10/omggif.js";
+var FONT_MAX = 30 * 1024 * 1024;
+
+// ---------- sfnt <-> woff ----------
+function sfntFlavor(u32){
+  return u32 === 0x00010000 || u32 === 0x74727565 ? "ttf" : u32 === 0x4F54544F ? "otf" : null; // 1.0/'true' -> ttf, 'OTTO' -> otf
+}
+function woffToSfnt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x774F4646) throw new Error("Not a WOFF file."); // 'wOFF'
+  var flavor = dv.getUint32(4, false);
+  var ext = sfntFlavor(flavor);
+  if (!ext) throw new Error("Unknown font flavor in that WOFF.");
+  var numTables = dv.getUint16(12, false);
+  var tables = [];
+  for (var i = 0; i < numTables; i++) {
+    var o = 44 + i * 20;
+    var tag = dv.getUint32(o, false);
+    var off = dv.getUint32(o + 4, false);
+    var compLen = dv.getUint32(o + 8, false);
+    var origLen = dv.getUint32(o + 12, false);
+    var sum = dv.getUint32(o + 16, false);
+    var data = b.slice(off, off + compLen);
+    if (compLen !== origLen) {
+      data = window.pako.inflate(data);
+      if (data.length !== origLen) throw new Error("Corrupt WOFF table data.");
+    }
+    tables.push({ tag: tag, data: data, sum: sum });
+  }
+  return { bytes: buildSfnt(flavor, tables), ext: ext };
+}
+function buildSfnt(flavor, tables){
+  tables.sort(function(a, b){ return a.tag < b.tag ? -1 : 1; });
+  var n = tables.length;
+  var maxPow = 1, entrySelector = 0;
+  while (maxPow * 2 <= n) { maxPow *= 2; entrySelector++; }
+  var searchRange = maxPow * 16, rangeShift = n * 16 - searchRange;
+  var dirLen = 12 + n * 16;
+  var offsets = [], pos = dirLen;
+  tables.forEach(function(t){
+    pos = (pos + 3) & ~3;
+    offsets.push(pos);
+    pos += t.data.length;
+  });
+  var out = new Uint8Array(pos);
+  var dv = new DataView(out.buffer);
+  dv.setUint32(0, flavor >>> 0, false);
+  dv.setUint16(4, n, false); dv.setUint16(6, searchRange, false); dv.setUint16(8, entrySelector, false); dv.setUint16(10, rangeShift, false);
+  tables.forEach(function(t, i){
+    var o = 12 + i * 16;
+    dv.setUint32(o, t.tag, false);
+    dv.setUint32(o + 4, t.sum >>> 0, false);
+    dv.setUint32(o + 8, offsets[i], false);
+    dv.setUint32(o + 12, t.data.length, false);
+    out.set(t.data, offsets[i]);
+  });
+  return out;
+}
+function sfntToWoff(buf, forcedExt){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  var flavor = dv.getUint32(0, false);
+  if (sfntFlavor(flavor) === null) throw new Error("Not a TTF/OTF font (bad sfnt header).");
+  var n = dv.getUint16(4, false);
+  var tables = [];
+  for (var i = 0; i < n; i++) {
+    var o = 12 + i * 16;
+    tables.push({
+      tag: dv.getUint32(o, false),
+      sum: dv.getUint32(o + 4, false),
+      off: dv.getUint32(o + 8, false),
+      len: dv.getUint32(o + 12, false)
+    });
+  }
+  var packed = tables.map(function(t){
+    var raw = b.slice(t.off, t.off + t.len);
+    var comp = window.pako.deflate(raw);
+    return { tag: t.tag, sum: t.sum, raw: raw, comp: comp.length < raw.length ? comp : null };
+  });
+  var dirLen = 44 + n * 20, pos = dirLen;
+  packed.forEach(function(t){
+    pos = (pos + 3) & ~3;
+    t.woffOff = pos;
+    pos += (t.comp || t.raw).length;
+  });
+  var out = new Uint8Array(pos);
+  var odv = new DataView(out.buffer);
+  odv.setUint32(0, 0x774F4646, false);       // 'wOFF'
+  odv.setUint32(4, flavor >>> 0, false);
+  odv.setUint32(8, out.length, false);
+  odv.setUint16(12, n, false);
+  odv.setUint16(14, 0, false);
+  odv.setUint32(16, 0, false);
+  odv.setUint16(20, 1, false); odv.setUint16(22, 0, false);
+  odv.setUint32(24, 0, false); odv.setUint32(28, 0, false);
+  odv.setUint32(32, 0, false); odv.setUint32(36, 0, false); odv.setUint32(40, 0, false);
+  packed.forEach(function(t, i){
+    var o = 44 + i * 20;
+    odv.setUint32(o, t.tag, false);
+    odv.setUint32(o + 4, t.woffOff, false);
+    odv.setUint32(o + 8, (t.comp || t.raw).length, false);
+    odv.setUint32(o + 12, t.raw.length, false);
+    odv.setUint32(o + 16, t.sum >>> 0, false);
+    out.set(t.comp || t.raw, t.woffOff);
+  });
+  return new Blob([out], { type: "font/woff" });
+}
+function ttcExtract(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x74746366) throw new Error("Not a TrueType Collection."); // 'ttcf'
+  var n = dv.getUint32(8, false);
+  if (n < 1 || n > 64) throw new Error("That collection has an odd font count.");
+  var out = [];
+  for (var i = 0; i < n; i++) {
+    var off = dv.getUint32(12 + i * 4, false);
+    var flavor = dv.getUint32(off, false);
+    var ext = sfntFlavor(flavor) || "ttf";
+    var numTables = dv.getUint16(off + 4, false);
+    var tables = [];
+    for (var j = 0; j < numTables; j++) {
+      var o = off + 12 + j * 16;
+      var toff = dv.getUint32(o + 8, false), tlen = dv.getUint32(o + 12, false);
+      tables.push({ tag: dv.getUint32(o, false), sum: dv.getUint32(o + 4, false), data: b.slice(toff, toff + tlen) });
+    }
+    out.push({ name: "font-" + (i + 1) + "." + ext, blob: new Blob([buildSfnt(flavor, tables)]) });
+  }
+  return out;
+}
+function eotToSfnt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf, 0, Math.min(buf.byteLength, 82));
+  var eotSize = dv.getUint32(0, true);
+  var fontDataSize = dv.getUint32(4, true);
+  var flags = dv.getUint32(12, true);
+  if (eotSize !== buf.byteLength || fontDataSize > buf.byteLength) throw new Error("Not an EOT file (bad header sizes).");
+  if (flags & 0x00000004) throw new Error("That EOT is compressed (MicroType Express); only plain EOT fonts can be converted here.");
+  if (flags & 0x10000000) throw new Error("That EOT is XOR-obfuscated; only plain EOT fonts can be converted here.");
+  var data = b.slice(buf.byteLength - fontDataSize);
+  var dv2 = new DataView(data.buffer, data.byteOffset, 4);
+  var ext = sfntFlavor(dv2.getUint32(0, false));
+  if (!ext) throw new Error("No readable font inside that EOT.");
+  return { bytes: data, ext: ext };
+}
+var woff2Decoder13;
+function convertFont(file, ext, target){
+  if (file.size > FONT_MAX) return Promise.reject(new Error("Font files are limited to 30 MB."));
+  if (ext === "woff2") {
+    var base2 = file.name.replace(/\.[^.]+$/, "");
+    return file.arrayBuffer().then(function(ab){
+      var h = new DataView(ab);
+      if (h.byteLength < 48 || h.getUint32(0) !== 0x774f4632 || h.getUint32(8) !== ab.byteLength) throw new Error("Not a complete WOFF2 font.");
+      if (!sfntFlavor(h.getUint32(4))) throw new Error("WOFF2 collections are not supported.");
+      if (h.getUint32(16) > FONT_MAX) throw new Error("The unpacked font exceeds 30 MB.");
+      if (!woff2Decoder13) woff2Decoder13 = import("https://cdn.jsdelivr.net/npm/woff2-encoder@3.0.0-beta.1/dist/decompress.mjs").catch(function(){
+        woff2Decoder13 = null;
+        throw new Error("Could not load the WOFF2 decoder. Check your connection and try again.");
+      });
+      return woff2Decoder13.then(function(m){return m.default(new Uint8Array(ab));});
+    }).then(function(b){
+      var flavor = b.length >= 12 && sfntFlavor(new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(0));
+      if (!flavor) throw new Error("No readable font inside this WOFF2.");
+      return {multi:[{name:base2+"."+flavor,blob:new Blob([b],{type:"font/"+flavor})}],kind:"convert"};
+    });
+  }
+  var needsPako = (ext === "woff") || ((ext === "ttf" || ext === "otf") && target === "woff");
+  var ready = needsPako
+    ? loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; })
+    : Promise.resolve();
+  return ready.then(function(){ return file.arrayBuffer(); }).then(function(ab){
+    var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "woff") {
+      var r = woffToSfnt(ab);
+      return { multi: [{ name: base + "." + r.ext, blob: new Blob([r.bytes], { type: "font/" + r.ext }) }], kind: "convert" };
+    }
+    if (ext === "ttc") return { multi: ttcExtract(ab), kind: "extract" };
+    if (ext === "eot") {
+      var r2 = eotToSfnt(ab);
+      return { multi: [{ name: base + "." + r2.ext, blob: new Blob([r2.bytes], { type: "font/" + r2.ext }) }], kind: "convert" };
+    }
+    return sfntToWoff(ab);
+  });
+}
+
+// ---------- image decoders producing RGBA canvases ----------
+function rgbaCanvas(w, h, rgba){
+  var canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer ? rgba.buffer.slice(0) : rgba), w, h), 0, 0);
+  return canvas;
+}
+function decodeQoi(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  if (dv.getUint32(0, false) !== 0x716F6966) throw new Error("Not a QOI file."); // 'qoif'
+  var w = dv.getUint32(4, false), h = dv.getUint32(8, false);
+  if (!w || !h || w * h > 67108864) throw new Error("That QOI image is too large.");
+  var px = new Uint8Array(w * h * 4);
+  var index = new Uint8Array(64 * 4);
+  var r = 0, g = 0, bl = 0, a = 255, run = 0, p = 14, out = 0;
+  function emit(){ px[out++] = r; px[out++] = g; px[out++] = bl; px[out++] = a; }
+  for (var i = 0; i < w * h; i++) {
+    if (run > 0) { run--; emit(); continue; }
+    var b1 = b[p++];
+    if (b1 === 0xFE) { r = b[p++]; g = b[p++]; bl = b[p++]; }
+    else if (b1 === 0xFF) { r = b[p++]; g = b[p++]; bl = b[p++]; a = b[p++]; }
+    else if ((b1 & 0xC0) === 0x00) { var ix = b1 * 4; r = index[ix]; g = index[ix + 1]; bl = index[ix + 2]; a = index[ix + 3]; emit(); continue; }
+    else if ((b1 & 0xC0) === 0x40) {
+      r = (r + ((b1 >> 4 & 3) - 2)) & 255; g = (g + ((b1 >> 2 & 3) - 2)) & 255; bl = (bl + ((b1 & 3) - 2)) & 255;
+    } else if ((b1 & 0xC0) === 0x80) {
+      var b2 = b[p++];
+      var dg = (b1 & 0x3F) - 32;
+      g = (g + dg) & 255;
+      r = (r + dg + ((b2 >> 4) - 8)) & 255;
+      bl = (bl + dg + ((b2 & 15) - 8)) & 255;
+    } else { run = b1 & 0x3F; emit(); continue; }
+    var ii = (r * 3 + g * 5 + bl * 7 + a * 11) % 64 * 4;
+    index[ii] = r; index[ii + 1] = g; index[ii + 2] = bl; index[ii + 3] = a;
+    emit();
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodePnm(buf){
+  var b = new Uint8Array(buf);
+  var p = 0;
+  function tok(){
+    while (p < b.length) {
+      var c = b[p];
+      if (c === 35) { while (p < b.length && b[p] !== 10) p++; }
+      else if (c === 32 || c === 9 || c === 13 || c === 10) p++;
+      else break;
+    }
+    var s = "";
+    while (p < b.length && b[p] > 32 && b[p] !== 35) s += String.fromCharCode(b[p++]);
+    return s;
+  }
+  var magic = String.fromCharCode(b[0], b[1]);
+  if (!/^P[1-6]$/.test(magic)) throw new Error("Not a PNM file (P1-P6).");
+  p = 2;
+  var w = parseInt(tok(), 10), h = parseInt(tok(), 10);
+  if (!w || !h || w * h > 67108864) throw new Error("That image is too large.");
+  var maxval = magic === "P1" || magic === "P4" ? 1 : parseInt(tok(), 10);
+  if (!maxval) throw new Error("Bad PNM header.");
+  p++; // single whitespace after header
+  var px = new Uint8Array(w * h * 4);
+  var o = 0;
+  function put(r, g, bl){ px[o++] = r; px[o++] = g; px[o++] = bl; px[o++] = 255; }
+  function scale(v){ return Math.round(v * 255 / maxval); }
+  if (magic === "P6") {
+    var step = maxval > 255 ? 2 : 1;
+    for (var i = 0; i < w * h; i++) {
+      if (step === 2) put(scale((b[p] << 8) | b[p + 1]), scale((b[p + 2] << 8) | b[p + 3]), scale((b[p + 4] << 8) | b[p + 5])), p += 6;
+      else put(scale(b[p]), scale(b[p + 1]), scale(b[p + 2])), p += 3;
+    }
+  } else if (magic === "P5") {
+    var st5 = maxval > 255 ? 2 : 1;
+    for (var i5 = 0; i5 < w * h; i5++) {
+      var v = st5 === 2 ? scale((b[p] << 8) | b[p + 1]) : scale(b[p]);
+      p += st5; put(v, v, v);
+    }
+  } else if (magic === "P4") {
+    var rowBytes = Math.ceil(w / 8);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var bit = (b[p + y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1;
+      put(bit ? 0 : 255, bit ? 0 : 255, bit ? 0 : 255);
+    }
+  } else { // P1/P2/P3 ascii
+    for (var ia = 0; ia < w * h; ia++) {
+      if (magic === "P3") put(scale(+tok()), scale(+tok()), scale(+tok()));
+      else if (magic === "P2") { var v2 = scale(+tok()); put(v2, v2, v2); }
+      else { var bit2 = +tok(); put(bit2 ? 0 : 255, bit2 ? 0 : 255, bit2 ? 0 : 255); }
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodeTga(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  var idLen = b[0], cmap = b[1], type = b[2];
+  if (cmap !== 0 || (type !== 2 && type !== 3 && type !== 10 && type !== 11)) throw new Error("Only uncompressed or RLE true-color/grayscale TGA is supported.");
+  var w = dv.getUint16(12, true), h = dv.getUint16(14, true), depth = b[16], desc = b[17];
+  if (!w || !h || w * h > 67108864) throw new Error("That TGA is too large.");
+  var bpp = depth / 8;
+  if (bpp !== 3 && bpp !== 4 && bpp !== 1 && bpp !== 2) throw new Error("Unsupported TGA pixel depth: " + depth + ".");
+  var p = 18 + idLen;
+  var px = new Uint8Array(w * h * 4);
+  var topDown = !(desc & 0x20);
+  function pos(i){
+    var x = i % w, y = Math.floor(i / w);
+    var row = topDown ? h - 1 - y : y;
+    return (row * w + x) * 4;
+  }
+  function readPix(){
+    var o;
+    if (bpp === 1) { var v = b[p++]; o = [v, v, v, 255]; }
+    else if (bpp === 2) { var c = b[p] | (b[p + 1] << 8); p += 2; o = [((c >> 10) & 31) * 8, ((c >> 5) & 31) * 8, (c & 31) * 8, (c & 0x8000) ? 255 : 0]; }
+    else if (bpp === 3) { o = [b[p + 2], b[p + 1], b[p], 255]; p += 3; }
+    else { o = [b[p + 2], b[p + 1], b[p], b[p + 3]]; p += 4; }
+    return o;
+  }
+  var total = w * h, i = 0;
+  while (i < total) {
+    var c;
+    if (type === 10 || type === 11) {
+      var header = b[p++], count = (header & 0x7F) + 1;
+      if (header & 0x80) {
+        c = readPix();
+        for (var k = 0; k < count; k++) { var o2 = pos(i++); px[o2] = c[0]; px[o2 + 1] = c[1]; px[o2 + 2] = c[2]; px[o2 + 3] = c[3]; }
+      } else {
+        for (var k2 = 0; k2 < count; k2++) { c = readPix(); var o3 = pos(i++); px[o3] = c[0]; px[o3 + 1] = c[1]; px[o3 + 2] = c[2]; px[o3 + 3] = c[3]; }
+      }
+    } else {
+      c = readPix();
+      var o4 = pos(i++);
+      px[o4] = c[0]; px[o4 + 1] = c[1]; px[o4 + 2] = c[2]; px[o4 + 3] = c[3];
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+function decodePcx(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf);
+  if (b[0] !== 0x0A) throw new Error("Not a PCX file.");
+  var xmin = dv.getUint16(4, true), ymin = dv.getUint16(6, true), xmax = dv.getUint16(8, true), ymax = dv.getUint16(10, true);
+  var w = xmax - xmin + 1, h = ymax - ymin + 1;
+  var bpp = b[3], planes = b[65], bytesPerLine = dv.getUint16(66, true);
+  if (!w || !h || w * h > 67108864) throw new Error("That PCX is too large.");
+  if (bpp !== 8) throw new Error("Only 8-bit PCX files are supported.");
+  if (planes !== 1 && planes !== 3) throw new Error("Only 1- and 3-plane PCX files are supported.");
+  var p = 128;
+  var raw = new Uint8Array(planes * bytesPerLine * h);
+  var o = 0;
+  while (o < raw.length && p < b.length) {
+    var c = b[p++];
+    if ((c & 0xC0) === 0xC0) {
+      var count = c & 0x3F, v = b[p++];
+      for (var k = 0; k < count && o < raw.length; k++) raw[o++] = v;
+    } else raw[o++] = c;
+  }
+  var px = new Uint8Array(w * h * 4);
+  var palette = null;
+  if (planes === 1) {
+    var palOff = b.length - 769;
+    if (palOff >= 0 && b[palOff] === 12) palette = b.subarray(palOff + 1);
+    else {
+      palette = new Uint8Array(768);
+      for (var g = 0; g < 256; g++) palette[g * 3] = palette[g * 3 + 1] = palette[g * 3 + 2] = g;
+    }
+  }
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var oo = (y * w + x) * 4;
+    if (planes === 3) {
+      var base = y * 3 * bytesPerLine + x;
+      px[oo] = raw[base]; px[oo + 1] = raw[base + bytesPerLine]; px[oo + 2] = raw[base + 2 * bytesPerLine]; px[oo + 3] = 255;
+    } else {
+      var idx = raw[y * bytesPerLine + x] * 3;
+      px[oo] = palette[idx]; px[oo + 1] = palette[idx + 1]; px[oo + 2] = palette[idx + 2]; px[oo + 3] = 255;
+    }
+  }
+  return rgbaCanvas(w, h, px);
+}
+// ---------- gif output (omggif) ----------
+function canvasToGif(canvas){
+  return loadLib("GIF", SRC_OMGGIF, function(){ return !!(window.omggif || window.GifWriter); }).then(function(){
+    var lib = window.omggif || window;
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width, h = canvas.height;
+    var data = ctx.getImageData(0, 0, w, h).data;
+    // simple popularity palette over 15-bit color bins
+    var bins = Object.create(null);
+    for (var i = 0; i < data.length; i += 4) {
+      var key = (data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | (data[i + 2] >> 3);
+      bins[key] = (bins[key] || 0) + 1;
+    }
+    var keys = Object.keys(bins).sort(function(a, b){ return bins[b] - bins[a]; }).slice(0, 256);
+    if (!keys.length) keys.push("0");
+    var pow2 = 2; while (pow2 < keys.length && pow2 < 256) pow2 *= 2; // GifWriter needs a power-of-2 palette
+    keys = keys.slice(0, pow2);
+    while (keys.length < pow2) keys.push(keys[0]);
+    var palette = keys.map(function(k){ k = +k; return ((k >> 10) & 31) << 3 | ((k >> 5) & 31) << 11 | (k & 31) << 19; });
+    var map = Object.create(null);
+    keys.forEach(function(k, idx){ map[k] = idx; });
+    function nearest(r, g, bl){
+      var key = (r >> 3) << 10 | (g >> 3) << 5 | (bl >> 3);
+      if (map[key] !== undefined) return map[key];
+      var best = 0, bestD = 1e9;
+      for (var p = 0; p < keys.length; p++) {
+        var k = +keys[p];
+        var dr = r - (((k >> 10) & 31) << 3), dg = g - (((k >> 5) & 31) << 3), db = bl - ((k & 31) << 3);
+        var d = dr * dr + dg * dg + db * db;
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      return best;
+    }
+    var indexed = new Uint8Array(w * h);
+    for (var p2 = 0, j = 0; j < data.length; j += 4) {
+      if (data[j + 3] < 128) { indexed[p2++] = 0; continue; } // transparency -> palette slot 0
+      indexed[p2++] = nearest(data[j], data[j + 1], data[j + 2]);
+    }
+    var buf = new Uint8Array(w * h * 2 + 2048);
+    var gw = new lib.GifWriter(buf, w, h, { palette: palette });
+    gw.addFrame(0, 0, w, h, indexed, { transparent: 0, delay: 0 });
+    return new Blob([buf.slice(0, gw.end())], { type: "image/gif" });
+  });
+}
+
+// ---------- batch 4: audio/video conversion via ffmpeg.wasm (lazy, single-thread core, main thread) ----------
+var SRC_FFCORE_JS = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js";
+var SRC_FFCORE_WASM = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm";
+var FF_MAX = 25 * 1024 * 1024;
+
+var AUDIO_FF_IN = ["aiff","aif","amr","ape","au","caf","mp2","m4b","ac3","dts","voc","wv","mka","opus","spx"];
+var AUDIO_ARCHIVE19 = ["w64","mpc","tak","8svx"];
+var VIDEO_FF_IN = ["mp4","mov","mkv","avi","webm","flv","wmv","m4v","3gp","mpg","mpeg","vob","ogv","ts","mts","m2ts"];
+
+var _ffcore = null, _ffLoading = null;
+function ffmpegReady(onStatus){
+  if (_ffcore) return Promise.resolve(_ffcore);
+  if (_ffLoading) return _ffLoading;
+  if (onStatus) onStatus("Loading the audio/video engine (one-time, about 30 MB)\u2026");
+  _ffLoading = Promise.all([
+    fetch(SRC_FFCORE_JS).then(function(r){ if (!r.ok) throw new Error("bad core"); return r.text(); }),
+    fetch(SRC_FFCORE_WASM).then(function(r){ if (!r.ok) throw new Error("bad wasm"); return r.arrayBuffer(); })
+  ]).then(function(parts){
+    return new Promise(function(res, rej){
+      var s = document.createElement("script");
+      s.src = URL.createObjectURL(new Blob([parts[0]], { type: "text/javascript" }));
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    }).then(function(){
+      return window.createFFmpegCore({ wasmBinary: new Uint8Array(parts[1]) });
+    });
+  }).then(function(core){
+    return (_ffcore = core);
+  }).catch(function(e){
+    _ffLoading = null;
+    throw new Error("Could not load the audio/video engine. Check your connection and try again.");
+  });
+  return _ffLoading;
+}
+
+var ffQueue19=Promise.resolve();
+function ffmpegConvert(file, target, inExt, onStatus){
+  var job=ffQueue19.then(function(){return ffmpegConvertInner19(file,target,inExt,onStatus);});
+  ffQueue19=job.then(function(){},function(){});return job;
+}
+function ffmpegConvertInner19(file, target, inExt, onStatus){
+  if (file.size > FF_MAX) return Promise.reject(new Error("Audio and video files are limited to 25 MB for on-device conversion."));
+  return ffmpegReady(onStatus).then(function(core){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var core = _ffcore;
+    var inName = "input." + inExt;
+    var outName = "output." + target;
+    try { core.FS.unlink(outName); } catch (e) {}
+    core.FS.writeFile(inName, new Uint8Array(ab));
+    if (onStatus) onStatus("Converting on this device. The page may pause while it works\u2026");
+    // Let the status paint before the engine blocks the tab.
+    return new Promise(function(r){ setTimeout(r, 80); }).then(function(){
+      var args;
+      if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
+      else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
+      else if (target === "opus") args = ["-i", inName, "-vn", "-codec:a", "libopus", "-b:a", "160k", outName];
+      else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
+      else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
+      else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
+      else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
+      var code, data=null;
+      try {
+        code = core.exec.apply(core,args);
+        if (code===0) data=core.FS.readFile(outName);
+      } catch (e) {
+        _ffcore=null;_ffLoading=null;
+        throw new Error("The audio/video engine stopped while reading this file. Try another output format.");
+      } finally {
+        try {core.FS.unlink(inName);} catch (e) {}
+        try {core.FS.unlink(outName);} catch (e) {}
+        try {core.reset();} catch (e) {_ffcore=null;_ffLoading=null;}
+      }
+      if (code !== 0 || !data || !data.length) throw new Error("That file could not be converted (the engine rejected it).");
+      var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
+      return new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)], { type: mimes[target] || "application/octet-stream" });
+    });
+  });
+}
+
+// routes: which conversions go through ffmpeg
+function ffTargetsFor(ext){
+  if (AUDIO_ARCHIVE19.includes(ext)) return ext === "tak" ? ["wav","ogg"] : ["mp3","wav","ogg"];
+  if (AUDIO_FF_IN.indexOf(ext) >= 0) return ["mp3","wav","ogg","opus"];
+  if (VIDEO_FF_IN.indexOf(ext) >= 0) {
+    var t = ["mp3","gif","mp4","webm"];
+    return t.filter(function(o){ return o !== ext; });
+  }
+  return [];
+}
+
+// ---------- batch 5: xps, ods, vcf, ics, docx output, 3mf/dae/glb/gltf meshes ----------
+var SRC_DOCX = "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js";
+
+// ---------- xps -> txt (zip of XAML pages) ----------
+function xpsToTxt(file){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("XPS files are limited to 48 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var names = Object.keys(zip.files).filter(function(n){
+      return /\.fpage$/i.test(n);
+    }).sort();
+    if (!names.length) throw new Error("Not an XPS document (no pages found).");
+    return Promise.all(names.map(function(n){ return zip.file(n).async("text"); })).then(function(pages){
+      var text = pages.map(function(p){
+        var out = [];
+        var re = /UnicodeString="([^"]*)"/g, m;
+        while ((m = re.exec(p))) out.push(m[1]);
+        return out.join(" ").replace(/\s+/g, " ").trim();
+      }).filter(function(s){ return s; }).join("\n\n");
+      if (!text) throw new Error("No text found in that XPS file.");
+      return new Blob([text + "\n"], { type: "text/plain" });
+    });
+  }, function(){ throw new Error("That file is not a readable XPS (it should be a ZIP-based document)."); });
+}
+
+// ---------- vcf / ics -> csv ----------
+function csvLine(vals){
+  return vals.map(function(v){
+    v = v === null || v === undefined ? "" : String(v);
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }).join(",");
+}
+function unfoldIcals(text){ // iCalendar/vCard line folding: continuation lines start with space/tab
+  return text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "");
+}
+function vcardProp(card, name){
+  var re = new RegExp("^" + name + "(?:;[^:]*)?:(.*)$", "mi");
+  var m = re.exec(card);
+  return m ? m[1].trim() : "";
+}
+function vcfToCsv(text){
+  var cards = unfoldIcals(text).split(/BEGIN:VCARD/i).slice(1);
+  if (!cards.length) throw new Error("No contacts found in that vCard file.");
+  var rows = [["name","first","last","phone","email","org","title"].join(",")];
+  cards.forEach(function(c){
+    var fn = vcardProp(c, "FN");
+    var n = vcardProp(c, "N").split(";");
+    var tel = vcardProp(c, "TEL");
+    var email = vcardProp(c, "EMAIL");
+    rows.push(csvLine([fn, n[1] || "", n[0] || "", tel, email, vcardProp(c, "ORG"), vcardProp(c, "TITLE")]));
+  });
+  return new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+function icsToCsv(text){
+  var events = unfoldIcals(text).split(/BEGIN:VEVENT/i).slice(1);
+  if (!events.length) throw new Error("No events found in that calendar file.");
+  function dt(v){ // 20261214T170000Z -> 2026-12-14 17:00 UTC
+    var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/.exec(v);
+    return m ? m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5] : v;
+  }
+  var rows = [["summary","start","end","location","description"].join(",")];
+  events.forEach(function(e){
+    rows.push(csvLine([
+      vcardProp(e, "SUMMARY"), dt(vcardProp(e, "DTSTART")), dt(vcardProp(e, "DTEND")),
+      vcardProp(e, "LOCATION"), vcardProp(e, "DESCRIPTION").replace(/\\n/gi, " ").replace(/\\,/g, ",")
+    ]));
+  });
+  return new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
+// ---------- docx output (docx.js) ----------
+function makeDocx(paragraphs){
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    var d = window.docx;
+    var doc = new d.Document({
+      sections: [{ properties: {}, children: paragraphs }]
+    });
+    return d.Packer.toBlob(doc);
+  });
+}
+function txtToDocx(text){
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    var d = window.docx;
+    return makeDocx(text.replace(/\r\n?/g, "\n").split("\n").map(function(line){
+      return new d.Paragraph({ text: line });
+    }));
+  });
+}
+function mdToDocx(text){
+  var d;
+  return loadLib("DOCX", SRC_DOCX, function(){ return !!window.docx; }).then(function(){
+    d = window.docx;
+    var paras = [];
+    text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (h) {
+        var level = d.HeadingLevel["HEADING_" + h[1].length];
+        paras.push(new d.Paragraph({ text: h[2].replace(/[*`]/g, ""), heading: level }));
+      } else if (/^\s*[-*+]\s+/.test(line)) {
+        paras.push(new d.Paragraph({ text: line.replace(/^\s*[-*+]\s+/, "").replace(/[*`]/g, ""), bullet: { level: 0 } }));
+      } else if (/^\s*\d+\.\s+/.test(line)) {
+        paras.push(new d.Paragraph({ text: line.replace(/^\s*\d+\.\s+/, "").replace(/[*`]/g, "") }));
+      } else {
+        paras.push(new d.Paragraph({ text: line.replace(/(\*\*|__)(.*?)\1/g, "$2").replace(/`/g, "") }));
+      }
+    });
+    var doc = new d.Document({ sections: [{ properties: {}, children: paras }] });
+    return d.Packer.toBlob(doc);
+  });
+}
+
+// ---------- 3mf -> mesh (zip of XML) ----------
+function threeMfToMesh(file){
+  if (file.size > 24 * 1024 * 1024) return Promise.reject(new Error("Mesh files are limited to 24 MB."));
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var names = Object.keys(zip.files).filter(function(n){ return /\.model$/i.test(n); });
+    if (!names.length) throw new Error("Not a 3MF file (no model found).");
+    return zip.file(names[0]).async("text");
+  }).then(function(text){
+    var doc = xmlDoc(text);
+    var verts = [];
+    var vEls = doc.getElementsByTagNameNS("*", "vertex");
+    for (var i = 0; i < vEls.length; i++) {
+      verts.push(parseFloat(vEls[i].getAttribute("x")), parseFloat(vEls[i].getAttribute("y")), parseFloat(vEls[i].getAttribute("z")));
+    }
+    var out = [];
+    var tEls = doc.getElementsByTagNameNS("*", "triangle");
+    for (var t = 0; t < tEls.length; t++) {
+      [1, 2, 3].forEach(function(k){
+        var idx = parseInt(tEls[t].getAttribute("v" + k), 10) * 3;
+        out.push(verts[idx], verts[idx + 1], verts[idx + 2]);
+      });
+    }
+    if (!out.length) throw new Error("No triangles found in that 3MF file.");
+    return { pos: new Float32Array(out) };
+  });
+}
+
+// ---------- dae (COLLADA) -> mesh ----------
+function daeToMesh(text){
+  var doc = xmlDoc(text);
+  var srcs = {};
+  var fa = doc.getElementsByTagNameNS("*", "float_array");
+  for (var i = 0; i < fa.length; i++) {
+    var id = fa[i].getAttribute("id");
+    if (id) srcs["#" + id] = fa[i].textContent.trim().split(/\s+/).map(parseFloat);
+  }
+  var sEls = doc.getElementsByTagNameNS("*", "source");
+  for (var s = 0; s < sEls.length; s++) {
+    var sid = sEls[s].getAttribute("id");
+    var inner = sEls[s].getElementsByTagNameNS("*", "float_array")[0];
+    if (sid && inner) srcs["#" + sid] = inner.textContent.trim().split(/\s+/).map(parseFloat);
+  }
+  function floatSource(verticesEl){
+    var inputs = verticesEl.getElementsByTagNameNS("*", "input");
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].getAttribute("semantic") === "POSITION") {
+        var arr = srcs[inputs[i].getAttribute("source")];
+        if (!arr) throw new Error("Bad COLLADA reference.");
+        return arr;
+      }
+    }
+    throw new Error("No POSITION source in COLLADA file.");
+  }
+  var out = [];
+  var tris = doc.getElementsByTagNameNS("*", "triangles");
+  for (var t = 0; t < tris.length; t++) {
+    var verts = null, vOff = 0, maxOff = 1;
+    var inputs = tris[t].getElementsByTagNameNS("*", "input");
+    for (var k = 0; k < inputs.length; k++) {
+      var off = parseInt(inputs[k].getAttribute("offset") || "0", 10);
+      if (inputs[k].getAttribute("semantic") === "VERTEX") { vOff = off; }
+      maxOff = Math.max(maxOff, off + 1);
+    }
+    var vEls = tris[t].getElementsByTagNameNS("*", "vertices");
+    // resolve VERTEX semantic through the referenced <vertices> element
+    var vref = null;
+    for (var k2 = 0; k2 < inputs.length; k2++) {
+      if (inputs[k2].getAttribute("semantic") === "VERTEX") vref = inputs[k2].getAttribute("source");
+    }
+    if (vref) {
+      var vEl = doc.getElementById(vref.slice(1));
+      if (vEl) verts = floatSource(vEl);
+    }
+    if (!verts) continue;
+    var p = tris[t].getElementsByTagNameNS("*", "p")[0];
+    if (!p) continue;
+    var idx = p.textContent.trim().split(/\s+/).map(Number);
+    var count = parseInt(tris[t].getAttribute("count"), 10);
+    for (var tri = 0; tri < count; tri++) {
+      for (var v = 0; v < 3; v++) {
+        var vi = idx[(tri * 3 + v) * maxOff + vOff] * 3;
+        out.push(verts[vi], verts[vi + 1], verts[vi + 2]);
+      }
+    }
+  }
+  if (!out.length) throw new Error("No triangles found in that COLLADA file (only plain <triangles> meshes are supported).");
+  return { pos: new Float32Array(out) };
+}
+
+// ---------- glb/gltf -> mesh ----------
+var GLTF_COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+var GLTF_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+function gltfAccessors(json, bin){
+  return function(ai){
+    var acc = json.accessors[ai];
+    var bv = json.bufferViews[acc.bufferView];
+    var T = GLTF_COMP[acc.componentType];
+    if (!T) throw new Error("Unsupported glTF accessor type.");
+    var byteOffset = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    var count = acc.count * GLTF_SIZE[acc.type];
+    return new T(bin.slice(byteOffset, byteOffset + count * T.BYTES_PER_ELEMENT));
+  };
+}
+function gltfMeshFromJson(json, bin){
+  if (!json.meshes || !json.meshes.length) throw new Error("No meshes in that glTF file.");
+  var read = gltfAccessors(json, bin);
+  var out = [];
+  // node world transforms (matrix or TRS), default identity
+  function matIdentity(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
+  function matMul(a, b){
+    var r = new Array(16);
+    for (var c = 0; c < 4; c++) for (var row = 0; row < 4; row++) {
+      r[c*4+row] = a[row]*b[c*4] + a[4+row]*b[c*4+1] + a[8+row]*b[c*4+2] + a[12+row]*b[c*4+3];
+    }
+    return r;
+  }
+  function trsToMat(n){
+    if (n.matrix) return n.matrix;
+    var t = n.translation || [0,0,0], q = n.rotation || [0,0,0,1], s = n.scale || [1,1,1];
+    var x=q[0], y=q[1], z=q[2], w=q[3];
+    return [
+      (1-2*(y*y+z*z))*s[0], (2*(x*y+z*w))*s[0], (2*(x*z-y*w))*s[0], 0,
+      (2*(x*y-z*w))*s[1], (1-2*(x*x+z*z))*s[1], (2*(y*z+x*w))*s[1], 0,
+      (2*(x*z+y*w))*s[2], (2*(y*z-x*w))*s[2], (1-2*(x*x+y*y))*s[2], 0,
+      t[0], t[1], t[2], 1
+    ];
+  }
+  function applyMat(m, x, y, z){
+    return [m[0]*x + m[4]*y + m[8]*z + m[12], m[1]*x + m[5]*y + m[9]*z + m[13], m[2]*x + m[6]*y + m[10]*z + m[14]];
+  }
+  function emitMesh(mi, world){
+    json.meshes[mi].primitives.forEach(function(prim){
+      if (prim.mode !== undefined && prim.mode !== 4) return; // triangles only
+      var pos = read(prim.attributes.POSITION);
+      if (!pos) return;
+      var idx = prim.indices !== undefined ? read(prim.indices) : null;
+      var n = idx ? idx.length : pos.length / 3;
+      for (var i = 0; i < n; i++) {
+        var vi = idx ? idx[i] : i;
+        var p = applyMat(world, pos[vi*3], pos[vi*3+1], pos[vi*3+2]);
+        out.push(p[0], p[1], p[2]);
+      }
+    });
+  }
+  function walk(ni, parent){
+    var n = json.nodes[ni];
+    var world = matMul(parent, trsToMat(n));
+    if (n.mesh !== undefined) emitMesh(n.mesh, world);
+    (n.children || []).forEach(function(c){ walk(c, world); });
+  }
+  var scenes = json.scenes || [];
+  var sceneIdx = json.scene || 0;
+  var roots = scenes[sceneIdx] ? scenes[sceneIdx].nodes : [];
+  if (!roots.length && json.nodes) roots = json.nodes.map(function(n, i){ return i; });
+  if (!roots.length) {
+    // No scene graph: emit every mesh untransformed.
+    json.meshes.forEach(function(m, mi){ emitMesh(mi, matIdentity()); });
+  } else {
+    roots.forEach(function(r){ walk(r, matIdentity()); });
+  }
+  if (!out.length) throw new Error("No triangle geometry found in that glTF file.");
+  return { pos: new Float32Array(out) };
+}
+function glbToMesh(buf){
+  var dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error("Not a GLB file."); // 'glTF'
+  var jsonLen = dv.getUint32(12, true);
+  if (dv.getUint32(16, true) !== 0x4E4F534A) throw new Error("Bad GLB (no JSON chunk)."); // 'JSON'
+  var json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+  var binStart = 20 + jsonLen;
+  var bin = new ArrayBuffer(0);
+  if (binStart + 8 <= buf.byteLength) {
+    var binLen = dv.getUint32(binStart, true);
+    if (dv.getUint32(binStart + 4, true) === 0x004E4942) { // 'BIN\0'
+      bin = buf.slice(binStart + 8, binStart + 8 + binLen);
+    }
+  }
+  return gltfMeshFromJson(json, bin);
+}
+function gltfToMesh(text){
+  var json = JSON.parse(text);
+  var bin = new ArrayBuffer(0);
+  var uri = json.buffers && json.buffers[0] && json.buffers[0].uri;
+  if (uri) {
+    var m = /^data:.*?;base64,(.*)$/.exec(uri);
+    if (!m) throw new Error("glTF with external .bin files is not supported; use a GLB or embed the buffer.");
+    var raw = atob(m[1]);
+    var u = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+    bin = u.buffer;
+  }
+  return gltfMeshFromJson(json, bin);
+}
+
+// ---------- batch 6: sqlite, 7z-family archives, psd, ipynb, tex, bib/ris ----------
+var SRC_SQLJS = "https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/sql-wasm.js";
+var SRC_SQLJS_WASM = "https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/sql-wasm.wasm";
+var SRC_7Z = "https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.umd.js";
+var SRC_7Z_WASM = "https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm";
+var SRC_AGPSD = "https://cdn.jsdelivr.net/npm/ag-psd@27.0.0/dist/bundle.js";
+
+// generic main-thread emscripten loader (proven pattern from the ffmpeg engine)
+function emscriptenLoad(cacheKey, jsUrl, wasmUrl, globalName, onStatus, label){
+  if (_libCache[cacheKey]) return _libCache[cacheKey];
+  if (onStatus) onStatus("Loading the " + label + " engine (one-time download)…");
+  _libCache[cacheKey] = Promise.all([
+    fetch(jsUrl).then(function(r){ if (!r.ok) throw new Error("bad js"); return r.text(); }),
+    fetch(wasmUrl).then(function(r){ if (!r.ok) throw new Error("bad wasm"); return r.arrayBuffer(); })
+  ]).then(function(parts){
+    return new Promise(function(res, rej){
+      var s = document.createElement("script");
+      s.src = URL.createObjectURL(new Blob([parts[0]], { type: "text/javascript" }));
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    }).then(function(){
+      return window[globalName]({ wasmBinary: new Uint8Array(parts[1]) });
+    });
+  }).catch(function(e){
+    delete _libCache[cacheKey];
+    throw new Error("Could not load the " + label + " engine. Check your connection and try again.");
+  });
+  return _libCache[cacheKey];
+}
+
+// ---------- sqlite -> csv (one file per table) / json ----------
+function sqliteConvert(file, target, onStatus){
+  if (file.size > 48 * 1024 * 1024) return Promise.reject(new Error("Database files are limited to 48 MB."));
+  return emscriptenLoad("sqljs", SRC_SQLJS, SRC_SQLJS_WASM, "initSqlJs", onStatus, "database")
+    .then(function(SQL){ return file.arrayBuffer().then(function(ab){ return new SQL.Database(new Uint8Array(ab)); }); })
+    .then(function(db){
+      try {
+        var tables = [];
+        var res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        if (res.length) res[0].values.forEach(function(r){ tables.push(r[0]); });
+        if (!tables.length) throw new Error("No tables found in that database.");
+        if (target === "json") {
+          var out = Object.create(null);
+          tables.forEach(function(t){
+            var r = db.exec('SELECT * FROM "' + t.replace(/"/g, '""') + '"');
+            out[t] = r.length ? r[0].values.map(function(row){
+              var o = Object.create(null);
+              r[0].columns.forEach(function(c, i){ o[c] = row[i]; });
+              return o;
+            }) : [];
+          });
+          return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+        }
+        var multi = tables.map(function(t){
+          var r = db.exec('SELECT * FROM "' + t.replace(/"/g, '""') + '"');
+          var lines = [];
+          if (r.length) {
+            lines.push(r[0].columns.map(function(c){ return csvEsc(c); }).join(","));
+            r[0].values.forEach(function(row){
+              lines.push(row.map(function(v){ return csvEsc(v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v)); }).join(","));
+            });
+          }
+          return { name: t.replace(/[\\/:*?"<>|]/g, "_") + ".csv", blob: new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" }) };
+        });
+        return { multi: multi, kind: "convert" };
+      } finally { db.close(); }
+    });
+}
+function csvEsc(s){
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+// ---------- 7z family extraction ----------
+var SEVENZ_IN = ["7z","rar","tar.bz2","tbz2","tbz","tar.xz","txz","cab","iso","gz","bz2","xz","lzma","z"];
+var _sevenZSeq = 0;
+function sevenZConvert(file, onStatus){
+  if (file.size > 64 * 1024 * 1024) return Promise.reject(new Error("Archives are limited to 64 MB."));
+  return emscriptenLoad("sevenz", SRC_7Z, SRC_7Z_WASM, "SevenZip", onStatus, "archive")
+    .then(function(sz){ return file.arrayBuffer().then(function(ab){ return { sz: sz, ab: ab }; }); })
+    .then(function(ctx){
+      var sz = ctx.sz;
+      var seq = ++_sevenZSeq;
+      if (onStatus) onStatus("Extracting on this device…");
+      function collect(dir, prefix, entries){
+        sz.FS.readdir(dir).forEach(function(name){
+          if (name === "." || name === "..") return;
+          var path = dir + "/" + name;
+          var st = sz.FS.stat(path);
+          if (sz.FS.isDir(st.mode)) collect(path, prefix + name + "/", entries);
+          else entries.push({ name: prefix + name, data: sz.FS.readFile(path), path: path });
+        });
+      }
+      function cleanup(entries){
+        entries.forEach(function(e){ try { sz.FS.unlink(e.path); } catch (err) {} });
+      }
+      function isTar(data){
+        return data.length > 262 && data[257] === 0x75 && data[258] === 0x73 && data[259] === 0x74 && data[260] === 0x61 && data[261] === 0x72; // 'ustar'
+      }
+      var data = new Uint8Array(ctx.ab);
+      var name = file.name;
+      var entries = null;
+      for (var level = 0; level < 3; level++) {
+        var inPath = "/in" + seq + "_" + level + ".bin";
+        var outDir = "/out" + seq + "_" + level;
+        sz.FS.writeFile(inPath, data);
+        var code = sz.callMain(["x", "-y", "-o" + outDir, inPath]);
+        try { sz.FS.unlink(inPath); } catch (e) {}
+        if (code !== 0) { try { sz.reset(); } catch (e) {} throw new Error("That archive could not be extracted here (it may be encrypted or use an unsupported variant)."); }
+        entries = [];
+        collect(outDir, "", entries);
+        if (entries.length === 1 && isTar(entries[0].data)) {
+          // 7z unpacks one layer at a time: tar.bz2/tar.xz first yield the inner .tar
+          data = entries[0].data;
+          cleanup(entries);
+          continue;
+        }
+        break;
+      }
+      var finalEntries = entries.map(function(e){ return { name: e.name, data: e.data }; });
+      cleanup(entries);
+      try { sz.reset(); } catch (e) {}
+      return { multi: extractFiles(finalEntries), kind: "extract" };
+    });
+}
+
+// ---------- psd/psb input (ag-psd) ----------
+function psdToCanvas(file){
+  return loadLib("PSD", SRC_AGPSD, function(){ return !!window.agPsd; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    var psd = window.agPsd.readPsd(ab, { useImageData: true, skipLayerImageData: true, skipLinkedFilesData: true, skipThumbnail: true });
+    var img = psd.imageData;
+    if (!img || !img.width || !img.height) throw new Error("No flattened image found in that PSD (flattened preview missing).");
+    var canvas = document.createElement("canvas");
+    canvas.width = img.width; canvas.height = img.height;
+    canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(img.data.buffer ? img.data.buffer.slice(0) : img.data), img.width, img.height), 0, 0);
+    return canvas;
+  });
+}
+
+// ---------- ipynb -> py / md ----------
+function ipynbConvert(text, target){
+  var nb = JSON.parse(text);
+  if (!nb || !Array.isArray(nb.cells)) throw new Error("Not a notebook (no cells).");
+  function src(c){ return Array.isArray(c.source) ? c.source.join("") : (c.source || ""); }
+  if (target === "py") {
+    var code = nb.cells.filter(function(c){ return c.cell_type === "code"; }).map(function(c){ return src(c); });
+    if (!code.length) throw new Error("That notebook has no code cells.");
+    return new Blob([code.join("\n\n# %%\n\n") + "\n"], { type: "text/x-python" });
+  }
+  var parts = [];
+  nb.cells.forEach(function(c){
+    if (c.cell_type === "markdown") parts.push(src(c));
+    else if (c.cell_type === "code") parts.push("```python\n" + src(c) + "\n```");
+  });
+  if (!parts.length) throw new Error("That notebook is empty.");
+  return new Blob([parts.join("\n\n") + "\n"], { type: "text/markdown" });
+}
+
+// ---------- latex -> txt ----------
+function texToTxt(text){
+  var t = text.replace(/\r\n?/g, "\n");
+  t = t.replace(/(^|[^\\])%.*$/gm, "$1"); // comments
+  var docStart = t.indexOf("\\begin{document}");
+  if (docStart >= 0) t = t.slice(docStart + 16);
+  t = t.replace(/\\end\{document\}[\s\S]*$/, "");
+  t = t.replace(/\\(section|subsection|subsubsection|chapter|paragraph)\*?\{([^{}]*)\}/g, "\n\n$2\n\n");
+  t = t.replace(/\\(textbf|emph|textit|texttt|underline|textrm|textsf|textsc)\{([^{}]*)\}/g, "$2");
+  t = t.replace(/\\(item)\s+/g, "\n- ");
+  t = t.replace(/\\(begin|end)\{[^{}]*\}(\[[^\]]*\])?/g, "\n");
+  t = t.replace(/\\(usepackage|documentclass|newcommand|renewcommand|setlength|pagestyle|thispagestyle|title|author|date|maketitle|tableofcontents|label|ref|cite|bibliography|bibliographystyle)[^\n]*/g, "");
+  t = t.replace(/\\(hline|hline\\|toprule|midrule|bottomrule)/g, "\n");
+  t = t.replace(/\\([a-zA-Z]+)\*?/g, " ");
+  t = t.replace(/[{}]/g, "");
+  t = t.replace(/~/g, " ");
+  return t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// ---------- bib / ris -> json / csv ----------
+function parseBib(text){
+  var entries = [];
+  var re = /@(\w+)\s*\{\s*([^,\s]+)\s*,/g, m;
+  while ((m = re.exec(text))) {
+    var entry = { type: m[1].toLowerCase(), key: m[2] };
+    var depth = 1, i = re.lastIndex, start = i;
+    while (i < text.length && depth > 0) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}") depth--;
+      i++;
+    }
+    var body = text.slice(start, i - 1);
+    var fre = /(\w+)\s*=\s*[{"]([^}"]*)[}"]/g, fm;
+    while ((fm = fre.exec(body))) entry[fm[1].toLowerCase()] = fm[2].trim();
+    entries.push(entry);
+    re.lastIndex = i;
+  }
+  if (!entries.length) throw new Error("No entries found in that BibTeX file.");
+  return entries;
+}
+function parseRis(text){
+  var entries = [], cur = null;
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var m = /^([A-Z0-9]{2})  - (.*)$/.exec(line);
+    if (!m) return;
+    if (m[1] === "TY") { cur = { type: m[2] }; entries.push(cur); }
+    else if (m[1] === "ER") cur = null;
+    else if (cur) {
+      if (cur[m[1]] !== undefined) cur[m[1]] += "; " + m[2];
+      else cur[m[1]] = m[2];
+    }
+  });
+  entries = entries.filter(function(e){ return Object.keys(e).length > 1; });
+  if (!entries.length) throw new Error("No records found in that RIS file.");
+  return entries;
+}
+function entriesToOut(entries, target){
+  if (target === "json") return new Blob([JSON.stringify(entries, null, 2) + "\n"], { type: "application/json" });
+  var cols = [];
+  entries.forEach(function(e){ Object.keys(e).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); }); });
+  var lines = [cols.map(csvEsc).join(",")];
+  entries.forEach(function(e){
+    lines.push(cols.map(function(c){ return csvEsc(e[c] === undefined ? "" : String(e[c])); }).join(","));
+  });
+  return new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
+// ---------- batch 7: eml/mbox, dbf, geo transforms, dxf, mobi, comic aliases, misc ----------
+
+// ---------- eml / mbox -> txt ----------
+function decodeMimeWords(s){
+  return s.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=/gi, function(m, cs, enc, text){
+    try {
+      var bytes;
+      if (enc.toUpperCase() === "B") {
+        var bin = atob(text);
+        bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      } else {
+        var qp = text.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, function(m2, h){ return String.fromCharCode(parseInt(h, 16)); });
+        bytes = new Uint8Array(qp.length);
+        for (var j = 0; j < qp.length; j++) bytes[j] = qp.charCodeAt(j);
+      }
+      return new TextDecoder(cs.toLowerCase() === "utf-8" ? "utf-8" : "windows-1252").decode(bytes);
+    } catch (e) { return m; }
+  });
+}
+function decodeBodyStr(text, encoding, charset){
+  var s = text;
+  var enc = (encoding || "").toLowerCase();
+  if (enc === "base64") {
+    s = atob(s.replace(/\s+/g, "")).split("").map(function(c){ return c; }).join("");
+  } else if (enc === "quoted-printable") {
+    s = s.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); });
+  }
+  var raw = new Uint8Array(s.length);
+  for (var j = 0; j < s.length; j++) raw[j] = s.charCodeAt(j);
+  var cs = /utf-?8/i.test(charset || "") ? "utf-8" : "windows-1252";
+  try { return new TextDecoder(cs).decode(raw); } catch (e) { return new TextDecoder("utf-8").decode(raw); }
+}
+function emlToText(text){
+  // split head/body on first blank line
+  var m = /\r?\n\r?\n/.exec(text);
+  if (!m) throw new Error("Not an email file.");
+  var head = text.slice(0, m.index);
+  var body = text.slice(m.index + m[0].length);
+  // unfold headers
+  head = head.replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+  function hdr(name){
+    var re = new RegExp("^" + name + ":\\s*(.*)$", "mi");
+    var h = re.exec(head);
+    return h ? decodeMimeWords(h[1].trim()) : "";
+  }
+  var ctype = hdr("Content-Type");
+  var encoding = hdr("Content-Transfer-Encoding");
+  var out = "";
+  ["From","To","Cc","Date","Subject"].forEach(function(h){
+    var v = hdr(h);
+    if (v) out += h + ": " + v + "\n";
+  });
+  out += "\n";
+  var csMatch = /charset="?([^";]+)"?/i.exec(ctype);
+  var charset = csMatch ? csMatch[1] : "utf-8";
+  if (/^multipart\//i.test(ctype)) {
+    var bMatch = /boundary="?([^";]+)"?/i.exec(ctype);
+    if (!bMatch) throw new Error("Multipart email without a boundary.");
+    var boundary = bMatch[1];
+    var parts = body.split("--" + boundary);
+    var plain = "", html = "";
+    parts.forEach(function(part){
+      var pm = /\r?\n\r?\n/.exec(part);
+      if (!pm) return;
+      var phead = part.slice(0, pm.index).replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+      var pbody = part.slice(pm.index + pm[0].length).replace(/\r?\n--[^\n]*$/, "");
+      var pct = /^Content-Type:\s*([^\s;]+)/mi.exec(phead);
+      var pen = /^Content-Transfer-Encoding:\s*([^\s]+)/mi.exec(phead);
+      var pcs = /charset="?([^";\s]+)"?/i.exec(phead);
+      var type = pct ? pct[1].toLowerCase() : "text/plain";
+      if (type !== "text/plain" && type !== "text/html") return;
+      var dec = decodeBodyStr(pbody, pen ? pen[1] : "", pcs ? pcs[1] : charset);
+      if (type === "text/plain" && !plain) plain = dec;
+      if (type === "text/html" && !html) html = dec;
+    });
+    var chosen = plain || html;
+    if (!chosen) throw new Error("No readable text part in that email.");
+    out += (plain ? plain : htmlToTxt(html)).trim() + "\n";
+  } else {
+    var decoded = decodeBodyStr(body, encoding, charset);
+    out += (/^text\/html/i.test(ctype) ? htmlToTxt(decoded) : decoded).trim() + "\n";
+  }
+  return out;
+}
+function mboxToText(text){
+  var msgs = text.split(/^From [^\n]*$/m).slice(1);
+  if (!msgs.length) throw new Error("No messages found in that mbox file.");
+  return msgs.map(function(m2, i){
+    try { return "=== Message " + (i + 1) + " ===\n" + emlToText(m2.replace(/^\n+/, "")); }
+    catch (e) { return "=== Message " + (i + 1) + " (unreadable) ==="; }
+  }).join("\n\n") + "\n";
+}
+
+// ---------- dbf -> csv ----------
+function dbfToCsv(buf){
+  var dv = new DataView(buf);
+  var b = new Uint8Array(buf);
+  if (b.length < 32) throw new Error("Not a DBF file.");
+  var numRecs = dv.getUint32(4, true);
+  var headerLen = dv.getUint16(8, true);
+  var recLen = dv.getUint16(10, true);
+  if (!recLen || headerLen < 33) throw new Error("Not a DBF file (bad header).");
+  var fields = [];
+  for (var off = 32; off + 32 <= headerLen; off += 32) {
+    if (b[off] === 0x0D) break;
+    var name = "";
+    for (var i = 0; i < 11 && b[off + i]; i++) name += String.fromCharCode(b[off + i]);
+    fields.push({ name: name.trim(), type: String.fromCharCode(b[off + 11]), len: b[off + 16] });
+  }
+  if (!fields.length) throw new Error("No fields found in that DBF file.");
+  var lines = [fields.map(function(f){ return csvEsc(f.name); }).join(",")];
+  var pos = headerLen;
+  for (var r = 0; r < numRecs && pos + recLen <= b.length; r++, pos += recLen) {
+    if (b[pos] === 0x2A) continue; // deleted record
+    var row = [], p = pos + 1;
+    fields.forEach(function(f){
+      var raw = new TextDecoder("windows-1252").decode(b.subarray(p, p + f.len)).trim();
+      p += f.len;
+      row.push(csvEsc(raw));
+    });
+    lines.push(row.join(","));
+  }
+  return new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
+}
+
+// ---------- geo transforms ----------
+function geoCoordsText(coords){
+  return coords.map(function(c){ return c[0] + "," + c[1] + ",0"; }).join(" ");
+}
+function geojsonToKml(json){
+  function geomKml(g){
+    if (!g) return "";
+    if (g.type === "Point") return "<Point><coordinates>" + g.coordinates[0] + "," + g.coordinates[1] + ",0</coordinates></Point>";
+    if (g.type === "LineString") return "<LineString><coordinates>" + geoCoordsText(g.coordinates) + "</coordinates></LineString>";
+    if (g.type === "Polygon") return "<Polygon>" + g.coordinates.map(function(ring, i){
+      var tag = i === 0 ? "outerBoundaryIs" : "innerBoundaryIs";
+      return "<" + tag + "><LinearRing><coordinates>" + geoCoordsText(ring) + "</coordinates></LinearRing></" + tag + ">";
+    }).join("") + "</Polygon>";
+    if (g.type === "MultiPoint") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"Point", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "MultiLineString") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"LineString", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "MultiPolygon") return "<MultiGeometry>" + g.coordinates.map(function(c){ return geomKml({type:"Polygon", coordinates:c}); }).join("") + "</MultiGeometry>";
+    if (g.type === "GeometryCollection") return "<MultiGeometry>" + (g.geometries || []).map(geomKml).join("") + "</MultiGeometry>";
+    return "";
+  }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  var feats = json.type === "FeatureCollection" ? json.features : json.type === "Feature" ? [json] : [{ type: "Feature", geometry: json, properties: {} }];
+  var places = feats.map(function(f){
+    var name = f.properties && (f.properties.name || f.properties.title || f.properties.Name);
+    return "<Placemark>" + (name ? "<name>" + esc(name) + "</name>" : "") + geomKml(f.geometry) + "</Placemark>";
+  }).join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n' + places + "\n</Document></kml>\n";
+}
+function kmlToGeojson(text){
+  var doc = xmlDoc(text);
+  function numArr(s){
+    return s.trim().split(/\s+/).map(function(t){ var p = t.split(","); return [parseFloat(p[0]), parseFloat(p[1])]; }).filter(function(c){ return !isNaN(c[0]) && !isNaN(c[1]); });
+  }
+  var feats = [];
+  var pms = doc.getElementsByTagNameNS("*", "Placemark");
+  for (var i = 0; i < pms.length; i++) {
+    var pm = pms[i];
+    var nameEl = pm.getElementsByTagNameNS("*", "name")[0];
+    var props = {};
+    if (nameEl) props.name = nameEl.textContent;
+    function coordsOf(tag){
+      var els = pm.getElementsByTagNameNS("*", tag);
+      for (var j = 0; j < els.length; j++) {
+        var c = els[j].getElementsByTagNameNS("*", "coordinates")[0];
+        if (c) return numArr(c.textContent);
+      }
+      return null;
+    }
+    var pt = coordsOf("Point");
+    var ls = coordsOf("LineString");
+    var rings = pm.getElementsByTagNameNS("*", "LinearRing");
+    var geom = null;
+    if (rings.length) {
+      var ringsArr = [];
+      for (var r = 0; r < rings.length; r++) {
+        var c2 = rings[r].getElementsByTagNameNS("*", "coordinates")[0];
+        if (c2) ringsArr.push(numArr(c2.textContent));
+      }
+      geom = { type: "Polygon", coordinates: ringsArr };
+    } else if (ls) geom = { type: "LineString", coordinates: ls };
+    else if (pt) geom = { type: "Point", coordinates: pt[0] };
+    if (geom) feats.push({ type: "Feature", geometry: geom, properties: props });
+  }
+  if (!feats.length) throw new Error("No placemarks with coordinates found in that KML file.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+function geojsonToGpx(json){
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  var feats = json.type === "FeatureCollection" ? json.features : json.type === "Feature" ? [json] : [{ type: "Feature", geometry: json, properties: {} }];
+  var parts = [];
+  feats.forEach(function(f){
+    var g = f.geometry || {};
+    var name = f.properties && (f.properties.name || f.properties.title);
+    var nm = name ? "<name>" + esc(name) + "</name>" : "";
+    if (g.type === "Point") parts.push('<wpt lat="' + g.coordinates[1] + '" lon="' + g.coordinates[0] + '">' + nm + "</wpt>");
+    else if (g.type === "LineString") parts.push("<trk>" + nm + "<trkseg>" + g.coordinates.map(function(c){ return '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>'; }).join("") + "</trkseg></trk>");
+    else if (g.type === "Polygon") parts.push("<trk>" + nm + "<trkseg>" + (g.coordinates[0] || []).map(function(c){ return '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>'; }).join("") + "</trkseg></trk>");
+  });
+  if (!parts.length) throw new Error("No points, lines or polygons to put in the GPX.");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Convert" xmlns="http://www.topografix.com/GPX/1/1">\n' + parts.join("\n") + "\n</gpx>\n";
+}
+function gpxToGeojson(text){
+  var doc = xmlDoc(text);
+  var feats = [];
+  function num(el, attr){ return parseFloat(el.getAttribute(attr)); }
+  var wpts = doc.getElementsByTagNameNS("*", "wpt");
+  for (var i = 0; i < wpts.length; i++) {
+    var props = {};
+    var nm = wpts[i].getElementsByTagNameNS("*", "name")[0];
+    if (nm) props.name = nm.textContent;
+    feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [num(wpts[i], "lon"), num(wpts[i], "lat")] }, properties: props });
+  }
+  var trks = doc.getElementsByTagNameNS("*", "trk");
+  for (var t = 0; t < trks.length; t++) {
+    var coords = [];
+    var pts = trks[t].getElementsByTagNameNS("*", "trkpt");
+    for (var p = 0; p < pts.length; p++) coords.push([num(pts[p], "lon"), num(pts[p], "lat")]);
+    var props2 = {};
+    var nm2 = trks[t].getElementsByTagNameNS("*", "name")[0];
+    if (nm2) props2.name = nm2.textContent;
+    if (coords.length) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: props2 });
+  }
+  var rtes = doc.getElementsByTagNameNS("*", "rte");
+  for (var r = 0; r < rtes.length; r++) {
+    var rc = [];
+    var rpts = rtes[r].getElementsByTagNameNS("*", "rtept");
+    for (var q = 0; q < rpts.length; q++) rc.push([num(rpts[q], "lon"), num(rpts[q], "lat")]);
+    if (rc.length) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: rc }, properties: {} });
+  }
+  if (!feats.length) throw new Error("No waypoints, tracks or routes found in that GPX file.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+function wktToGeojson(text){
+  var t = text.trim();
+  function coords(str){
+    return str.trim().split(",").map(function(pair){
+      var p = pair.trim().split(/\s+/).map(parseFloat);
+      return [p[0], p[1]];
+    });
+  }
+  var geom = null;
+  var m;
+  if ((m = /^POINT\s*\(([^)]*)\)/i.exec(t))) geom = { type: "Point", coordinates: coords(m[1])[0] };
+  else if ((m = /^LINESTRING\s*\(([^)]*)\)/i.exec(t))) geom = { type: "LineString", coordinates: coords(m[1]) };
+  else if ((m = /^POLYGON\s*\(\((.*)\)\)\s*$/i.exec(t))) {
+    geom = { type: "Polygon", coordinates: m[1].split(/\)\s*,\s*\(/).map(coords) };
+  }
+  else if ((m = /^MULTIPOINT\s*\(([^)]*)\)/i.exec(t))) geom = { type: "MultiPoint", coordinates: coords(m[1].replace(/[()]/g, "")) };
+  if (!geom) throw new Error("Unsupported or invalid WKT (POINT, LINESTRING, POLYGON and MULTIPOINT work).");
+  return JSON.stringify({ type: "Feature", geometry: geom, properties: {} }, null, 2) + "\n";
+}
+
+// ---------- dxf -> svg ----------
+function dxfToSvg(text){
+  var lines = text.replace(/\r\n?/g, "\n").split("\n");
+  var ents = [];
+  var inEnt = false, cur = null;
+  function group(line){ return /^\s*\d{1,3}\s*$/.test(line) ? parseInt(line.trim(), 10) : -1; }
+  for (var i = 0; i + 1 < lines.length; i += 2) {
+    var code = group(lines[i]);
+    var val = lines[i + 1] !== undefined ? lines[i + 1].trim() : "";
+    if (code === 0 && val === "SECTION" && lines[i + 2] !== undefined && /^\s*2\s*$/.test(lines[i + 2]) && lines[i + 3] === "ENTITIES") { inEnt = true; i += 2; continue; }
+    if (!inEnt) continue;
+    if (code === 0 && val === "ENDSEC") break;
+    if (code === 0) {
+      if (cur) ents.push(cur);
+      cur = ["LINE","LWPOLYLINE","CIRCLE","ARC","POINT","POLYLINE"].indexOf(val) >= 0 ? { type: val, xs: [], ys: [], extra: {} } : null;
+      continue;
+    }
+    if (!cur) continue;
+    if (code === 10) cur.xs.push(parseFloat(val));
+    else if (code === 20) cur.ys.push(parseFloat(val));
+    else if (code === 40) cur.extra.radius = parseFloat(val);
+    else if (code === 50) cur.extra.a0 = parseFloat(val);
+    else if (code === 51) cur.extra.a1 = parseFloat(val);
+  }
+  if (cur) ents.push(cur);
+  if (!ents.length) throw new Error("No drawable entities (LINE, LWPOLYLINE, CIRCLE, ARC, POINT) found in that DXF.");
+  var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  ents.forEach(function(e){
+    var xs = e.xs, ys = e.ys;
+    if (e.type === "CIRCLE" || e.type === "ARC") {
+      var r = e.extra.radius || 0;
+      xs = [e.xs[0] - r, e.xs[0] + r]; ys = [e.ys[0] - r, e.ys[0] + r];
+    }
+    xs.forEach(function(x){ if (x < minX) minX = x; if (x > maxX) maxX = x; });
+    ys.forEach(function(y){ if (y < minY) minY = y; if (y > maxY) maxY = y; });
+  });
+  if (maxX <= minX) { maxX = minX + 1; }
+  if (maxY <= minY) { maxY = minY + 1; }
+  var W = 800, pad = 20;
+  var scale = (W - pad * 2) / Math.max(maxX - minX, maxY - minY);
+  var H = Math.ceil((maxY - minY) * scale + pad * 2);
+  function X(x){ return (x - minX) * scale + pad; }
+  function Y(y){ return H - ((y - minY) * scale + pad); } // DXF y is up
+  var parts = [];
+  ents.forEach(function(e){
+    if (e.type === "LINE") parts.push('<line x1="' + X(e.xs[0]) + '" y1="' + Y(e.ys[0]) + '" x2="' + X(e.xs[1]) + '" y2="' + Y(e.ys[1]) + '"/>');
+    else if (e.type === "LWPOLYLINE" || e.type === "POLYLINE") {
+      var pts = e.xs.map(function(x, i2){ return X(x) + "," + Y(e.ys[i2]); }).join(" ");
+      parts.push('<polyline points="' + pts + '" fill="none"/>');
+    } else if (e.type === "CIRCLE") parts.push('<circle cx="' + X(e.xs[0]) + '" cy="' + Y(e.ys[0]) + '" r="' + (e.extra.radius * scale) + '" fill="none"/>');
+    else if (e.type === "ARC") {
+      var r = e.extra.radius * scale;
+      var a0 = (e.extra.a0 || 0) * Math.PI / 180, a1 = (e.extra.a1 || 360) * Math.PI / 180;
+      var x0 = X(e.xs[0]) + r * Math.cos(a0), y0 = Y(e.ys[0]) - r * Math.sin(a0);
+      var x1 = X(e.xs[0]) + r * Math.cos(a1), y1 = Y(e.ys[0]) - r * Math.sin(a1);
+      var large = ((a1 - a0) % (2 * Math.PI)) > Math.PI ? 1 : 0;
+      parts.push('<path d="M ' + x0 + " " + y0 + " A " + r + " " + r + " 0 " + large + " 0 " + x1 + " " + y1 + '" fill="none"/>');
+    } else if (e.type === "POINT") parts.push('<circle cx="' + X(e.xs[0]) + '" cy="' + Y(e.ys[0]) + '" r="2"/>');
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '"><g stroke="#000000" stroke-width="1.5">' + parts.join("") + "</g></svg>\n";
+}
+
+// ---------- mobi/azw3 -> txt ----------
+function palmdocDecompress(data){
+  var out = [];
+  var i = 0;
+  while (i < data.length) {
+    var c = data[i++];
+    if (c >= 1 && c <= 8) { while (c-- > 0 && i < data.length) out.push(data[i++]); }
+    else if (c < 128) out.push(c);
+    else if (c >= 192) { out.push(32, c ^ 128); }
+    else {
+      if (i >= data.length) break;
+      var c2 = data[i++];
+      var dist = (((c & 0x3F) >> 3) << 8) + c2 + 1; // PalmDOC LZ77 back-reference distance
+      var len = (c & 7) + 3;
+      for (var k = 0; k < len; k++) out.push(out[out.length - dist]);
+    }
+  }
+  return Uint8Array.from(out);
+}
+function mobiToTxt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (b.length < 78) throw new Error("Not a MOBI file.");
+  var numRecs = dv.getUint16(76, false);
+  if (numRecs < 1) throw new Error("Not a MOBI file.");
+  var recOff = [];
+  for (var i = 0; i < numRecs; i++) recOff.push(dv.getUint32(78 + i * 8, false));
+  var r0 = recOff[0];
+  var compression = dv.getUint16(r0 + 0, false);
+  if (compression !== 1 && compression !== 2) throw new Error("That MOBI uses an unsupported compression (not PalmDOC).");
+  var textLen = dv.getUint32(r0 + 4, false);
+  var recCount = dv.getUint16(r0 + 8, false);
+  var encoding = dv.getUint32(r0 + 28, false);
+  var cs = encoding === 65001 ? "utf-8" : "windows-1252";
+  var parts = [];
+  var last = Math.min(1 + recCount, numRecs);
+  for (var r = 1; r < last; r++) {
+    var data = b.slice(recOff[r], r + 1 < numRecs ? recOff[r + 1] : b.length);
+    parts.push(compression === 2 ? palmdocDecompress(data) : data);
+  }
+  var all = parts.length === 1 ? parts[0] : (function(){
+    var total = parts.reduce(function(a, p){ return a + p.length; }, 0);
+    var u = new Uint8Array(total), o = 0;
+    parts.forEach(function(p){ u.set(p, o); o += p.length; });
+    return u;
+  })();
+  if (textLen && textLen < all.length) all = all.slice(0, textLen);
+  var text = new TextDecoder(cs).decode(all);
+  text = htmlToTxt(text.replace(/<mbp:pagebreak[^>]*>/gi, "\n\n"));
+  if (!text.trim()) throw new Error("No readable text in that MOBI file.");
+  return text;
+}
+
+// ---------- vcf / ics -> json ----------
+function vcfToJson(text){
+  var cards = unfoldIcals(text).split(/BEGIN:VCARD/i).slice(1);
+  if (!cards.length) throw new Error("No contacts found in that vCard file.");
+  var out = cards.map(function(c){
+    var n = vcardProp(c, "N").split(";");
+    return { name: vcardProp(c, "FN"), first: n[1] || "", last: n[0] || "", phone: vcardProp(c, "TEL"), email: vcardProp(c, "EMAIL"), org: vcardProp(c, "ORG"), title: vcardProp(c, "TITLE") };
+  });
+  return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+}
+function icsToJson(text){
+  var events = unfoldIcals(text).split(/BEGIN:VEVENT/i).slice(1);
+  if (!events.length) throw new Error("No events found in that calendar file.");
+  var out = events.map(function(e){
+    return { summary: vcardProp(e, "SUMMARY"), start: vcardProp(e, "DTSTART"), end: vcardProp(e, "DTEND"), location: vcardProp(e, "LOCATION"), description: vcardProp(e, "DESCRIPTION") };
+  });
+  return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
+}
+
+function extOf(name){
+  var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
+  if (compound) return "tar." + compound[1].toLowerCase();
+  var m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+var RAW_INPUT13 = ["dng","cr2","cr3","nef","arw","raf","orf","rw2","pef","srw","sr2","nrw","gpr","crw","iiq","x3f","erf","mrw","dcr"], rawQueue13 = Promise.resolve();
+var EMBROIDERY14 = ["pes","dst","jef","exp","vp3"];
+function embroideryPreview14(file,target){
+  if(file.size>8*1024*1024) return Promise.reject(new Error("Embroidery previews are limited to 8 MB."));
+  return Promise.all([file.arrayBuffer(),loadLib("embroidery-preview-v13","embroidery-preview.js?v=13",function(){return typeof EmbroideryPreview14!=="undefined";})]).then(function(v){
+    var lib=EmbroideryPreview14, design=lib.readEmbroidery(new Uint8Array(v[0]),file.name), stats=lib.computeStats(design);
+    if(stats.stitches>120000 || design.stitches.length>180000) throw new Error("This design has too many stitch commands to preview.");
+    var ratio=Math.max(0.2,Math.min(5,Math.max(0.1,stats.widthMm)/Math.max(0.1,stats.heightMm)));
+    var w=Math.round(900*Math.min(1,ratio)), h=Math.round(900/Math.max(1,ratio)), bg="#dce1e4";
+    if(target==="png"){
+      var canvas=document.createElement("canvas"), ctx=canvas.getContext("2d");
+      lib.renderPattern(design,ctx,{width:w,height:h,background:bg});
+      return canvasToBlob(canvas,"image/png");
+    }
+    var paths=[], points=[], style="#222222";
+    function num(x){if(!Number.isFinite(x)) throw new Error("Invalid stitch coordinate.");return Number(x.toFixed(2));}
+    var svgCtx={beginPath:function(){points=[];},moveTo:function(x,y){points.push("M"+num(x)+" "+num(y));},
+      lineTo:function(x,y){points.push("L"+num(x)+" "+num(y));},stroke:function(){
+        style=/^#[a-f0-9]{6}$/i.test(this.strokeStyle)?this.strokeStyle:"#222222";
+        if(points.length) paths.push('<path d="'+points.join(" ")+'" stroke="'+style+'" stroke-width="'+num(this.lineWidth)+'"/>');
+      }};
+    lib.renderPattern(design,svgCtx,{width:w,height:h});
+    return new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><title>Embroidery stitch preview</title><desc>'+stats.stitches+' stitches; '+stats.widthMm+' by '+stats.heightMm+' mm. Preview only, not a machine file.</desc><rect width="100%" height="100%" fill="'+bg+'"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">',paths.join(""),'</g></svg>\n'],{type:"image/svg+xml"});
+  });
+}
+
+function metafilePng13(file,ext){
+  if(file.size>8*1024*1024) return Promise.reject(new Error("Metafiles are limited to 8 MB."));
+  return file.arrayBuffer().then(function(ab){
+    var d=new DataView(ab), n=d.byteLength, a,b,w,h, start, count=0;
+    if(ext==="wmf"){
+      if(n<46 || d.getUint32(0,true)!==0x9ac6cdd7 || ![1,2].includes(d.getUint16(22,true)) || d.getUint16(24,true)!==9) throw new Error("A placeable WMF with a page size is required.");
+      a=d.getInt16(6,true); b=d.getInt16(8,true); w=d.getInt16(10,true)-a; h=d.getInt16(12,true)-b; start=40;
+      while(start+6<=n){var size=d.getUint32(start,true)*2,endCode=d.getUint16(start+4,true);if(size<6||size>n-start||++count>25000) throw new Error("Incomplete or complex WMF drawing.");start+=size;if(endCode===0)break;}
+      if(endCode!==0)throw new Error("WMF drawing is missing its final record.");
+    }else{
+      if(n<88 || d.getUint32(0,true)!==1 || d.getUint32(40,true)!==0x464d4520 || d.getUint32(48,true)!==n) throw new Error("Not a complete EMF drawing.");
+      a=d.getInt32(8,true); b=d.getInt32(12,true); w=d.getInt32(16,true)-a+1; h=d.getInt32(20,true)-b+1; start=0;
+      while(start+8<=n){var type=d.getUint32(start,true), len=d.getUint32(start+4,true);if(len<8||len%4||len>n-start||++count>25000)throw new Error("Incomplete or complex EMF drawing.");if(type===70 && (len<16 || d.getUint32(start+12,true)!==0x43494447))throw new Error("Embedded EMF+ and unrecognized comments are unsupported.");start+=len;if(type===14)break;}
+      if(type!==14 || start!==n)throw new Error("EMF drawing is missing its final record.");
+    }
+    if(w<1||h<1||w>1000000||h>1000000)throw new Error("No usable metafile drawing size.");
+    var scale=Math.min(1.5,1500/Math.max(w,h));
+    var width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+    var key=ext==="wmf"?"WMFJS":"EMFJS";
+    return loadLib(key,"https://cdn.jsdelivr.net/npm/rtf.js@3.0.9/dist/"+key+".bundle.min.js",function(){return !!window[key];}).then(function(){
+      var lib=window[key];lib.loggingEnabled(false);
+      var res=new lib.Renderer(ab).render({width:width+"px",height:height+"px",wExt:width,hExt:height,xExt:width,yExt:height,mapMode:8});
+      var allowed=new Set(["svg","g","path","polygon","polyline","rect","line","circle","ellipse","defs","clipPath","pattern","text","tspan","image"]);
+      for(var el of [res].concat(Array.from(res.querySelectorAll("*")))){
+        if(!allowed.has(el.localName))throw new Error("This metafile uses drawing features not supported by the PNG preview.");
+        for(var at of Array.from(el.attributes)){
+          var v=at.value, name=at.localName;
+          if(/^on/i.test(name)||name==="style"||name==="base"||(/url\(/i.test(v)&&!/^url\(#[\w.-]+\)$/.test(v))) throw new Error("Unsafe markup in metafile preview.");
+          if(name==="href"&&!/^#[\w.-]+$/.test(v)&&!/^data:image\/(png|jpeg|bmp|gif);base64,[a-z0-9+/=]+$/i.test(v))throw new Error("External references in metafiles are unsupported.");
+        }
+      }
+      var text=new XMLSerializer().serializeToString(res);
+      if(text.length>16000000||!res.querySelector("path,polygon,polyline,rect,line,circle,ellipse,text,image"))throw new Error("No usable drawing in this metafile.");
+      return blobToImage(new Blob([text],{type:"image/svg+xml"})).then(function(img){
+        var c=document.createElement("canvas");c.width=width;c.height=height;c.getContext("2d").drawImage(img,0,0,width,height);return canvasToBlob(c,"image/png");
+      });
+    });
+  });
+}
+
+var LEGACY_OFFICE15 = {__proto__:null,doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
+var PLAYLIST25 = ["m3u","pls","xspf","asx","wpl"];
+var TIMELINE24 = ["fcpxml","edl","otio","cue"];
+var ICON_PACK23 = ["icns","ani"];
+var PALETTE22 = ["gpl","ase","pal"];
+var ACTIVITY21 = ["fit","tcx"];
+var BITMAP_FONTS20 = ["bdf","pcf","psf"];
+var CAPTIONS19 = ["ttml","smi"];
+var LAYERED18 = ["ora","kra"];
+var BANK17 = ["ofx","qif"];
+var WEB_FILES16 = ["webarchive","webloc","url"];
+function targetsFor(ext){
+  if (PLAYLIST25.includes(ext)) return ["csv","json"];
+  if (TIMELINE24.includes(ext)) return ["csv","json"];
+  if (ICON_PACK23.includes(ext)) return ["png","jpeg"];
+  if (PALETTE22.includes(ext)) return ["png","json"];
+  if (ACTIVITY21.includes(ext)) return ["csv","gpx"];
+  if (BITMAP_FONTS20.includes(ext)) return ["png"];
+  if (CAPTIONS19.includes(ext)) return ["srt","vtt","txt"];
+  if (LAYERED18.includes(ext)) return ["png","jpeg"];
+  if (BANK17.includes(ext)) return ["csv","json"];
+  if (WEB_FILES16.includes(ext)) return ["txt"];
+  if (ext === "ai") return ["png","jpeg"];
+  if (LEGACY_OFFICE15[ext]) return LEGACY_OFFICE15[ext].slice();
+  if(ext === "wmf" || ext === "emf") return ["png"];
+  if (EMBROIDERY14.includes(ext)) return ["svg","png"];
+  if (["asc","hgt","dpx","cin","fits","j2k","jp2"].includes(ext) || RAW_INPUT13.includes(ext)) return ["png","jpeg"];
+  if (IMAGE_IN.indexOf(ext) >= 0) {
+    var it = IMAGE_OUT.filter(function(o){ return o !== ext && !(o==="jpeg" && ext==="jpg"); });
+    if (ext === "gif") it.push("mp4");
+    it.push("pdf");
+    return it;
+  }
+  if (AUDIO_IN.indexOf(ext) >= 0) {
+    return AUDIO_OUT.filter(function(o){ return o !== ext; })
+      .concat(["ogg","opus"].filter(function(o){ return o !== ext && !(ext === "oga" && o === "ogg"); }));
+  }
+  var fft = ffTargetsFor(ext);
+  if (fft.length) return fft;
+  if (DOC_PAIRS[ext]) return DOC_PAIRS[ext].slice();
+  if (DATA_PAIRS[ext]) return DATA_PAIRS[ext].slice();
+  if (SUB_PAIRS[ext]) return SUB_PAIRS[ext].slice();
+  if (SHEET_PAIRS[ext]) return SHEET_PAIRS[ext].slice();
+  if (ARCHIVE_PAIRS[ext]) return ARCHIVE_PAIRS[ext].slice();
+  if (DB_PAIRS[ext]) return DB_PAIRS[ext].slice();
+  if (NB_PAIRS[ext]) return NB_PAIRS[ext].slice();
+  if (MAIL_PAIRS[ext]) return MAIL_PAIRS[ext].slice();
+  if (GEO_PAIRS[ext]) return GEO_PAIRS[ext].slice();
+  if (CAD_PAIRS[ext]) return CAD_PAIRS[ext].slice();
+  if (EBOOK2_PAIRS[ext]) return EBOOK2_PAIRS[ext].slice();
+  if (CARD_PAIRS[ext]) return CARD_PAIRS[ext].slice();
+  if (FONT_PAIRS[ext]) return FONT_PAIRS[ext].slice();
+  if (OFFICE_PAIRS[ext]) return OFFICE_PAIRS[ext].slice();
+  if (MODEL[ext]) return MODEL[ext].slice();
+  if (["gcode","gco","gc","bgcode"].includes(ext)) return ["stl-rebuilt","inspect"];
+  return [];
+}
+function fmtSize(n){
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+  return (n/1048576).toFixed(2) + " MB";
+}
+
+// ---------- image ----------
+var jxlDecoder13, rawDecoder13;
+function loadCameraRaw13(file){
+  if (file.size > 64*1024*1024) return Promise.reject(new Error("Camera RAW files are limited to 64 MB."));
+  if (!rawDecoder13) rawDecoder13 = import("https://cdn.jsdelivr.net/npm/flashraw@0.7.0/dist/browser.js").catch(function(){
+    rawDecoder13 = null;
+    throw new Error("Could not load the camera RAW decoder. Check your connection and try again.");
+  });
+  return rawDecoder13.then(function(m){
+    return m.decodeRaw(file,{output:"rgba8",backend:"cpu",corruptionPolicy:"strict",previewFallback:false,
+      init:{threads:false},limits:{maxDimension:12000,maxOutputPixels:40000000,maxSamples:160000000,maxMemory:536870912}});
+  }).then(function(frame){
+    if (frame.source !== "sensor" || frame.incomplete || !frame.width || !frame.height || frame.width*frame.height > 40000000 || frame.data.length !== frame.width*frame.height*4)
+      throw new Error("Could not decode a complete camera RAW image within this tool’s limits.");
+    return rgbaToCanvas(frame);
+  });
+}
+var jp2Decoder13;
+function jp2Shape13(ab){
+  var d=new DataView(ab), shape, color, stream;
+  if (d.byteLength < 12 || d.getUint32(0)!==12 || d.getUint32(4)!==0x6a502020 || d.getUint32(8)!==0x0d0a870a) throw new Error("Not a boxed JPEG 2000 (.jp2) file.");
+  function boxes(start, end, visit){
+    for(var p=start;p<end;){
+      if(end-p<8) throw new Error("Incomplete JPEG 2000 box.");
+      var len=d.getUint32(p), tag=d.getUint32(p+4), h=8;
+      if(len===1){if(end-p<16 || d.getUint32(p+8)!==0) throw new Error("Unsupported JPEG 2000 box size.");len=d.getUint32(p+12);h=16;}
+      else if(len===0) len=end-p;
+      if(len<h || len>end-p) throw new Error("Incomplete JPEG 2000 box.");
+      visit(tag,p+h,p+len); p+=len;
+    }
+  }
+  boxes(12,ab.byteLength,function(tag,a,b){
+    if(tag===0x6a703268) boxes(a,b,function(t,x,y){
+      if(t===0x69686472 && y-x===14 && d.getUint8(x+10)===7) shape=[d.getUint32(x+4),d.getUint32(x),d.getUint16(x+8)];
+      if(t===0x636f6c72 && y-x===7 && d.getUint8(x)===1) color=d.getUint32(x+3);
+    });
+    if(tag===0x6a703263 && !stream) stream=[a,b];
+  });
+  if(!shape || !stream || !((shape[2]===1&&color===17)||(shape[2]===3&&color===16))) throw new Error("This tool reads 8-bit grayscale or sRGB JPEG 2000 without alpha.");
+  var w=shape[0], h=shape[1], k=shape[2], p=stream[0];
+  if(!w||!h||w>10000||h>10000||w*h>16000000) throw new Error("JPEG 2000 output is limited to 16 megapixels and 10,000 pixels per side.");
+  if(stream[1]-p<42+3*k || d.getUint32(p)!==0xff4fff51 || d.getUint32(p+8)-d.getUint32(p+16)!==w || d.getUint32(p+12)-d.getUint32(p+20)!==h || d.getUint16(p+40)!==k) throw new Error("JPEG 2000 image and codestream headers do not agree.");
+  for(var j=0;j<k;j++) if(d.getUint8(p+42+j*3)!==7 || d.getUint8(p+43+j*3)!==1 || d.getUint8(p+44+j*3)!==1) throw new Error("Unsupported JPEG 2000 sample layout.");
+  return shape;
+}
+function rawJ2KShape17(ab){
+  var d=new DataView(ab), n=d.byteLength;
+  if(n<47||d.getUint32(0)!==0xff4fff51||d.getUint16(n-2)!==0xffd9)throw new Error("Not a complete raw JPEG 2000 codestream (.j2k).");
+  var x=d.getUint32(8),y=d.getUint32(12),ox=d.getUint32(16),oy=d.getUint32(20),w=x-ox,h=y-oy;
+  var tw=d.getUint32(24),th=d.getUint32(28),tx=d.getUint32(32),ty=d.getUint32(36),k=d.getUint16(40),sz=38+3*k;
+  if(![1,3].includes(k)||d.getUint16(4)!==sz||n<4+sz+2)throw new Error("Raw JPEG 2000 needs one gray or three color channels.");
+  if(w<1||h<1||w>10000||h>10000||w*h>16000000||x>32768||y>32768||!tw||!th||tw>32768||th>32768||tx>ox||ty>oy||tx+tw<=ox||ty+th<=oy||Math.ceil((x-tx)/tw)*Math.ceil((y-ty)/th)>4096)
+    throw new Error("Raw JPEG 2000 dimensions or tile layout are unsupported.");
+  for(var i=0;i<k;i++)if(d.getUint8(42+i*3)!==7||d.getUint8(43+i*3)!==1||d.getUint8(44+i*3)!==1)throw new Error("Only unsigned 8-bit JPEG 2000 channels without subsampling are supported.");
+  return [w,h,k];
+}
+function loadJp213(file,ext){
+  if(file.size>24*1024*1024) return Promise.reject(new Error("JPEG 2000 files are limited to 24 MB."));
+  var cdn="https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/dist/";
+  return file.arrayBuffer().then(function(ab){
+    var shape=ext==="j2k"?rawJ2KShape17(ab):jp2Shape13(ab);
+    if(!jp2Decoder13) jp2Decoder13=loadLib("openjpeg",cdn+"openjpegwasm_decode.js",function(){return typeof OpenJPEGWASM==="function";})
+      .then(function(){return OpenJPEGWASM({locateFile:function(name){return cdn+name;}});});
+    return jp2Decoder13.then(function(m){
+      var d=new m.J2KDecoder();
+      try{
+        d.getEncodedBuffer(ab.byteLength).set(new Uint8Array(ab)); d.decode();
+        var f=d.getFrameInfo(), k=shape[2], px=shape[0]*shape[1], source=d.getDecodedBuffer();
+        if(f.width!==shape[0] || f.height!==shape[1] || f.componentCount!==k || f.bitsPerSample!==8 || f.isSigned || source.byteLength!==px*k) throw new Error("JPEG 2000 decoder returned an unexpected image layout.");
+        var rgba=new Uint8ClampedArray(px*4);
+        for(var i=0;i<px;i++){var a=i*4,s=i*k;rgba[a]=source[s];rgba[a+1]=source[s+(k===3?1:0)];rgba[a+2]=source[s+(k===3?2:0)];rgba[a+3]=255;}
+        return rgbaToCanvas({width:f.width,height:f.height,data:rgba});
+      }finally{d.delete();}
+    });
+  });
+}
+
+function loadDrawable(blob, ext){
+  if (ICON_PACK23.includes(ext)) return loadLib("icon-pack-23","icon-pack.js?v=13p",function(){return !!window.ConvertIconPack;}).then(function(){return window.ConvertIconPack(blob,ext);});
+  if (ext === "jp2" || ext === "j2k") return loadJp213(blob, ext);
+  if (["asc","hgt","fits","dpx","cin"].includes(ext)) return loadLib("astro-image-17","astro-image.js?v=13m",function(){return !!window.ConvertFitsImage;}).then(function(){return ext === "fits" ? window.ConvertFitsImage(blob) : (ext === "asc" || ext === "hgt") ? window.ConvertElevation(blob,ext) : window.ConvertFilmFrame(blob,ext);});
+  if (RAW_INPUT13.includes(ext)) return loadCameraRaw13(blob);
+  if (ext === "jxl") {
+    if (blob.size > 24*1024*1024) return Promise.reject(new Error("JPEG XL files are limited to 24 MB."));
+    if (!jxlDecoder13) jxlDecoder13 = import("https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/decode.js").catch(function(err){
+      jxlDecoder13 = null;
+      throw new Error("Could not load the JPEG XL decoder. Check your connection and try again.");
+    });
+    return Promise.all([jxlDecoder13,blob.arrayBuffer()]).then(function(v){return v[0].default(v[1]);}).then(function(image){
+      if (!image.width || !image.height || image.width*image.height > 32000000) throw new Error("JPEG XL output exceeds 32 megapixels.");
+      return rgbaToCanvas(image);
+    });
+  }
+  if (ext === "svg") blob = new Blob([blob], { type: "image/svg+xml" });
+  if (ext === "avif") blob = new Blob([blob], { type: "image/avif" });
+  if (ext === "apng") blob = new Blob([blob], { type: "image/png" });
+  if (ext === "jfif") blob = new Blob([blob], { type: "image/jpeg" });
+  if (ext === "svgz") {
+    return loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; }).then(function(){ return blob.arrayBuffer(); }).then(function(ab){
+      var svg = window.pako.ungzip(new Uint8Array(ab));
+      return blobToImage(new Blob([svg], { type: "image/svg+xml" }));
+    });
+  }
+  if (ext === "cur") {
+    return blob.arrayBuffer().then(function(ab){
+      var b = new Uint8Array(ab);
+      var dv = new DataView(ab);
+      if (dv.getUint16(2, true) !== 2) throw new Error("Not a cursor file.");
+      dv.setUint16(2, 1, true); // CUR and ICO share a container; ICO renders in browsers
+      return blobToImage(new Blob([b], { type: "image/x-icon" }));
+    });
+  }
+  if (ext === "psd" || ext === "psb") return psdToCanvas(blob);
+  if (ext === "hdr") return blob.arrayBuffer().then(function(ab){ return rgbaToCanvas(decodeHdr(ab)); });
+  if (ext === "dds") return blob.arrayBuffer().then(function(ab){ return rgbaToCanvas(decodeDds(ab)); });
+  if (ext === "exr") return blob.arrayBuffer().then(function(ab){ return decodeExr(ab).then(rgbaToCanvas); });
+  if (ext === "qoi") return blob.arrayBuffer().then(decodeQoi);
+  if (["ppm","pgm","pbm","pnm"].indexOf(ext) >= 0) return blob.arrayBuffer().then(decodePnm);
+  if (ext === "tga") return blob.arrayBuffer().then(decodeTga);
+  if (ext === "pcx") return blob.arrayBuffer().then(decodePcx);
+  if (ext === "tif" || ext === "tiff") return tiffToCanvas(blob);
+  if ((ext === "heic" || ext === "heif") && window.heic2any) {
+    return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
+      var b = Array.isArray(out) ? out[0] : out;
+      return blobToImage(b);
+    });
+  }
+  return blobToImage(blob);
+}
+function blobToImage(blob){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(blob);
+    var img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("This browser could not decode that image.")); };
+    img.src = url;
+  });
+}
+function canvasToBlob(canvas, type, quality){
+  return new Promise(function(res, rej){
+    canvas.toBlob(function(b){
+      if (b) res(b); else rej(new Error("This browser cannot encode " + type + "."));
+    }, type, quality);
+  });
+}
+function pngToIco(pngBlob, size){
+  return pngBlob.arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf);
+    var out = new Uint8Array(22 + bytes.length);
+    var dv = new DataView(out.buffer);
+    dv.setUint16(0, 0, true);        // reserved
+    dv.setUint16(2, 1, true);        // type: icon
+    dv.setUint16(4, 1, true);        // one image
+    out[6] = size >= 256 ? 0 : size; // width
+    out[7] = size >= 256 ? 0 : size; // height
+    out[8] = 0;                      // palette
+    out[9] = 0;                      // reserved
+    dv.setUint16(10, 1, true);       // planes
+    dv.setUint16(12, 32, true);      // bpp
+    dv.setUint32(14, bytes.length, true);
+    dv.setUint32(18, 22, true);
+    out.set(bytes, 22);
+    return new Blob([out], { type: "image/x-icon" });
+  });
+}
+function convertImage(file, ext, target){
+  return loadDrawable(file, ext).then(function(img){
+    var w = img.naturalWidth || img.width || 512;
+    var h = img.naturalHeight || img.height || 512;
+    if (target === "ico" && (w > 256 || h > 256)) {
+      var s = 256 / Math.max(w, h);
+      w = Math.max(1, Math.round(w * s));
+      h = Math.max(1, Math.round(h * s));
+    }
+    var canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext("2d");
+    if (target === "jpeg") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    if (target === "ico") {
+      return canvasToBlob(canvas, "image/png").then(function(b){ return pngToIco(b, w); });
+    }
+    if (target === "bmp") return Promise.resolve(canvasToBmp(canvas));
+    if (target === "gif") return canvasToGif(canvas);
+    if (target === "pdf") return canvasToPdfBlob(canvas);
+    var mime = target === "jpeg" ? "image/jpeg" : "image/" + target;
+    var q = target === "png" ? undefined : 0.92;
+    return canvasToBlob(canvas, mime, q);
+  });
+}
+
+// ---------- audio ----------
+function decodeAudio(file){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = new AC();
+  return file.arrayBuffer().then(function(ab){
+    return new Promise(function(res, rej){
+      ctx.decodeAudioData(ab, function(buf){ res(buf); }, function(){
+        rej(new Error("This browser could not decode that audio file."));
+      });
+    });
+  }).finally(function(){ if (ctx.close) ctx.close(); });
+}
+function resample(buf, rate){
+  if (buf.sampleRate === rate) return Promise.resolve(buf);
+  var frames = Math.ceil(buf.duration * rate);
+  var off = new OfflineAudioContext(buf.numberOfChannels, frames, rate);
+  var src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start(0);
+  return off.startRendering();
+}
+function floatTo16(f){
+  var out = new Int16Array(f.length);
+  for (var i = 0; i < f.length; i++) {
+    var v = Math.max(-1, Math.min(1, f[i]));
+    out[i] = v < 0 ? v * 32768 : v * 32767;
+  }
+  return out;
+}
+function encodeWav(buf){
+  var ch = buf.numberOfChannels, rate = buf.sampleRate;
+  var len = buf.length;
+  var dataSize = len * ch * 2;
+  var out = new Uint8Array(44 + dataSize);
+  var dv = new DataView(out.buffer);
+  function ws(o, s){ for (var i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); }
+  ws(0, "RIFF"); dv.setUint32(4, 36 + dataSize, true); ws(8, "WAVE");
+  ws(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, ch, true); dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * ch * 2, true); dv.setUint16(32, ch * 2, true);
+  dv.setUint16(34, 16, true); ws(36, "data"); dv.setUint32(40, dataSize, true);
+  var chans = [];
+  for (var c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  var p = 44;
+  for (var i = 0; i < len; i++) {
+    for (var c2 = 0; c2 < ch; c2++) {
+      var v = Math.max(-1, Math.min(1, chans[c2][i]));
+      dv.setInt16(p, v < 0 ? v * 32768 : v * 32767, true);
+      p += 2;
+    }
+  }
+  return new Blob([out], { type: "audio/wav" });
+}
+function encodeMp3(buf){
+  return resample(buf, 44100).then(function(b){
+    var ch = b.numberOfChannels;
+    var left = floatTo16(b.getChannelData(0));
+    var right = ch > 1 ? floatTo16(b.getChannelData(1)) : null;
+    var enc = new lamejs.Mp3Encoder(Math.min(ch, 2), 44100, 192);
+    var parts = [];
+    var block = 1152;
+    for (var i = 0; i < left.length; i += block) {
+      var l = left.subarray(i, i + block);
+      var r = right ? right.subarray(i, i + block) : null;
+      var d = right ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
+      if (d.length) parts.push(new Int8Array(d));
+    }
+    var tail = enc.flush();
+    if (tail.length) parts.push(new Int8Array(tail));
+    return new Blob(parts, { type: "audio/mpeg" });
+  });
+}
+function convertAudio(file, target){
+  return decodeAudio(file).then(function(buf){
+    return target === "mp3" ? encodeMp3(buf) : encodeWav(buf);
+  });
+}
+
+// ---------- text / data ----------
+function parseCSV(text, delimiter = ","){
+  var rows = [], row = [], cur = "", inQ = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delimiter) { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows;
+}
+function csvToJson(text, delimiter){
+  var rows = parseCSV(text, delimiter);
+  if (!rows.length) throw new Error("Empty CSV.");
+  var head = rows[0];
+  if (new Set(head).size !== head.length || rows.some(r=>r.length>head.length)) throw new Error("Use unique column names and the same number of fields per row.");
+  return JSON.stringify(rows.slice(1).map(function(r){
+    var o = Object.create(null);
+    head.forEach(function(h, i){ o[h] = r[i] !== undefined ? r[i] : ""; });
+    return o;
+  }), null, 2);
+}
+function jsonToCsv(text, delimiter = ","){
+  var data = JSON.parse(text);
+  if (!Array.isArray(data) || !data.length) throw new Error("JSON must be an array of objects (a list of rows).");
+  var flat = data.map(function(item){
+    if (item === null || typeof item !== "object" || Array.isArray(item))
+      throw new Error("JSON must be an array of objects (a list of rows).");
+    var o = Object.create(null);
+    Object.keys(item).forEach(function(k){
+      var v = item[k];
+      o[k] = (v !== null && typeof v === "object") ? JSON.stringify(v) : v;
+    });
+    return o;
+  });
+  var cols = [];
+  flat.forEach(function(o){
+    Object.keys(o).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); });
+  });
+  function cell(v){
+    var s = v === null || v === undefined ? "" : String(v);
+    return (s.includes(delimiter) || /["\n\r]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var lines = [cols.map(cell).join(delimiter)];
+  flat.forEach(function(o){
+    lines.push(cols.map(function(c){ return cell(o[c]); }).join(delimiter));
+  });
+  return lines.join("\r\n");
+}
+function mdInline(s){
+  return s
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+function mdToHtml(md){
+  var lines = md.replace(/\r\n?/g, "\n").split("\n");
+  var html = [], i = 0;
+  while (i < lines.length) {
+    var line = lines[i];
+    if (/^```/.test(line)) {
+      var code = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
+      i++;
+      html.push("<pre><code>" + code.join("\n").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + "</code></pre>");
+      continue;
+    }
+    var h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { html.push("<h" + h[1].length + ">" + mdInline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+      var ordered = /^\s*\d+\./.test(line);
+      var tag = ordered ? "ol" : "ul";
+      var items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+        items.push("<li>" + mdInline(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, "")) + "</li>");
+        i++;
+      }
+      html.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      var q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      html.push("<blockquote>" + mdInline(q.join(" ")) + "</blockquote>");
+      continue;
+    }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+    if (/^\s*$/.test(line)) { i++; continue; }
+    var para = [line];
+    i++;
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^(#{1,6}\s|```|\s*([-*+]|\d+\.)\s|\s*>)/.test(lines[i])) {
+      para.push(lines[i]); i++;
+    }
+    html.push("<p>" + mdInline(para.join(" ")) + "</p>");
+  }
+  return '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Document</title>\n' +
+    '<style>body{font-family:Georgia,serif;max-width:700px;margin:40px auto;padding:0 16px;line-height:1.5;color:#222}code,pre{background:#f0ead9;padding:2px 4px;border-radius:3px}pre{padding:10px;overflow-x:auto}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:12px;color:#555}</style>\n' +
+    "</head><body>\n" + html.join("\n") + "\n</body></html>";
+}
+function mdToTxt(md){
+  return md
+    .replace(/```[\s\S]*?```/g, function(m){ return m.replace(/```\w*\n?/g, ""); })
+    .replace(/^(#{1,6})\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "- ")
+    .replace(/^\s*(-{3,}|\*{3,})\s*$/gm, "---");
+}
+function htmlToTxt(html){
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  return (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function textToPdf(text, title){
+  var doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+  doc.setFont("courier", "normal");
+  doc.setFontSize(10);
+  var margin = 56, lineH = 14;
+  var lines = doc.splitTextToSize(text, 612 - margin * 2);
+  var y = margin;
+  doc.setFontSize(13);
+  if (title) { doc.text(title, margin, y); y += lineH * 1.6; doc.setFontSize(10); }
+  for (var i = 0; i < lines.length; i++) {
+    if (y > 792 - margin) { doc.addPage(); y = margin; }
+    doc.text(lines[i], margin, y);
+    y += lineH;
+  }
+  return doc.output("blob");
+}
+function convertText(file, ext, target){
+  return file.text().then(function(text){
+    var base = file.name.replace(/\.[^.]+$/, "");
+    if (ext === "tsv" && target === "json") return new Blob([csvToJson(text, "\t")], {type:"application/json"});
+    if (ext === "json" && target === "tsv") return new Blob([jsonToCsv(text,"\t")], {type:"text/tab-separated-values"});
+    if ((ext === "csv" || ext === "tsv") && (target === "csv" || target === "tsv")) {
+      const d = target === "tsv" ? "\t" : ",";
+      const rows = parseCSV(text, ext === "tsv" ? "\t" : ",");
+      const output = rows.map(r => r.map(v => (v.includes(d) || /["\r\n]/.test(v)) ? '"' + v.replace(/"/g,'""') + '"' : v).join(d)).join("\r\n");
+      return new Blob([output], {type:target === "tsv" ? "text/tab-separated-values" : "text/csv"});
+    }
+    if (ext === "csv" && target === "json") return new Blob([csvToJson(text)], { type: "application/json" });
+    if (ext === "json" && target === "csv") return new Blob([jsonToCsv(text)], { type: "text/csv" });
+    if ((ext === "md" || ext === "markdown") && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "md" || ext === "markdown") && target === "txt") return new Blob([mdToTxt(text)], { type: "text/plain" });
+    if ((ext === "md" || ext === "markdown") && target === "pdf") return textToPdf(mdToTxt(text), base);
+    if (ext === "txt" && target === "pdf") return textToPdf(text, base);
+    if (ext === "txt" && target === "rtf") return new Blob([txtToRtf(text)], { type: "application/rtf" });
+    if (ext === "rtf" && target === "txt") return new Blob([rtfToTxt(text)], { type: "text/plain" });
+    if (ext === "txt" && target === "md") return new Blob([text], { type: "text/markdown" });
+    if (ext === "txt" && target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+    if ((ext === "html" || ext === "htm") && target === "txt") return new Blob([htmlToTxt(text)], { type: "text/plain" });
+    if (DOC_PAIRS[ext] && DOC_PAIRS[ext].indexOf(target) >= 0) {
+      if (target === "pdf") return textToPdf(text, base);
+      if (target === "rtf") return new Blob([txtToRtf(text)], { type: "application/rtf" });
+      if (target === "md") return new Blob([text], { type: "text/markdown" });
+      if (target === "html") return new Blob([mdToHtml(text)], { type: "text/html" });
+      if (target === "txt") return new Blob([text], { type: "text/plain" });
+      if (target === "docx") return txtToDocx(text);
+    }
+    throw new Error("That conversion pair is not supported.");
+  });
+}
+
+// Reads G-code text from plain-text files or decodes Prusa binary .bgcode on-device.
+function gcodeText(file, ext){
+  if (ext === "bgcode") return file.arrayBuffer().then(function(buf){ return Bgcode.decode(buf); });
+  return file.text();
+}
+
+// ---------- dispatch ----------
+var _progressCb = null;
+// ---------- batch 8: code/markup text aliases, mht, json5/msgpack/bson, xls, cpio/ar/deb/lz4, topojson/osm/shp, odp/oxps/pdb, hdr/dds/exr, image->pdf, pdf->images ----------
+
+// registrations (must run after the format table declarations above)
+(function(){
+  ["c","cpp","h","hpp","cs","java","js","jsx","ts","tsx","py","css","scss","less","php","rb","go","rs","swift","kt","lua","pl","r","sql","sh","ps1","bat","dart","vue","scala","rst","adoc","org"].forEach(function(e){ DOC_PAIRS[e] = ["pdf","md","html","rtf","docx"]; });
+  DOC_PAIRS.mht = ["html","txt"]; DOC_PAIRS.mhtml = ["html","txt"];
+  DOC_PAIRS.pdf = DOC_PAIRS.pdf.concat(["png","jpeg"]);
+  DATA_PAIRS.json5 = ["json"]; DATA_PAIRS.msgpack = ["json"]; DATA_PAIRS.bson = ["json"];
+  SHEET_PAIRS.xls = ["csv","tsv","json"];
+  ARCHIVE_PAIRS.cpio = ["extract"]; ARCHIVE_PAIRS.ar = ["extract"]; ARCHIVE_PAIRS.deb = ["extract"]; ARCHIVE_PAIRS.lz4 = ["extract"];
+  SEVENZ_IN.push("cpio","ar","deb");
+  GEO_PAIRS.topojson = ["geojson"]; GEO_PAIRS.osm = ["geojson"]; GEO_PAIRS.shp = ["geojson"];
+  OFFICE_PAIRS.odp = ["txt"]; OFFICE_PAIRS.oxps = ["txt"]; OFFICE_PAIRS.pdb = ["txt"];
+  AUDIO_FF_IN.push("tta","ra","aifc");
+  VIDEO_FF_IN.push("asf","rmvb","divx","f4v");
+  IMAGE_IN.push("hdr","dds","exr");
+})();
+
+// ---------- mht / mhtml -> html / txt ----------
+function mhtToHtml(text){
+  var m = /\r?\n\r?\n/.exec(text);
+  if (!m) throw new Error("Not an MHT file.");
+  var head = text.slice(0, m.index).replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+  var body = text.slice(m.index + m[0].length);
+  var ctype = (/^Content-Type:\s*([^\n]+)$/mi.exec(head) || [])[1] || "";
+  var charset = (/charset="?([^";\s]+)"?/i.exec(ctype) || [])[1] || "utf-8";
+  if (/^multipart\//i.test(ctype.trim())) {
+    var boundary = (/boundary="?([^";]+)"?/i.exec(ctype) || [])[1];
+    if (!boundary) throw new Error("Multipart MHT without a boundary.");
+    var parts = body.split("--" + boundary);
+    for (var i = 0; i < parts.length; i++) {
+      var pm = /\r?\n\r?\n/.exec(parts[i]);
+      if (!pm) continue;
+      var phead = parts[i].slice(0, pm.index).replace(/\r/g, "").replace(/\n[ \t]/g, " ");
+      var pbody = parts[i].slice(pm.index + pm[0].length).replace(/\r?\n--[^\n]*$/, "");
+      var pct = (/^Content-Type:\s*([^\s;]+)/mi.exec(phead) || [])[1] || "";
+      if (pct.toLowerCase() !== "text/html") continue;
+      var pen = (/^Content-Transfer-Encoding:\s*([^\s]+)/mi.exec(phead) || [])[1] || "";
+      var pcs = (/charset="?([^";\s]+)"?/i.exec(phead) || [])[1] || charset;
+      return decodeBodyStr(pbody, pen, pcs);
+    }
+    throw new Error("No HTML part found in that MHT file.");
+  }
+  var enc = (/^Content-Transfer-Encoding:\s*([^\s]+)/mi.exec(head) || [])[1] || "";
+  if (!/^text\/html/i.test(ctype.trim())) throw new Error("No HTML content in that MHT file.");
+  return decodeBodyStr(body, enc, charset);
+}
+
+// ---------- json5 -> json ----------
+var SRC_JSON5 = "https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js";
+// ---------- msgpack -> json ----------
+var SRC_MSGPACK = "https://cdn.jsdelivr.net/npm/msgpack-lite@0.1.26/dist/msgpack.min.js";
+
+// ---------- bson -> json (pure JS) ----------
+function bsonDecode(buf){
+  var dv = new DataView(buf);
+  var b = new Uint8Array(buf);
+  var td = new TextDecoder("utf-8");
+  function cstr(pos){ var end = pos; while (end < b.length && b[end]) end++; return { s: td.decode(b.subarray(pos, end)), next: end + 1 }; }
+  function doc(pos){
+    if (pos + 4 > b.length) throw new Error("Truncated BSON.");
+    var len = dv.getInt32(pos, true);
+    if (len < 5 || pos + len > b.length) throw new Error("Truncated BSON.");
+    var out = {};
+    var p = pos + 4;
+    while (p < pos + len - 1) {
+      var type = b[p++];
+      var nm = cstr(p); p = nm.next;
+      var v;
+      switch (type) {
+        case 0x01: v = dv.getFloat64(p, true); p += 8; break;
+        case 0x02: case 0x0D: case 0x0E: {
+          var sl = dv.getInt32(p, true); p += 4;
+          v = td.decode(b.subarray(p, p + sl - 1)); p += sl; break;
+        }
+        case 0x03: v = doc(p).val; p += dv.getInt32(p, true); break;
+        case 0x04: {
+          var sub = doc(p); p += dv.getInt32(p, true);
+          var arr = [];
+          Object.keys(sub.val).forEach(function(k){ arr[+k] = sub.val[k]; });
+          v = arr; break;
+        }
+        case 0x05: {
+          var bl = dv.getInt32(p, true); p += 5; // skip subtype byte
+          var bin = b.subarray(p, p + bl); p += bl;
+          var s = "";
+          for (var i = 0; i < bin.length; i++) s += String.fromCharCode(bin[i]);
+          v = btoa(s); break;
+        }
+        case 0x07: {
+          var hex = "";
+          for (var j = 0; j < 12; j++) hex += ("0" + b[p + j].toString(16)).slice(-2);
+          v = hex; p += 12; break;
+        }
+        case 0x08: v = !!b[p]; p += 1; break;
+        case 0x09: v = new Date(Number(dv.getBigInt64(p, true))).toISOString(); p += 8; break;
+        case 0x0A: case 0x06: case 0x7F: case 0xFF: v = null; break;
+        case 0x0B: { var re = cstr(p); p = re.next; var fl = cstr(p); p = fl.next; v = "/" + re.s + "/" + fl.s; break; }
+        case 0x10: v = dv.getInt32(p, true); p += 4; break;
+        case 0x11: case 0x12: v = Number(dv.getBigInt64(p, true)); p += 8; break;
+        case 0x13: { var dhex = ""; for (var k = 15; k >= 0; k--) dhex += ("0" + b[p + k].toString(16)).slice(-2); v = dhex; p += 16; break; }
+        default: throw new Error("Unsupported BSON type 0x" + type.toString(16) + ".");
+      }
+      out[nm.s] = v;
+    }
+    return { val: out, len: len };
+  }
+  return doc(0).val;
+}
+
+// ---------- lz4 frame -> extract ----------
+function lz4BlockDecompress(src){
+  var out = [];
+  var i = 0;
+  while (i < src.length) {
+    var token = src[i++];
+    var lit = token >> 4;
+    if (lit === 15) { var s; do { s = src[i++]; lit += s; } while (s === 255); }
+    for (var l = 0; l < lit; l++) out.push(src[i++]);
+    if (i >= src.length) break;
+    var off = src[i] | (src[i + 1] << 8); i += 2;
+    if (!off) throw new Error("Corrupt LZ4 block (zero offset).");
+    var ml = token & 15;
+    if (ml === 15) { var s2; do { s2 = src[i++]; ml += s2; } while (s2 === 255); }
+    ml += 4;
+    var start = out.length - off;
+    if (start < 0) throw new Error("Corrupt LZ4 block (bad offset).");
+    for (var k = 0; k < ml; k++) out.push(out[start + k]);
+  }
+  return Uint8Array.from(out);
+}
+function extractLz4(file){
+  return file.arrayBuffer().then(function(ab){
+    var out = lz4FrameDecompress(new Uint8Array(ab));
+    return { multi: [{ name: file.name.replace(/\.lz4$/i, "") || "file", blob: new Blob([out]) }], kind: "extract" };
+  });
+}
+function lz4FrameDecompress(b){
+  var dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 7 || dv.getUint32(0, true) !== 0x184D2204) throw new Error("Not an LZ4 frame file.");
+  var flg = b[4];
+  if ((flg >> 6) !== 1) throw new Error("Unsupported LZ4 frame version.");
+  var pos = 5;
+  pos++; // BD
+  if (flg & 0x08) pos += 8; // content size
+  if (flg & 0x01) pos += 4; // dict id
+  pos++; // header checksum
+  var out = [];
+  while (true) {
+    if (pos + 4 > b.length) throw new Error("Truncated LZ4 frame.");
+    var sz = dv.getUint32(pos, true); pos += 4;
+    if (sz === 0) break;
+    var raw = (sz & 0x80000000) !== 0;
+    var len = sz & 0x7fffffff;
+    var data = b.subarray(pos, pos + len); pos += len;
+    if (flg & 0x10) pos += 4; // block checksum
+    var chunk = raw ? data : lz4BlockDecompress(data);
+    for (var i = 0; i < chunk.length; i++) out.push(chunk[i]);
+  }
+  return Uint8Array.from(out);
+}
+
+// ---------- topojson -> geojson ----------
+function topojsonToGeojson(topo){
+  if (!topo || topo.type !== "Topology") throw new Error("Not a TopoJSON topology.");
+  var arcs = (topo.arcs || []).map(function(arc){
+    var x = 0, y = 0, pts = [];
+    arc.forEach(function(p){
+      x += p[0]; y += p[1];
+      pts.push(topo.transform ? [x * topo.transform.scale[0] + topo.transform.translate[0], y * topo.transform.scale[1] + topo.transform.translate[1]] : [x, y]);
+    });
+    return pts;
+  });
+  function ring(idxs){
+    var pts = [];
+    idxs.forEach(function(i){
+      var a = i >= 0 ? arcs[i] : arcs[~i].slice().reverse();
+      for (var j = pts.length ? 1 : 0; j < a.length; j++) pts.push(a[j]);
+    });
+    return pts;
+  }
+  function geom(g){
+    if (!g) return null;
+    function pt(c){ return topo.transform ? [c[0] * topo.transform.scale[0] + topo.transform.translate[0], c[1] * topo.transform.scale[1] + topo.transform.translate[1]] : c; }
+    switch (g.type) {
+      case "Point": return { type: "Point", coordinates: pt(g.coordinates) };
+      case "MultiPoint": return { type: "MultiPoint", coordinates: g.coordinates.map(pt) };
+      case "LineString": return { type: "LineString", coordinates: ring(g.arcs) };
+      case "MultiLineString": return { type: "MultiLineString", coordinates: g.arcs.map(ring) };
+      case "Polygon": return { type: "Polygon", coordinates: g.arcs.map(ring) };
+      case "MultiPolygon": return { type: "MultiPolygon", coordinates: g.arcs.map(function(rings){ return rings.map(ring); }) };
+      case "GeometryCollection": return null;
+      default: return null;
+    }
+  }
+  function flatten(g, out){
+    if (g.type === "GeometryCollection") { g.geometries.forEach(function(x){ flatten(x, out); }); return; }
+    var gm = geom(g);
+    if (!gm) return;
+    var props = g.properties || {};
+    if (g.id !== undefined) props = Object.assign({ id: g.id }, props);
+    out.push({ type: "Feature", geometry: gm, properties: props });
+  }
+  var feats = [];
+  Object.keys(topo.objects || {}).forEach(function(k){ flatten(topo.objects[k], feats); });
+  if (!feats.length) throw new Error("No geometries found in that TopoJSON.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+
+// ---------- osm -> geojson ----------
+function osmToGeojson(text){
+  var doc = xmlDoc(text);
+  var nodeEls = doc.getElementsByTagName("node");
+  if (!nodeEls.length) throw new Error("No nodes found in that OSM file.");
+  function tagsOf(el){
+    var t = {};
+    var ts = el.getElementsByTagName("tag");
+    for (var i = 0; i < ts.length; i++) t[ts[i].getAttribute("k")] = ts[i].getAttribute("v");
+    return t;
+  }
+  var nodes = {};
+  var feats = [];
+  for (var i = 0; i < nodeEls.length; i++) {
+    var el = nodeEls[i];
+    var id = el.getAttribute("id");
+    var coord = [parseFloat(el.getAttribute("lon")), parseFloat(el.getAttribute("lat"))];
+    nodes[id] = coord;
+    var tags = tagsOf(el);
+    if (Object.keys(tags).length) feats.push({ type: "Feature", geometry: { type: "Point", coordinates: coord }, properties: tags });
+  }
+  var areaTags = ["building","landuse","natural","amenity","leisure","area"];
+  var wayEls = doc.getElementsByTagName("way");
+  for (var w = 0; w < wayEls.length; w++) {
+    var nds = wayEls[w].getElementsByTagName("nd");
+    var coords = [];
+    for (var d = 0; d < nds.length; d++) {
+      var c = nodes[nds[d].getAttribute("ref")];
+      if (c) coords.push(c);
+    }
+    if (coords.length < 2) continue;
+    var wtags = tagsOf(wayEls[w]);
+    var closed = nds.length > 2 && nds[0].getAttribute("ref") === nds[nds.length - 1].getAttribute("ref");
+    var isArea = closed && areaTags.some(function(t){ return wtags[t] !== undefined; });
+    feats.push({ type: "Feature", geometry: isArea ? { type: "Polygon", coordinates: [coords] } : { type: "LineString", coordinates: coords }, properties: wtags });
+  }
+  if (!feats.length) throw new Error("No features found in that OSM file.");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+
+// ---------- shp -> geojson (geometry only) ----------
+function shpToGeojson(buf){
+  var dv = new DataView(buf);
+  if (buf.byteLength < 100 || dv.getInt32(0, false) !== 9994) throw new Error("Not a shapefile (.shp).");
+  var feats = [];
+  var pos = 100;
+  function ringOrLine(off, numParts, numPoints){
+    var parts = [];
+    for (var i = 0; i < numParts; i++) { parts.push(dv.getInt32(off, true)); off += 4; }
+    var pts = [];
+    for (var p = 0; p < numPoints; p++) { pts.push([dv.getFloat64(off, true), dv.getFloat64(off + 8, true)]); off += 16; }
+    return { parts: parts, pts: pts, next: off };
+  }
+  while (pos + 8 <= buf.byteLength) {
+    var recLen = dv.getInt32(pos + 4, false) * 2;
+    var c = pos + 8;
+    if (c + recLen > buf.byteLength) break;
+    var type = dv.getInt32(c, true); c += 4;
+    var geometry = null;
+    if (type === 0) { /* null record */ }
+    else if (type === 1 || type === 11 || type === 21) {
+      geometry = { type: "Point", coordinates: [dv.getFloat64(c, true), dv.getFloat64(c + 8, true)] };
+    }
+    else if (type === 8) {
+      var n8 = dv.getInt32(c + 32, true); c += 36;
+      var mp = [];
+      for (var m8 = 0; m8 < n8; m8++) { mp.push([dv.getFloat64(c, true), dv.getFloat64(c + 8, true)]); c += 16; }
+      geometry = { type: "MultiPoint", coordinates: mp };
+    }
+    else if (type === 3 || type === 5 || type === 13 || type === 15 || type === 23 || type === 25) {
+      var numParts = dv.getInt32(c + 32, true);
+      var numPoints = dv.getInt32(c + 36, true);
+      var rl = ringOrLine(c + 40, numParts, numPoints);
+      var segs = rl.parts.map(function(start, si){
+        var end = si + 1 < rl.parts.length ? rl.parts[si + 1] : numPoints;
+        return rl.pts.slice(start, end);
+      });
+      if (type === 3 || type === 13 || type === 23) {
+        geometry = segs.length === 1 ? { type: "LineString", coordinates: segs[0] } : { type: "MultiLineString", coordinates: segs };
+      } else {
+        geometry = { type: "Polygon", coordinates: segs };
+      }
+    }
+    else { pos += 8 + recLen; continue; }
+    if (geometry) feats.push({ type: "Feature", geometry: geometry, properties: { record: feats.length + 1 } });
+    pos += 8 + recLen;
+  }
+  if (!feats.length) throw new Error("No shapes found in that shapefile (or an unsupported shape type).");
+  return JSON.stringify({ type: "FeatureCollection", features: feats }, null, 2) + "\n";
+}
+
+// ---------- pdb (PalmDOC) -> txt ----------
+function pdbToTxt(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (b.length < 78) throw new Error("Not a PDB file.");
+  var numRecs = dv.getUint16(76, false);
+  if (numRecs < 1) throw new Error("Not a PDB file.");
+  var recOff = [];
+  for (var i = 0; i < numRecs; i++) recOff.push(dv.getUint32(78 + i * 8, false));
+  var r0 = recOff[0];
+  var compression = dv.getUint16(r0, false);
+  if (compression !== 1 && compression !== 2) throw new Error("That PDB uses an unsupported compression (only plain and PalmDOC text are readable).");
+  var textLen = dv.getUint32(r0 + 4, false);
+  var recCount = dv.getUint16(r0 + 8, false);
+  var parts = [];
+  var last = Math.min(1 + recCount, numRecs);
+  for (var r = 1; r < last; r++) {
+    var data = b.slice(recOff[r], r + 1 < numRecs ? recOff[r + 1] : b.length);
+    parts.push(compression === 2 ? palmdocDecompress(data) : data);
+  }
+  var total = parts.reduce(function(a, p){ return a + p.length; }, 0);
+  var all = new Uint8Array(total), o = 0;
+  parts.forEach(function(p){ all.set(p, o); o += p.length; });
+  if (textLen && textLen < all.length) all = all.slice(0, textLen);
+  var text = new TextDecoder("windows-1252").decode(all);
+  text = htmlToTxt(text.replace(/<mbp:pagebreak[^>]*>/gi, "\n\n"));
+  if (!text.trim()) throw new Error("No readable text in that PDB file.");
+  return text.trim() + "\n";
+}
+
+// ---------- hdr (Radiance RGBE) decode -> {width,height,data} ----------
+function rgbeToRgba(r, g, b2, e, out, o){
+  if (e === 0) { out[o] = out[o + 1] = out[o + 2] = 0; out[o + 3] = 255; return; }
+  var f = Math.pow(2, e - 136);
+  out[o]     = Math.min(255, Math.round(Math.pow(Math.min(1, r * f / 255 * 4), 1 / 2.2) * 255));
+  out[o + 1] = Math.min(255, Math.round(Math.pow(Math.min(1, g * f / 255 * 4), 1 / 2.2) * 255));
+  out[o + 2] = Math.min(255, Math.round(Math.pow(Math.min(1, b2 * f / 255 * 4), 1 / 2.2) * 255));
+  out[o + 3] = 255;
+}
+function decodeHdr(buf){
+  var b = new Uint8Array(buf);
+  var pos = 0;
+  function line(){
+    var s = "";
+    while (pos < b.length && b[pos] !== 10) s += String.fromCharCode(b[pos++]);
+    pos++;
+    return s;
+  }
+  var magic = line();
+  if (magic !== "#?RADIANCE" && magic !== "#?RGBE") throw new Error("Not a Radiance HDR file.");
+  var l = line();
+  while (l !== "" && pos < b.length) l = line();
+  var dim = line();
+  var dm = /^-Y (\d+) \+X (\d+)/.exec(dim);
+  if (!dm) throw new Error("Unsupported HDR orientation (only -Y +X scans).");
+  var h = +dm[1], w = +dm[2];
+  if (w * h > 67108864) throw new Error("That HDR image is too large.");
+  var data = new Uint8ClampedArray(w * h * 4);
+  var flat = w < 8 || w > 0x7fff;
+  for (var y = 0; y < h; y++) {
+    if (flat) {
+      for (var x = 0; x < w; x++) {
+        rgbeToRgba(b[pos], b[pos + 1], b[pos + 2], b[pos + 3], data, (y * w + x) * 4);
+        pos += 4;
+      }
+    } else {
+      if (b[pos] !== 2 || b[pos + 1] !== 2 || (b[pos + 2] & 0x80)) { // old-style flat scanline
+        for (var x2 = 0; x2 < w; x2++) {
+          rgbeToRgba(b[pos], b[pos + 1], b[pos + 2], b[pos + 3], data, (y * w + x2) * 4);
+          pos += 4;
+        }
+        continue;
+      }
+      var sw = (b[pos + 2] << 8) | b[pos + 3];
+      if (sw !== w) throw new Error("Corrupt HDR scanline.");
+      pos += 4;
+      var chans = [new Uint8Array(w), new Uint8Array(w), new Uint8Array(w), new Uint8Array(w)];
+      for (var c = 0; c < 4; c++) {
+        var x3 = 0;
+        while (x3 < w) {
+          var count = b[pos++];
+          if (count > 128) {
+            count -= 128;
+            var v = b[pos++];
+            for (var k = 0; k < count; k++) chans[c][x3++] = v;
+          } else {
+            for (var k2 = 0; k2 < count; k2++) chans[c][x3++] = b[pos++];
+          }
+        }
+      }
+      for (var x4 = 0; x4 < w; x4++) rgbeToRgba(chans[0][x4], chans[1][x4], chans[2][x4], chans[3][x4], data, (y * w + x4) * 4);
+    }
+  }
+  return { width: w, height: h, data: data };
+}
+
+// ---------- dds decode -> {width,height,data} ----------
+function ddsColor565(c){
+  return [(c >> 11 & 31) * 255 / 31, (c >> 5 & 63) * 255 / 63, (c & 31) * 255 / 31];
+}
+function decodeDds(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (b.length < 128 || b[0] !== 0x44 || b[1] !== 0x44 || b[2] !== 0x53 || b[3] !== 0x20) throw new Error("Not a DDS file.");
+  var h = dv.getUint32(12, true), w = dv.getUint32(16, true);
+  if (w * h > 67108864) throw new Error("That DDS image is too large.");
+  var fourCC = String.fromCharCode(b[84], b[85], b[86], b[87]);
+  var bitCount = dv.getUint32(88, true);
+  var data = new Uint8ClampedArray(w * h * 4);
+  var pos = 128;
+  function dxtColorBlock(blockPos, x0, y0, alphaMode){
+    var c0 = dv.getUint16(blockPos, true), c1 = dv.getUint16(blockPos + 2, true);
+    var cols = [ddsColor565(c0), ddsColor565(c1)];
+    if (c0 > c1 || alphaMode === "dxt5") {
+      cols.push([(cols[0][0] * 2 + cols[1][0]) / 3, (cols[0][1] * 2 + cols[1][1]) / 3, (cols[0][2] * 2 + cols[1][2]) / 3]);
+      cols.push([(cols[0][0] + cols[1][0] * 2) / 3, (cols[0][1] + cols[1][1] * 2) / 3, (cols[0][2] + cols[1][2] * 2) / 3]);
+    } else {
+      cols.push([(cols[0][0] + cols[1][0]) / 2, (cols[0][1] + cols[1][1]) / 2, (cols[0][2] + cols[1][2]) / 2]);
+      cols.push([0, 0, 0]);
+    }
+    var bits = dv.getUint32(blockPos + 4, true);
+    for (var py = 0; py < 4; py++) {
+      for (var px = 0; px < 4; px++) {
+        var idx = (bits >> ((py * 4 + px) * 2)) & 3;
+        var X = x0 + px, Y = y0 + py;
+        if (X >= w || Y >= h) continue;
+        var o = (Y * w + X) * 4;
+        data[o] = cols[idx][0]; data[o + 1] = cols[idx][1]; data[o + 2] = cols[idx][2];
+        if (alphaMode === "dxt1") data[o + 3] = (idx === 3 && c0 <= c1) ? 0 : 255;
+      }
+    }
+  }
+  if (fourCC === "DXT1") {
+    for (var by = 0; by < Math.ceil(h / 4); by++) for (var bx = 0; bx < Math.ceil(w / 4); bx++) { dxtColorBlock(pos, bx * 4, by * 4, "dxt1"); pos += 8; }
+  } else if (fourCC === "DXT5") {
+    for (var by2 = 0; by2 < Math.ceil(h / 4); by2++) for (var bx2 = 0; bx2 < Math.ceil(w / 4); bx2++) {
+      var a0 = b[pos], a1 = b[pos + 1];
+      var alphas = [a0, a1];
+      if (a0 > a1) { for (var ai = 1; ai <= 6; ai++) alphas.push(((7 - ai) * a0 + ai * a1) / 7); }
+      else { for (var ai2 = 1; ai2 <= 4; ai2++) alphas.push(((5 - ai2) * a0 + ai2 * a1) / 5); alphas.push(0); alphas.push(255); }
+      var aBits = 0;
+      for (var ab = 2; ab < 8; ab++) aBits += b[pos + ab] * Math.pow(2, (ab - 2) * 8);
+      for (var ay = 0; ay < 4; ay++) for (var ax = 0; ax < 4; ax++) {
+        var ai3 = Math.floor(aBits / Math.pow(2, (ay * 4 + ax) * 3)) % 8;
+        var AX = bx2 * 4 + ax, AY = by2 * 4 + ay;
+        if (AX < w && AY < h) data[(AY * w + AX) * 4 + 3] = alphas[ai3];
+      }
+      dxtColorBlock(pos + 8, bx2 * 4, by2 * 4, "dxt5");
+      pos += 16;
+    }
+    // fill any untouched alpha (should not happen)
+    for (var f = 3; f < data.length; f += 4) if (data[f] === 0) data[f] = 255;
+  } else if (fourCC === "\0\0\0\0" && bitCount === 32) {
+    var rm = dv.getUint32(92, true), gm = dv.getUint32(96, true), bm = dv.getUint32(100, true), am = dv.getUint32(104, true);
+    function ext(px, mask){
+      if (!mask) return 255;
+      var shift = 0; while (((mask >>> shift) & 1) === 0 && shift < 32) shift++;
+      var bits = 0; var t = mask >>> shift; while (t & 1) { bits++; t >>>= 1; }
+      var v = (px & mask) >>> shift;
+      return Math.round(v * 255 / ((1 << bits) - 1));
+    }
+    for (var i = 0; i < w * h; i++) {
+      var px = dv.getUint32(pos, true); pos += 4;
+      data[i * 4] = ext(px, rm); data[i * 4 + 1] = ext(px, gm); data[i * 4 + 2] = ext(px, bm); data[i * 4 + 3] = am ? ext(px, am) : 255;
+    }
+  } else {
+    throw new Error("Unsupported DDS encoding (" + (fourCC.trim() || bitCount + "-bit") + "). Supports DXT1, DXT5 and 32-bit uncompressed.");
+  }
+  return { width: w, height: h, data: data };
+}
+
+// ---------- exr (scanline, none/zip) decode -> {width,height,data} ----------
+function halfToFloat(h){
+  var s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+  if (e === 0) return s * m * Math.pow(2, -24);
+  if (e === 31) return m ? NaN : s * Infinity;
+  return s * (1 + m / 1024) * Math.pow(2, e - 15);
+}
+function decodeExr(buf){
+  var b = new Uint8Array(buf);
+  var dv = new DataView(buf);
+  if (b.length < 12 || dv.getUint32(0, true) !== 0x762f3101) throw new Error("Not an EXR file.");
+  var pos = 8;
+  function readCstr(){ var s = ""; while (b[pos]) s += String.fromCharCode(b[pos++]); pos++; return s; }
+  var channels = null, compression = -1, dw = null;
+  while (b[pos]) {
+    var name = readCstr();
+    var type = readCstr();
+    var size = dv.getUint32(pos, true); pos += 4;
+    if (name === "channels" && type === "chlist") {
+      channels = [];
+      var end = pos + size;
+      while (pos < end && b[pos]) {
+        var cn = readCstr();
+        var ptype = dv.getUint32(pos, true);
+        var xs = dv.getUint32(pos + 8, true), ys = dv.getUint32(pos + 12, true);
+        pos += 16;
+        if (xs !== 1 || ys !== 1) throw new Error("Subsampled EXR channels are not supported.");
+        channels.push({ name: cn, ptype: ptype });
+      }
+      pos = end;
+    } else if (name === "compression") { compression = b[pos]; pos += size; }
+    else if (name === "dataWindow") {
+      var x0 = dv.getInt32(pos, true), y0 = dv.getInt32(pos + 4, true), x1 = dv.getInt32(pos + 8, true), y1 = dv.getInt32(pos + 12, true);
+      dw = { w: x1 - x0 + 1, h: y1 - y0 + 1, y0: y0 };
+      pos += size;
+    } else pos += size;
+  }
+  pos++;
+  if (!channels || !dw || compression < 0) throw new Error("Incomplete EXR header.");
+  if (compression !== 0 && compression !== 3) throw new Error("Unsupported EXR compression (only none and zip).");
+  var linesPer = compression === 3 ? 16 : 1;
+  var numChunks = Math.ceil(dw.h / linesPer);
+  var offsets = [];
+  for (var i = 0; i < numChunks; i++) { offsets.push(dv.getUint32(pos, true)); pos += 8; }
+  var floats = {};
+  channels.forEach(function(c){ floats[c.name] = new Float32Array(dw.w * dw.h).fill(0); });
+  function unzip(data){
+    return loadLib("gzip", SRC_PAKO, function(){ return !!window.pako; }).then(function(){
+      var raw = window.pako.inflate(data);
+      // undo predictor, then undo the even/odd reorder
+      for (var i = 1; i < raw.length; i++) raw[i] = (raw[i] + raw[i - 1] - 128) & 255;
+      var n = raw.length, out = new Uint8Array(n);
+      for (var j = 0; j < n; j++) out[j] = (j % 2 === 0) ? raw[j / 2] : raw[Math.floor((n + 1) / 2) + (j - 1) / 2];
+      return out;
+    });
+  }
+  var chunks = [];
+  var pending = Promise.resolve();
+  for (var ci = 0; ci < numChunks; ci++) (function(ci){
+    var cp = offsets[ci];
+    var y = dv.getInt32(cp, true);
+    var dsize = dv.getUint32(cp + 4, true);
+    var data = b.slice(cp + 8, cp + 8 + dsize);
+    if (compression === 3) {
+      pending = pending.then(function(){ return unzip(data); }).then(function(out){ chunks[ci] = { y: y, data: out }; });
+    } else chunks[ci] = { y: y, data: data };
+  })(ci);
+  return pending.then(function(){
+    chunks.forEach(function(chunk){
+      var cdv = new DataView(chunk.data.buffer, chunk.data.byteOffset, chunk.data.byteLength);
+      var p = 0;
+      var lines = Math.min(linesPer, dw.y0 + dw.h - chunk.y);
+      for (var line = 0; line < lines; line++) {
+        var yy = chunk.y - dw.y0 + line;
+        channels.forEach(function(c){
+          var arr = floats[c.name];
+          for (var x = 0; x < dw.w; x++) {
+            var v;
+            if (c.ptype === 0) { v = cdv.getUint32(p, true); p += 4; }
+            else if (c.ptype === 1) { v = halfToFloat(cdv.getUint16(p, true)); p += 2; }
+            else { v = cdv.getFloat32(p, true); p += 4; }
+            arr[yy * dw.w + x] = v;
+          }
+        });
+      }
+    });
+    var data = new Uint8ClampedArray(dw.w * dw.h * 4);
+    var R = floats.R || floats.Y, G = floats.G || floats.Y, B = floats.B || floats.Y, A = floats.A;
+    if (!R || !G || !B) throw new Error("EXR has no R/G/B channels.");
+    for (var px = 0; px < dw.w * dw.h; px++) {
+      data[px * 4]     = Math.min(255, Math.round(Math.pow(Math.min(1, Math.max(0, R[px])), 1 / 2.2) * 255));
+      data[px * 4 + 1] = Math.min(255, Math.round(Math.pow(Math.min(1, Math.max(0, G[px])), 1 / 2.2) * 255));
+      data[px * 4 + 2] = Math.min(255, Math.round(Math.pow(Math.min(1, Math.max(0, B[px])), 1 / 2.2) * 255));
+      data[px * 4 + 3] = A ? Math.min(255, Math.max(0, Math.round(A[px] * 255))) : 255;
+    }
+    return { width: dw.w, height: dw.h, data: data };
+  });
+}
+function rgbaToCanvas(rgba){
+  var canvas = document.createElement("canvas");
+  canvas.width = rgba.width; canvas.height = rgba.height;
+  var ctx = canvas.getContext("2d");
+  ctx.putImageData(new ImageData(rgba.data, rgba.width, rgba.height), 0, 0);
+  return canvas;
+}
+
+// ---------- image -> pdf ----------
+function canvasToPdfBlob(canvas){
+  return canvasToBlob(canvas, "image/jpeg", 0.92).then(function(blob){
+    return blob.arrayBuffer();
+  }).then(function(ab){
+    return jpegToPdfBlob(new Uint8Array(ab), canvas.width, canvas.height);
+  });
+}
+function jpegToPdfBlob(jpeg, w, h){
+  var enc = new TextEncoder();
+  var parts = [], offsets = [], pos = 0;
+  function add(s){ var u = typeof s === "string" ? enc.encode(s) : s; parts.push(u); pos += u.length; }
+  function pad(n){ var s = String(n); while (s.length < 10) s = "0" + s; return s; }
+  add("%PDF-1.4\n");
+  offsets[1] = pos; add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  offsets[2] = pos; add("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  offsets[3] = pos; add("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + w + " " + h + "] /Resources << /XObject << /Im0 4 0 R >> /ProcSet [/PDF /ImageC] >> /Contents 5 0 R >>\nendobj\n");
+  offsets[4] = pos;
+  add("4 0 obj\n<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
+  add(jpeg);
+  add("\nendstream\nendobj\n");
+  var content = "q\n" + w + " 0 0 " + h + " 0 0 cm\n/Im0 Do\nQ\n";
+  offsets[5] = pos;
+  add("5 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
+  var xref = pos;
+  add("xref\n0 6\n0000000000 65535 f \n");
+  for (var n = 1; n <= 5; n++) add(pad(offsets[n]) + " 00000 n \n");
+  add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+// ---------- pdf -> png/jpeg (page renders) ----------
+function pdfToImages(file, target, onStatus, illustrator){
+  if (onStatus) onStatus("Loading the PDF library...");
+  return loadLib("PDF", SRC_PDFJS, function(){ return !!window.pdfjsLib; }).then(function(){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = SRC_PDFJS_WORKER;
+    return file.arrayBuffer();
+  }).then(function(ab){
+    if (onStatus) onStatus("Rendering pages...");
+    return window.pdfjsLib.getDocument({ data: ab, isEvalSupported: false, enableXfa: false }).promise;
+  }).then(function(pdf){
+    var n = Math.min(pdf.numPages, 20);
+    var out = [];
+    var chain = illustrator ? pdf.getPage(1).then(function(page){return page.getTextContent();}).then(function(content){
+      var warning = content.items.map(function(i){return i.str||"";}).join(" ").replace(/\s+/g," ");
+      if (/(saved without PDF Content|Create PDF Compatible File)/i.test(warning))throw new Error("Resave this Illustrator file with Create PDF Compatible File enabled.");
+    }) : Promise.resolve();
+    for (var p = 1; p <= n; p++) (function(p){
+      chain = chain.then(function(){ return pdf.getPage(p); }).then(function(page){
+        var vp = page.getViewport({ scale: 2 });
+        if (illustrator && (vp.width*vp.height>16000000 || vp.width>10000 || vp.height>10000)) throw new Error("The Illustrator artboard exceeds the 16-megapixel preview limit.");
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+        return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise.then(function(){
+          return canvasToBlob(canvas, target === "png" ? "image/png" : "image/jpeg", 0.92);
+        }).then(function(b){
+          out.push({ name: "page-" + p + (target === "png" ? ".png" : ".jpg"), blob: b });
+        });
+      });
+    })(p);
+    return chain.then(function(){ return { multi: out, kind: "convert" }; });
+  });
+}
+
+// ---------- batch 9: zst, parquet, woff2, har/opml, latm/weba, epub output, docx->html, sub->txt, yaml<->toml, xml->yaml, jsonl->csv, glb output ----------
+
+(function(){
+  ARCHIVE_PAIRS.zst = ["extract"];
+  DATA_PAIRS.har = ["json"]; DATA_PAIRS.opml = ["json"]; DATA_PAIRS.parquet = ["csv","json"];
+  AUDIO_FF_IN.push("latm","weba");
+  DOC_PAIRS.txt.push("epub"); DOC_PAIRS.md.push("epub"); DOC_PAIRS.markdown.push("epub");
+  DATA_PAIRS.jsonl.push("csv","tsv"); DATA_PAIRS.ndjson.push("csv","tsv");
+  DATA_PAIRS.yaml.push("toml"); DATA_PAIRS.yml.push("toml"); DATA_PAIRS.toml.push("yaml");
+  DATA_PAIRS.xml.push("yaml");
+  ["srt","vtt","ass","ssa","lrc","sbv","sub"].forEach(function(e){ SUB_PAIRS[e].push("txt"); });
+  OFFICE_PAIRS.docx.push("html");
+  OFFICE_PAIRS.epub.push("pdf");
+  ["mobi","azw3","azw","prc"].forEach(function(e){ EBOOK2_PAIRS[e].push("pdf"); });
+  Object.keys(MODEL).forEach(function(k){ MODEL[k].push("glb"); });
+})();
+
+// ---------- zst -> extract (fzstd, ESM) ----------
+var SRC_FZSTD = "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm";
+function extractZst(file){
+  if (!_libCache.fzstd) _libCache.fzstd = import(SRC_FZSTD).catch(function(){
+    delete _libCache.fzstd;
+    throw new Error("Could not load the zstd library. Check your connection and try again.");
+  });
+  return _libCache.fzstd.then(function(m){ return file.arrayBuffer().then(function(ab){ return m.decompress(new Uint8Array(ab)); }); }).then(function(out){
+    return { multi: [{ name: file.name.replace(/\.zst$/i, "") || "file", blob: new Blob([out]) }], kind: "extract" };
+  });
+}
+
+// ---------- parquet -> csv/json (hyparquet, ESM) ----------
+var SRC_HYPARQUET = "https://cdn.jsdelivr.net/npm/hyparquet@1.35.1/+esm";
+var SRC_HYPARQUET_C = "https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.5/+esm";
+function parquetToOut(file, target){
+  if (file.size > 64*1024*1024) return Promise.reject(new Error("Parquet files are limited to 64 MB."));
+  if (!_libCache.parquet) _libCache.parquet = Promise.all([import(SRC_HYPARQUET), import(SRC_HYPARQUET_C)]).catch(function(){
+    delete _libCache.parquet;
+    throw new Error("Could not load the parquet library. Check your connection and try again.");
+  });
+  return _libCache.parquet.then(function(libs){
+    return file.arrayBuffer().then(function(ab){
+      var rows = [];
+      return libs[0].parquetRead({ file: ab, compressors: libs[1].compressors, rowFormat: "object", onComplete: function(data){ rows.push.apply(rows, data); } }).then(function(){ return rows; });
+    });
+  }).then(function(rows){
+    if (!rows || !rows.length) throw new Error("No rows found in that parquet file.");
+    if (target === "json") return new Blob([JSON.stringify(rows, null, 2) + "\n"], { type: "application/json" });
+    var cols = [];
+    rows.forEach(function(r){ Object.keys(r).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); }); });
+    var d = target === "tsv" ? "\t" : ",";
+    var lines = [cols.join(d)];
+    rows.forEach(function(r){
+      lines.push(cols.map(function(c){
+        var v = r[c] === undefined || r[c] === null ? "" : String(r[c]);
+        return d === "," ? csvEsc(v) : v;
+      }).join(d));
+    });
+    return new Blob([lines.join("\r\n") + "\r\n"], { type: target === "tsv" ? "text/tab-separated-values" : "text/csv" });
+  });
+}
+
+
+// ---------- har / opml -> json ----------
+function harToJson(text){
+  var har = JSON.parse(text);
+  if (!har || !har.log) throw new Error("Not a HAR file (no log object).");
+  return new Blob([JSON.stringify(har, null, 2) + "\n"], { type: "application/json" });
+}
+
+// ---------- txt/md -> epub ----------
+function textToEpub(text, base, isMd){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var body = isMd
+      ? mdToHtml(text)
+      : text.split(/\n{2,}/).map(function(p){ return "<p>" + esc(p.trim()).replace(/\n/g, "<br/>") + "</p>"; }).join("\n");
+    var title = esc(base);
+    var uid = "urn:uuid:" + Date.now().toString(16) + "-" + Math.floor(Math.random() * 1e9).toString(16);
+    var xhtml = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>' + title + '</title><meta charset="utf-8"/></head><body>\n' + body + '\n</body></html>\n';
+    var opf = '<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bid" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + title + '</dc:title><dc:identifier id="bid">' + uid + '</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="page" href="page.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="page"/></spine></package>\n';
+    var ncx = '<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="' + uid + '"/></head><docTitle><text>' + title + '</text></docTitle><navMap><navPoint id="n1" playOrder="1"><navLabel><text>' + title + '</text></navLabel><content src="page.xhtml"/></navPoint></navMap></ncx>\n';
+    var container = '<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n';
+    var zip = new window.JSZip();
+    zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+    zip.file("META-INF/container.xml", container);
+    zip.file("OEBPS/content.opf", opf);
+    zip.file("OEBPS/toc.ncx", ncx);
+    zip.file("OEBPS/page.xhtml", xhtml);
+    return zip.generateAsync({ type: "blob", mimeType: "application/epub+zip" });
+  });
+}
+
+// ---------- subtitles -> plain text ----------
+function subToPlain(ext, text){
+  var t = text.replace(/\r\n?/g, "\n");
+  var out = [];
+  if (ext === "ass" || ext === "ssa") {
+    t.split("\n").forEach(function(line){
+      if (!/^\s*Dialogue:/i.test(line)) return;
+      var parts = line.split(",");
+      out.push(parts.slice(9).join(",").replace(/\{[^}]*\}/g, "").replace(/\\N/gi, " ").trim());
+    });
+  } else if (ext === "lrc") {
+    lrcToCues(t).forEach(function(c){ out.push(c.body); });
+  } else if (ext === "sbv") {
+    sbvToCues(t).forEach(function(c){ out.push(c.body); });
+  } else if (ext === "sub") {
+    microdvdToCues(t).forEach(function(c){ out.push(c.body.replace(/\|/g, " ")); });
+  } else { // srt / vtt
+    t.split("\n").forEach(function(line){
+      var s = line.trim();
+      if (!s || /^\d+$/.test(s) || s.indexOf("-->") >= 0 || /^WEBVTT/.test(s) || /^NOTE/.test(s) || /^(Kind|Language):/.test(s)) return;
+      s = s.replace(/<[^>]+>/g, "").trim();
+      if (s) out.push(s);
+    });
+  }
+  out = out.filter(Boolean);
+  if (!out.length) throw new Error("No subtitle text found.");
+  return out.join("\n") + "\n";
+}
+
+// ---------- jsonl -> csv/tsv ----------
+function jsonlToTable(text, target){
+  var rows = [];
+  text.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var s = line.trim();
+    if (!s) return;
+    var o = JSON.parse(s);
+    if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error("Each JSONL line must be an object.");
+    rows.push(o);
+  });
+  if (!rows.length) throw new Error("Empty JSONL file.");
+  var cols = [];
+  rows.forEach(function(r){ Object.keys(r).forEach(function(k){ if (cols.indexOf(k) < 0) cols.push(k); }); });
+  var d = target === "tsv" ? "\t" : ",";
+  var lines = [cols.join(d)];
+  rows.forEach(function(r){
+    lines.push(cols.map(function(c){
+      var v = r[c] === undefined || r[c] === null ? "" : String(r[c]);
+      return d === "," ? csvEsc(v) : v;
+    }).join(d));
+  });
+  return new Blob([lines.join("\r\n") + "\r\n"], { type: target === "tsv" ? "text/tab-separated-values" : "text/csv" });
+}
+
+// ---------- yaml <-> toml, xml -> yaml ----------
+function yamlToTomlOut(text){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    if (!_libCache.toml) _libCache.toml = import(SRC_TOML);
+    return _libCache.toml;
+  }).then(function(lib){
+    return new Blob([lib.stringify(window.jsyaml.load(text))], { type: "text/plain" });
+  });
+}
+function tomlToYamlOut(text){
+  if (!_libCache.toml) _libCache.toml = import(SRC_TOML);
+  return _libCache.toml.then(function(lib){
+    return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+      return new Blob([window.jsyaml.dump(lib.parse(text))], { type: "text/yaml" });
+    });
+  });
+}
+function xmlToYamlOut(text){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    return new Blob([window.jsyaml.dump(JSON.parse(xmlToJson(text)))], { type: "text/yaml" });
+  });
+}
+
+// ---------- mesh -> glb ----------
+Mesh.writeGLB = function(m){
+  var pos = m.pos;
+  var n = pos.length / 3;
+  var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (var i = 0; i < n; i++) {
+    for (var a = 0; a < 3; a++) {
+      var v = pos[i * 3 + a];
+      if (v < min[a]) min[a] = v;
+      if (v > max[a]) max[a] = v;
+    }
+  }
+  var binLen = pos.length * 4;
+  var binPad = (4 - (binLen % 4)) % 4;
+  var json = JSON.stringify({
+    asset: { version: "2.0", generator: "convert" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, mode: 4 }] }],
+    buffers: [{ byteLength: binLen + binPad }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: binLen }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: n, type: "VEC3", min: min, max: max }]
+  });
+  while (json.length % 4) json += " ";
+  var enc = new TextEncoder();
+  var jsonBytes = enc.encode(json);
+  var total = 12 + 8 + jsonBytes.length + 8 + binLen + binPad;
+  var out = new ArrayBuffer(total);
+  var dv = new DataView(out);
+  var u = new Uint8Array(out);
+  dv.setUint32(0, 0x46546C67, true); // glTF
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonBytes.length, true);
+  dv.setUint32(16, 0x4E4F534A, true); // JSON
+  u.set(jsonBytes, 20);
+  var binOff = 20 + jsonBytes.length;
+  dv.setUint32(binOff, binLen + binPad, true);
+  dv.setUint32(binOff + 4, 0x004E4942, true); // BIN
+  u.set(new Uint8Array(pos.buffer, pos.byteOffset, binLen), binOff + 8);
+  return out;
+};
+
+// ---------- batch 10: m2a/mpga in, geo chains (kml<->gpx, geojson->wkt/topojson), office->pdf, pdf/ebooks->epub, srt/vtt->ass, json->bson/msgpack, avif out ----------
+
+(function(){
+  AUDIO_FF_IN.push("m2a","mpga");
+  GEO_PAIRS.geojson.push("wkt","topojson");
+  GEO_PAIRS.kml.push("gpx");
+  GEO_PAIRS.gpx.push("kml");
+  ["odt","odp","pptx"].forEach(function(e){ OFFICE_PAIRS[e].push("pdf"); });
+  DOC_PAIRS.pdf.push("epub");
+  ["mobi","azw3","azw","prc"].forEach(function(e){ EBOOK2_PAIRS[e].push("epub"); });
+  SUB_PAIRS.srt.push("ass"); SUB_PAIRS.vtt.push("ass");
+  DATA_PAIRS.json.push("bson","msgpack");
+})();
+
+// ---------- srt/vtt -> ass ----------
+function srtToAss(text){
+  var cues = [];
+  subBlocks(text).forEach(function(block){
+    var lines = block.split("\n");
+    if (/^\d+$/.test(lines[0] || "")) lines.shift();
+    var m = /^\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/.exec(lines[0] || "");
+    if (!m) return;
+    var start = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, "0")) / 1000;
+    var end = (+m[5]) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8].padEnd(3, "0")) / 1000;
+    var body = lines.slice(1).join("\\N").replace(/<[^>]+>/g, "");
+    if (body.trim()) cues.push({ start: start, end: end, body: body });
+  });
+  if (!cues.length) throw new Error("No cues found in that subtitle file.");
+  function at(sec){
+    var cs = Math.round((sec % 1) * 100);
+    var s = Math.floor(sec) % 60, m2 = Math.floor(sec / 60) % 60, h = Math.floor(sec / 3600);
+    return h + ":" + String(m2).padStart(2, "0") + ":" + String(s).padStart(2, "0") + "." + String(cs).padStart(2, "0");
+  }
+  var head = "[Script Info]\r\nScriptType: v4.00+\r\nPlayResX: 384\r\nPlayResY: 288\r\n\r\n" +
+    "[V4+ Styles]\r\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\r\n" +
+    "Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1\r\n\r\n" +
+    "[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\n";
+  return head + cues.map(function(c){
+    return "Dialogue: 0," + at(c.start) + "," + at(c.end) + ",Default,,0,0,0,," + c.body;
+  }).join("\r\n") + "\r\n";
+}
+
+// ---------- geojson -> wkt ----------
+function geojsonToWkt(gj){
+  function pt(c){ return c[0] + " " + c[1]; }
+  function line(pts){ return pts.map(pt).join(", "); }
+  function geom(g){
+    switch (g.type) {
+      case "Point": return "POINT (" + pt(g.coordinates) + ")";
+      case "MultiPoint": return "MULTIPOINT (" + g.coordinates.map(function(c){ return "(" + pt(c) + ")"; }).join(", ") + ")";
+      case "LineString": return "LINESTRING (" + line(g.coordinates) + ")";
+      case "MultiLineString": return "MULTILINESTRING (" + g.coordinates.map(function(l){ return "(" + line(l) + ")"; }).join(", ") + ")";
+      case "Polygon": return "POLYGON (" + g.coordinates.map(function(r){ return "(" + line(r) + ")"; }).join(", ") + ")";
+      case "MultiPolygon": return "MULTIPOLYGON (" + g.coordinates.map(function(p){ return "(" + p.map(function(r){ return "(" + line(r) + ")"; }).join(", ") + ")"; }).join(", ") + ")";
+      case "GeometryCollection": return "GEOMETRYCOLLECTION (" + g.geometries.map(geom).join(", ") + ")";
+      default: throw new Error("Unsupported geometry type " + g.type + ".");
+    }
+  }
+  if (gj.type === "FeatureCollection") {
+    if (!gj.features.length) throw new Error("Empty FeatureCollection.");
+    return gj.features.length === 1 ? geom(gj.features[0].geometry) : "GEOMETRYCOLLECTION (" + gj.features.map(function(f){ return geom(f.geometry); }).join(", ") + ")";
+  }
+  if (gj.type === "Feature") return geom(gj.geometry);
+  return geom(gj);
+}
+
+// ---------- geojson -> topojson (absolute arcs, no quantization) ----------
+function geojsonToTopojson(gj){
+  var feats = gj.type === "FeatureCollection" ? gj.features : gj.type === "Feature" ? [gj] : [{ geometry: gj, properties: {} }];
+  var arcs = [];
+  function arc(pts){ arcs.push(pts); return arcs.length - 1; }
+  function geom(g){
+    switch (g.type) {
+      case "Point": return { type: "Point", coordinates: g.coordinates };
+      case "MultiPoint": return { type: "MultiPoint", coordinates: g.coordinates };
+      case "LineString": return { type: "LineString", arcs: [arc(g.coordinates)] };
+      case "MultiLineString": return { type: "MultiLineString", arcs: g.coordinates.map(function(l){ return [arc(l)]; }) };
+      case "Polygon": return { type: "Polygon", arcs: g.coordinates.map(function(r){ return arc(r); }) };
+      case "MultiPolygon": return { type: "MultiPolygon", arcs: g.coordinates.map(function(p){ return p.map(function(r){ return arc(r); }); }) };
+      case "GeometryCollection": return { type: "GeometryCollection", geometries: g.geometries.map(geom) };
+      default: throw new Error("Unsupported geometry type " + g.type + ".");
+    }
+  }
+  var geometries = feats.map(function(f){
+    var g = geom(f.geometry);
+    if (f.properties && Object.keys(f.properties).length) g.properties = f.properties;
+    return g;
+  });
+  return JSON.stringify({ type: "Topology", arcs: arcs, objects: { collection: { type: "GeometryCollection", geometries: geometries } } }, null, 2) + "\n";
+}
+
+// ---------- json -> bson ----------
+function bsonEncode(obj){
+  if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new Error("BSON top level must be an object (not an array or scalar).");
+  var te = new TextEncoder();
+  function cstr(s){ var u = te.encode(s); var o = new Uint8Array(u.length + 1); o.set(u); return o; }
+  function concat(parts){ var n = parts.reduce(function(a, p){ return a + p.length; }, 0); var o = new Uint8Array(n); var p = 0; parts.forEach(function(x){ o.set(x, p); p += x.length; }); return o; }
+  function i32(v){ var u = new Uint8Array(4); new DataView(u.buffer).setInt32(0, v, true); return u; }
+  function elem(key, val){
+    var k = cstr(key);
+    if (val === null || val === undefined) return concat([new Uint8Array([0x0A]), k]);
+    if (typeof val === "boolean") return concat([new Uint8Array([0x08]), k, new Uint8Array([val ? 1 : 0])]);
+    if (typeof val === "number") {
+      if (Number.isInteger(val) && Math.abs(val) < 2147483648) return concat([new Uint8Array([0x10]), k, i32(val)]);
+      var d = new Uint8Array(8); new DataView(d.buffer).setFloat64(0, val, true);
+      return concat([new Uint8Array([0x01]), k, d]);
+    }
+    if (typeof val === "string") {
+      var s = te.encode(val);
+      return concat([new Uint8Array([0x02]), k, i32(s.length + 1), s, new Uint8Array([0])]);
+    }
+    if (Array.isArray(val)) return concat([new Uint8Array([0x04]), k, doc(val.reduce(function(o, v, i){ o[String(i)] = v; return o; }, {}))]);
+    if (typeof val === "object") return concat([new Uint8Array([0x03]), k, doc(val)]);
+    throw new Error("Cannot BSON-encode a value of type " + typeof val + ".");
+  }
+  function doc(o){
+    var parts = [];
+    Object.keys(o).forEach(function(key){ parts.push(elem(key, o[key])); });
+    parts.push(new Uint8Array([0]));
+    var body = concat(parts);
+    return concat([i32(body.length + 4), body]);
+  }
+  return doc(obj);
+}
+
+// ---------- json -> msgpack (msgpack-lite encode) ----------
+function jsonToMsgpack(text){
+  return loadLib("msgpack", SRC_MSGPACK, function(){ return !!window.msgpack; }).then(function(){
+    var bytes = window.msgpack.encode(JSON.parse(text));
+    return new Blob([bytes], { type: "application/x-msgpack" });
+  });
+}
+
+// ---------- batch 11: torrent/nzb/properties in, csv/tsv->xml, json->plist, ini->yaml, kml/gpx->wkt, osm->kml/gpx, epub->html, txt/md->odt ----------
+
+(function(){
+  DATA_PAIRS.torrent = ["json"];
+  DATA_PAIRS.nzb = ["json"];
+  DATA_PAIRS.properties = ["json"];
+  DATA_PAIRS.csv.push("xml"); DATA_PAIRS.tsv.push("xml");
+  DATA_PAIRS.json.push("plist");
+  DATA_PAIRS.ini.push("yaml"); DATA_PAIRS.conf.push("yaml"); DATA_PAIRS.env.push("yaml");
+  GEO_PAIRS.kml.push("wkt"); GEO_PAIRS.gpx.push("wkt");
+  GEO_PAIRS.osm.push("kml","gpx");
+  OFFICE_PAIRS.epub.push("html");
+  DOC_PAIRS.txt.push("odt"); DOC_PAIRS.md.push("odt"); DOC_PAIRS.markdown.push("odt");
+})();
+
+// ---------- torrent (bencode) -> json ----------
+function bencodeToJson(buf){
+  var b = new Uint8Array(buf);
+  var pos = 0;
+  var td = new TextDecoder("utf-8", { fatal: true });
+  function bytesToStr(u){
+    try { return td.decode(u); }
+    catch (e) {
+      var s = "";
+      for (var i = 0; i < u.length; i++) s += ("0" + u[i].toString(16)).slice(-2);
+      return s;
+    }
+  }
+  function parse(){
+    if (pos >= b.length) throw new Error("Truncated bencode data.");
+    var c = b[pos];
+    if (c === 0x69) { // i<n>e
+      pos++;
+      var end = b.indexOf(0x65, pos);
+      if (end < 0) throw new Error("Truncated bencode integer.");
+      var n = parseInt(new TextDecoder().decode(b.subarray(pos, end)), 10);
+      pos = end + 1;
+      return n;
+    }
+    if (c === 0x6C) { // list
+      pos++;
+      var l = [];
+      while (b[pos] !== 0x65) l.push(parse());
+      pos++;
+      return l;
+    }
+    if (c === 0x64) { // dict
+      pos++;
+      var d = {};
+      while (b[pos] !== 0x65) {
+        var k = parse();
+        d[k] = parse();
+      }
+      pos++;
+      return d;
+    }
+    if (c >= 0x30 && c <= 0x39) { // byte string
+      var colon = b.indexOf(0x3A, pos);
+      if (colon < 0) throw new Error("Truncated bencode string.");
+      var len = parseInt(new TextDecoder().decode(b.subarray(pos, colon)), 10);
+      pos = colon + 1;
+      var u = b.subarray(pos, pos + len);
+      pos += len;
+      return bytesToStr(u);
+    }
+    throw new Error("Not a bencoded file.");
+  }
+  var out = parse();
+  if (out && typeof out === "object" && out.info && typeof out.info === "object" && typeof out.info.pieces === "string" && /^[0-9a-f]+$/.test(out.info.pieces)) {
+    out.info.pieces = out.info.pieces.length / 40 + " piece hashes (" + out.info.pieces.length + " hex chars)";
+  }
+  return JSON.stringify(out, null, 2) + "\n";
+}
+
+// ---------- csv/tsv -> xml ----------
+function tableToXml(text, delimiter){
+  var rows = parseCSV(text, delimiter);
+  if (!rows.length) throw new Error("Empty table.");
+  var head = rows[0];
+  function tag(n){
+    var t = n.trim().replace(/[^A-Za-z0-9_.-]/g, "_");
+    if (!/^[A-Za-z_]/.test(t)) t = "c_" + t;
+    return t || "col";
+  }
+  var tags = head.map(tag);
+  var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var out = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<rows>"];
+  rows.slice(1).forEach(function(r){
+    out.push("  <row>");
+    tags.forEach(function(t, i){
+      out.push("    <" + t + ">" + esc(r[i] !== undefined ? r[i] : "") + "</" + t + ">");
+    });
+    out.push("  </row>");
+  });
+  out.push("</rows>");
+  return new Blob([out.join("\n") + "\n"], { type: "text/xml" });
+}
+
+// ---------- json -> plist ----------
+function jsonToPlist(text){
+  var data = JSON.parse(text);
+  var esc = function(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  function build(v, ind){
+    var p = ind + "\t";
+    if (v === null || v === undefined) return ind + "<string></string>";
+    if (typeof v === "boolean") return ind + (v ? "<true/>" : "<false/>");
+    if (typeof v === "number") return ind + (Number.isInteger(v) ? "<integer>" + v + "</integer>" : "<real>" + v + "</real>");
+    if (typeof v === "string") return ind + "<string>" + esc(v) + "</string>";
+    if (Array.isArray(v)) {
+      if (!v.length) return ind + "<array/>";
+      return ind + "<array>\n" + v.map(function(x){ return build(x, p); }).join("\n") + "\n" + ind + "</array>";
+    }
+    if (typeof v === "object") {
+      var keys = Object.keys(v);
+      if (!keys.length) return ind + "<dict/>";
+      return ind + "<dict>\n" + keys.map(function(k){
+        return p + "<key>" + esc(k) + "</key>\n" + build(v[k], p);
+      }).join("\n") + "\n" + ind + "</dict>";
+    }
+    throw new Error("Cannot plist-encode a value of type " + typeof v + ".");
+  }
+  return new Blob(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n" + build(data, "") + "\n</plist>\n"], { type: "text/xml" });
+}
+
+// ---------- ini/conf/env -> yaml ----------
+function iniToYamlOut(text){
+  return loadLib("YAML", SRC_JSYAML, function(){ return !!window.jsyaml; }).then(function(){
+    return new Blob([window.jsyaml.dump(JSON.parse(iniToJson(text)))], { type: "text/yaml" });
+  });
+}
+
+// ---------- epub -> html ----------
+function epubToHtml(file){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    return file.arrayBuffer();
+  }).then(function(ab){
+    return window.JSZip.loadAsync(ab);
+  }).then(function(zip){
+    var container = zip.file("META-INF/container.xml");
+    if (!container) throw new Error("Not an EPUB (container.xml missing).");
+    return container.async("text").then(function(c){
+      var cdoc = xmlDoc(c);
+      var roots = cdoc.getElementsByTagNameNS("*", "rootfile");
+      if (!roots.length) throw new Error("Not an EPUB (no rootfile).");
+      var opfPath = roots[0].getAttribute("full-path");
+      var base = opfPath.replace(/[^/]*$/, "");
+      return zip.file(opfPath).async("text").then(function(o){
+        var odoc = xmlDoc(o);
+        var manifest = {};
+        var items = odoc.getElementsByTagNameNS("*", "item");
+        for (var i = 0; i < items.length; i++) manifest[items[i].getAttribute("id")] = items[i].getAttribute("href");
+        var t = odoc.getElementsByTagNameNS("*", "title");
+        var title = t.length ? t[0].textContent.trim() : "EPUB";
+        var refs = odoc.getElementsByTagNameNS("*", "itemref");
+        var paths = [];
+        for (var r = 0; r < refs.length; r++) {
+          var href = manifest[refs[r].getAttribute("idref")];
+          if (href) paths.push(base + href);
+        }
+        if (!paths.length) throw new Error("That EPUB has no readable chapters.");
+        return Promise.all(paths.map(function(p){
+          var f = zip.file(p);
+          return f ? f.async("text") : "";
+        })).then(function(docs){
+          var bodies = docs.map(function(d){
+            var m = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(d);
+            return m ? m[1] : d.replace(/<[^>]+>/g, " ").trim();
+          }).filter(Boolean);
+          if (!bodies.length) throw new Error("No HTML content found in that EPUB.");
+          var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+          return new Blob(["<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + esc(title) + "</title></head><body>\n" + bodies.join("\n<hr/>\n") + "\n</body></html>"], { type: "text/html" });
+        });
+      });
+    });
+  });
+}
+
+// ---------- txt/md -> odt ----------
+function textToOdt(text, base, isMd){
+  return loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; }).then(function(){
+    var plain = isMd ? mdToTxt(text) : text;
+    var esc = function(s){ return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var paras = plain.split("\n").map(function(line){
+      return line.trim() ? "<text:p text:style-name=\"Standard\">" + esc(line) + "</text:p>" : "<text:p text:style-name=\"Standard\"/>";
+    }).join("\n");
+    var title = esc(base);
+    var content = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Standard" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.1in"/></style:style></office:automatic-styles><office:body><office:text>\n' + paras + '\n</office:text></office:body></office:document-content>\n';
+    var styles = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:styles/></office:document-styles>\n';
+    var meta = '<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>' + title + '</dc:title></office:meta></office:document-meta>\n';
+    var manifest = '<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>\n';
+    var zip = new window.JSZip();
+    zip.file("mimetype", "application/vnd.oasis.opendocument.text", { compression: "STORE" });
+    zip.file("content.xml", content);
+    zip.file("styles.xml", styles);
+    zip.file("meta.xml", meta);
+    zip.file("META-INF/manifest.xml", manifest);
+    return zip.generateAsync({ type: "blob", mimeType: "application/vnd.oasis.opendocument.text" });
+  });
+}
+
+// Batch 12: commented JSON, delimited tables and line-delimited GeoJSON.
+DATA_PAIRS.jsonc = ["json"];
+DATA_PAIRS.tab = ["csv","tsv","json"];
+DATA_PAIRS.psv = ["csv","tsv","json"];
+GEO_PAIRS.geojsonl = ["geojson"];
+GEO_PAIRS.ndgeojson = ["geojson"];
+DATA_PAIRS.csv.push("md"); DATA_PAIRS.tsv.push("md");
+function jsoncToJson12(input){
+  var out = [], quoted = false, escaped = false, comma = -1, prev = "", validComma = false;
+  input = input.replace(/^\uFEFF/, "");
+  for (var i = 0; i < input.length; i++) {
+    var ch = input[i], next = input[i+1];
+    if (quoted) {
+      out.push(ch);
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      out.push(" ");
+      i += 2;
+      while (i < input.length && input[i] !== "\r" && input[i] !== "\n") i++;
+      i--; continue;
+    }
+    if (ch === "/" && next === "*") {
+      var end = input.indexOf("*/", i+2);
+      if (end < 0) throw new Error("Unclosed JSON block comment.");
+      out.push(" " + input.slice(i+2,end).replace(/[^\r\n]/g,""));
+      i = end+1; continue;
+    }
+    if (!/[ \t\r\n]/.test(ch)) {
+      if ((ch === "]" || ch === "}") && comma >= 0) {
+        if (!validComma)
+          throw new Error("Unexpected trailing comma in commented JSON.");
+        out[comma] = "";
+      }
+      if (ch === ",") validComma = !!prev && !",{[".includes(prev);
+      comma = ch === "," ? out.length : -1; prev = ch;
+    }
+    if (ch === '"') quoted = true;
+    out.push(ch);
+  }
+  var json = out.join("").trim();
+  JSON.parse(json);
+  return new Blob([json,"\n"], {type:"application/json"});
+}
+function tableOut12(text, src, target){
+  text = text.replace(/^\uFEFF/, "");
+  var from = src === "psv" ? "|" : src === "csv" ? "," : "\t";
+  var state = 0;
+  for (var i=0; i<text.length; i++) {
+    var c = text[i];
+    if (state === 2) {
+      if (c === '"') { if (text[i+1] === '"') i++; else state = 3; }
+    } else if (c === from || c === "\r" || c === "\n") state = 0;
+    else if (c === '"' && state === 0) state = 2;
+    else if (state === 3 || c === '"') throw new Error("Unexpected character beside a quoted field.");
+    else state = 1;
+  }
+  if (state === 2) throw new Error("Unclosed quoted field.");
+  if (target === "json") return new Blob([csvToJson(text,from)], {type:"application/json"});
+  var rows = parseCSV(text,from);
+  if (!rows.length) throw new Error("No rows found in that table.");
+  if (target === "md") {
+    var width = rows[0].length;
+    if (rows.some(function(r){return r.length !== width;})) throw new Error("Markdown tables need the same number of cells in every row.");
+    function safeCell(s){
+      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/[\\|`*_\[\]~]/g,"\\$&").replace(/\r\n|[\r\n]/g,"<br>");
+    }
+    function line(r){return "| "+r.join(" | ")+" |";}
+    return new Blob([[line(rows[0].map(safeCell)),line(rows[0].map(function(){return "---";}))].concat(rows.slice(1).map(function(r){return line(r.map(safeCell));})).join("\n")+"\n"], {type:"text/markdown"});
+  }
+  var to = target === "tsv" ? "\t" : ",";
+  function quote(v){return v.includes(to) || /["\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;}
+  return new Blob([rows.map(function(r){return r.map(quote).join(to);}).join("\r\n")+"\r\n"], {type:target === "tsv" ? "text/tab-separated-values" : "text/csv"});
+}
+function lineGeo12(text){
+  var features = [];
+  text.split(/\r\n|\n|\r/).forEach(function(line, i){
+    line = line.trim(); if (!line) return;
+    var f;
+    try { f = JSON.parse(line); } catch (e) { throw new Error("Invalid JSON on line "+(i+1)+"."); }
+    if (!f || f.type !== "Feature" || !Object.hasOwn(f,"geometry") || !Object.hasOwn(f,"properties") ||
+        (f.geometry !== null && (!f.geometry || !["Point","MultiPoint","LineString","MultiLineString","Polygon","MultiPolygon","GeometryCollection"].includes(f.geometry.type))) ||
+        (f.properties !== null && (typeof f.properties !== "object" || Array.isArray(f.properties))))
+      throw new Error("Expected one GeoJSON Feature on line "+(i+1)+".");
+    features.push(line);
+  });
+  return new Blob(['{"type":"FeatureCollection","features":[\n',features.join(",\n"),'] }\n'], {type:"application/geo+json"});
+}
+
+async function convertFile(file, ext, target){
+  if (PLAYLIST25.includes(ext) && (target === "csv" || target === "json")) {
+    await loadLib("playlist-tables-25","playlist-tables.js?v=14d",function(){return !!window.ConvertPlaylistTable;});
+    return window.ConvertPlaylistTable(file,ext,target);
+  }
+  if (TIMELINE24.includes(ext) && (target === "csv" || target === "json")) {
+    await loadLib("timeline-tables-24","timeline-tables.js?v=14b",function(){return !!window.ConvertTimelineTable;});
+    return window.ConvertTimelineTable(file,ext,target);
+  }
+  if (PALETTE22.includes(ext) && (target === "png" || target === "json")) {
+    await loadLib("color-palette-22","color-palettes.js?v=13o",function(){return !!window.ConvertColorPalette;});
+    return window.ConvertColorPalette(file,ext,target);
+  }
+  if (ACTIVITY21.includes(ext) && (target === "csv" || target === "gpx")) {
+    await loadLib("activity-tracks-21","activity-tracks.js?v=13n",function(){return !!window.ConvertActivityTrack;});
+    return window.ConvertActivityTrack(file,ext,target);
+  }
+  if (BITMAP_FONTS20.includes(ext) && target === "png") {
+    await loadLib("bitmap-font-20","bitmap-font.js?v=13l",function(){return !!window.ConvertBitmapFont;});
+    return window.ConvertBitmapFont(file,ext);
+  }
+  if (CAPTIONS19.includes(ext) && ["srt","vtt","txt"].includes(target)) {
+    await loadLib("timed-captions-19","timed-captions.js?v=13j",function(){return !!window.ConvertTimedCaptions;});
+    return window.ConvertTimedCaptions(file,ext,target);
+  }
+  if (LAYERED18.includes(ext) && (target === "png" || target === "jpeg")) {
+    await Promise.all([loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;}),loadLib("layered-raster-18","layered-raster.js?v=13h",function(){return !!window.ConvertLayeredRaster;})]);
+    return window.ConvertLayeredRaster(file,ext,target);
+  }
+  if (BANK17.includes(ext) && (target === "csv" || target === "json")) {
+    await loadLib("bank-export-17","bank-export.js?v=13d",function(){return !!window.ConvertBankExport;});
+    return window.ConvertBankExport(file,ext,target);
+  }
+  if (WEB_FILES16.includes(ext) && target === "txt") {
+    await loadLib("web-files-16","web-files.js?v=13b",function(){return !!window.ConvertWebFiles;});
+    return window.ConvertWebFiles(file,ext);
+  }
+  if (ext === "ai" && (target === "png" || target === "jpeg")) {
+    if (file.size>32*1024*1024) throw new Error("Illustrator files are limited to 32 MB.");
+    if (!(await file.slice(0,8).text()).startsWith("%PDF-")) throw new Error("Only PDF-compatible Illustrator files can be previewed. Enable Create PDF Compatible File when saving.");
+    return pdfToImages(file,target,_progressCb,true);
+  }
+  if (LEGACY_OFFICE15[ext] && LEGACY_OFFICE15[ext].includes(target)) {
+    await loadLib("legacy-office-15","legacy-office.js?v=13g",function(){return !!window.LegacyOffice15;});
+    if (ext[0] === "s" || ext === "vsdx") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    return window.LegacyOffice15(file,ext,target);
+  }
+  if ((ext === "wmf" || ext === "emf") && target === "png") return metafilePng13(file,ext);
+  if (EMBROIDERY14.includes(ext) && (target === "svg" || target === "png")) return embroideryPreview14(file,target);
+  if ((ext === "jsonc" && target === "json") || (["tab","psv"].includes(ext) && ["csv","tsv","json"].includes(target)) ||
+      (["csv","tsv"].includes(ext) && target === "md") || (["geojsonl","ndgeojson"].includes(ext) && target === "geojson")) {
+    if (file.size > 24*1024*1024) throw new Error("Text data is limited to 24 MB.");
+    var text12 = await file.text();
+    if (ext === "jsonc") return jsoncToJson12(text12);
+    if (target === "geojson") return lineGeo12(text12);
+    return tableOut12(text12,ext,target);
+  }
+  if (FONT_PAIRS[ext] && FONT_PAIRS[ext].indexOf(target) >= 0) return convertFont(file, ext, target);
+  if (ext === "dbf" && target === "csv") return file.arrayBuffer().then(dbfToCsv);
+  if (MAIL_PAIRS[ext] && target === "txt") return file.text().then(function(t){ return new Blob([ext === "eml" ? emlToText(t) : mboxToText(t)], { type: "text/plain" }); });
+  if (ext === "geojson" && target === "kml") return file.text().then(function(t){ return new Blob([geojsonToKml(JSON.parse(t))], { type: "application/vnd.google-earth.kml+xml" }); });
+  if (ext === "geojson" && target === "gpx") return file.text().then(function(t){ return new Blob([geojsonToGpx(JSON.parse(t))], { type: "application/gpx+xml" }); });
+  if (ext === "kml" && target === "geojson") return file.text().then(function(t){ return new Blob([kmlToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "gpx" && target === "geojson") return file.text().then(function(t){ return new Blob([gpxToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "wkt" && target === "geojson") return file.text().then(function(t){ return new Blob([wktToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "dxf" && target === "svg") return file.text().then(function(t){ return new Blob([dxfToSvg(t)], { type: "image/svg+xml" }); });
+  if (EBOOK2_PAIRS[ext] && (target === "txt" || target === "pdf" || target === "epub")) {
+    if (file.size > 48*1024*1024) throw new Error("Ebooks are limited to 48 MB.");
+    return file.arrayBuffer().then(function(ab){
+      var txt = mobiToTxt(ab);
+      var base = file.name.replace(/\.[^.]+$/, "");
+      if (target === "pdf") return textToPdf(txt, base);
+      if (target === "epub") return textToEpub(txt, base, false);
+      return new Blob([txt], { type: "text/plain" });
+    });
+  }
+  if (DB_PAIRS[ext] && DB_PAIRS[ext].indexOf(target) >= 0) return sqliteConvert(file, target, _progressCb);
+  if (SEVENZ_IN.indexOf(ext) >= 0 && target === "extract") return sevenZConvert(file, _progressCb);
+  if (NB_PAIRS[ext] && NB_PAIRS[ext].indexOf(target) >= 0) return file.text().then(function(t){ return ipynbConvert(t, target); });
+  if (ext === "tex" && target === "txt") return file.text().then(function(t){ return new Blob([texToTxt(t)], { type: "text/plain" }); });
+  if ((ext === "bib" || ext === "ris") && (target === "json" || target === "csv")) {
+    return file.text().then(function(t){ return entriesToOut(ext === "bib" ? parseBib(t) : parseRis(t), target); });
+  }
+  if (ext === "cbt" && target === "extract") return extractTar(file, false);
+  if (ext === "cbg" && target === "extract") return extractTar(file, true);
+  if (ARCHIVE_PAIRS[ext] && target === "extract") {
+    if (file.size > ARCHIVE_MAX_FILE) throw new Error("Archives are limited to 64 MB.");
+    if (ext === "tar") return extractTar(file, false);
+    if (ext === "tgz" || ext === "tar.gz") return extractTar(file, true);
+    if (ext === "lz4") return extractLz4(file);
+    if (ext === "zst") return extractZst(file);
+    return extractZip(file);
+  }
+  if (OFFICE_PAIRS[ext] && OFFICE_PAIRS[ext].indexOf(target) >= 0) {
+    if (ext === "fb2") return fb2ToTxt(file);
+    if (ext === "xps" || ext === "oxps") return xpsToTxt(file);
+    if (ext === "pdb") {
+      return file.arrayBuffer().then(function(ab){ return new Blob([pdbToTxt(ab)], { type: "text/plain" }); });
+    }
+    if (ext === "epub" && target === "html") return epubToHtml(file);
+    if (ext === "docx" && target === "html") {
+      return loadLib("mammoth", "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js", function(){ return !!window.mammoth; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+        return window.mammoth.convertToHtml({ arrayBuffer: ab });
+      }).then(function(result){
+        return new Blob(['<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>' + file.name.replace(/\.[^.]+$/, "") + '</title></head><body>\n' + result.value + '\n</body></html>'], { type: "text/html" });
+      });
+    }
+    if ((ext === "epub" || ext === "odt" || ext === "odp" || ext === "pptx") && target === "pdf") {
+      return officeToTxt(file, ext).then(function(b){ return b.text(); }).then(function(t){
+        return textToPdf(t, file.name.replace(/\.[^.]+$/, ""));
+      });
+    }
+    return officeToTxt(file, ext);
+  }
+  if (CARD_PAIRS[ext] && target === "csv") return file.text().then(function(t){ return ext === "vcf" ? vcfToCsv(t) : icsToCsv(t); });
+  if (CARD_PAIRS[ext] && target === "json") return file.text().then(function(t){ return ext === "vcf" ? vcfToJson(t) : icsToJson(t); });
+  if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "docx") {
+    if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
+    return file.text().then(function(t){ return ext === "txt" ? txtToDocx(t) : mdToDocx(t); });
+  }
+  if (MODEL_ASYNC[ext] && MODEL[ext].indexOf(target) >= 0) {
+    if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    var m;
+    if (ext === "3mf") m = await threeMfToMesh(file);
+    else if (ext === "dae") m = daeToMesh(await file.text());
+    else if (ext === "gltf") m = gltfToMesh(await file.text());
+    else m = glbToMesh(await file.arrayBuffer());
+    var wf = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii, glb:Mesh.writeGLB};
+    return new Blob([wf[target](m)], {type:target.startsWith("stl") ? "model/stl" : target === "glb" ? "model/gltf-binary" : "text/plain"});
+  }
+  if (SUB_PAIRS[ext] && SUB_PAIRS[ext].indexOf(target) >= 0) {
+    if (target === "txt") return file.text().then(function(t){ return new Blob([subToPlain(ext, t)], { type: "text/plain" }); });
+    if (ext === "lrc" || ext === "sbv" || ext === "sub") {
+      return file.text().then(function(text){
+        var cues = ext === "lrc" ? lrcToCues(text) : ext === "sbv" ? sbvToCues(text) : microdvdToCues(text);
+        var srt = cuesToSrt(cues);
+        return new Blob([target === "vtt" ? srtToVtt(srt) : srt], { type: target === "vtt" ? "text/vtt" : "text/plain" });
+      });
+    }
+    return convertSubtitle(file, ext, target);
+  }
+  if (ext === "toml" && target === "yaml") return file.text().then(tomlToYamlOut);
+  if (ext === "toml" || (ext === "json" && target === "toml")) return convertToml(file, ext, target);
+  if ((ext === "ini" || ext === "conf" || ext === "env") && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
+  if (ext === "json" && target === "ini") return file.text().then(function(t){ return new Blob([jsonToIni(t)], { type: "text/plain" }); });
+  if ((ext === "jsonl" || ext === "ndjson") && target === "json") return file.text().then(function(t){ return new Blob([jsonlToJson(t)], { type: "application/json" }); });
+  if (ext === "json" && target === "jsonl") return file.text().then(function(t){ return new Blob([jsonToJsonl(t)], { type: "application/json" }); });
+  if (ext === "plist" && target === "json") return file.text().then(function(t){ return new Blob([plistToJson(t)], { type: "application/json" }); });
+  if ((ext === "yaml" || ext === "yml") && target === "toml") return file.text().then(yamlToTomlOut);
+  if (ext === "yaml" || ext === "yml" || (ext === "json" && target === "yaml")) return convertYaml(file, ext, target);
+  if ((ext === "xml" && target === "json") || (ext === "json" && target === "xml")) {
+    const t = await file.text();
+    return new Blob([ext === "xml" ? xmlToJson(t) : jsonToXml(t)], { type: ext === "xml" ? "application/json" : "text/xml" });
+  }
+  if (SHEET_PAIRS[ext] && ["csv","tsv","json"].indexOf(target) >= 0) {
+    if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
+    return sheetToOut(file, target);
+  }
+  if (target === "xlsx" || target === "ods") {
+    if (file.size > 24*1024*1024) throw new Error("Spreadsheet files are limited to 24 MB.");
+    if (ext === "xlsx" || ext === "ods") {
+      // repackage between spreadsheet formats: read then rewrite
+      return loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+        var wb = window.XLSX.read(ab, { type: "array" });
+        var out = window.XLSX.write(wb, { bookType: target, type: "array" });
+        return new Blob([out], { type: target === "ods" ? "application/vnd.oasis.opendocument.spreadsheet" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      });
+    }
+    return tableToXlsx(file, ext, target);
+  }
+  if (ext === "pdf" && target === "txt") {
+    if (file.size > 48*1024*1024) throw new Error("PDF files are limited to 48 MB.");
+    return pdfToTxt(file);
+  }
+  if (["gcode","gco","gc","bgcode"].includes(ext) && target === "stl-rebuilt") {
+    if (file.size > ReverseGcode.maxFile) throw new Error("G-code files are limited to 24 MB.");
+    return ReverseGcode.stl(ReverseGcode.paths(await gcodeText(file, ext)));
+  }
+  if (MODEL[ext] && MODEL[ext].includes(target)) {
+    if (file.size > 24*1024*1024) throw new Error("Mesh files are limited to 24 MB.");
+    const m = Mesh.parseAny(file.name, new Uint8Array(await file.arrayBuffer()));
+    const f = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii, glb:Mesh.writeGLB};
+    return new Blob([f[target](m)], {type:target.startsWith("stl") ? "model/stl" : target === "glb" ? "model/gltf-binary" : "text/plain"});
+  }
+  if ((ext === "mht" || ext === "mhtml") && (target === "html" || target === "txt")) {
+    return file.text().then(function(t){
+      var page = mhtToHtml(t);
+      return new Blob([target === "html" ? page : htmlToTxt(page)], { type: target === "html" ? "text/html" : "text/plain" });
+    });
+  }
+  if (ext === "json5" && target === "json") {
+    return loadLib("JSON5", SRC_JSON5, function(){ return !!window.JSON5; }).then(function(){ return file.text(); }).then(function(t){
+      return new Blob([JSON.stringify(window.JSON5.parse(t), null, 2) + "\n"], { type: "application/json" });
+    });
+  }
+  if (ext === "msgpack" && target === "json") {
+    return loadLib("msgpack", SRC_MSGPACK, function(){ return !!window.msgpack; }).then(function(){ return file.arrayBuffer(); }).then(function(ab){
+      var obj = window.msgpack.decode(new Uint8Array(ab));
+      return new Blob([JSON.stringify(obj, function(k, v){ return typeof v === "bigint" ? Number(v) : v; }, 2) + "\n"], { type: "application/json" });
+    });
+  }
+  if (ext === "bson" && target === "json") {
+    return file.arrayBuffer().then(function(ab){ return new Blob([JSON.stringify(bsonDecode(ab), null, 2) + "\n"], { type: "application/json" }); });
+  }
+  if (ext === "topojson" && target === "geojson") return file.text().then(function(t){ return new Blob([topojsonToGeojson(JSON.parse(t))], { type: "application/geo+json" }); });
+  if (ext === "osm" && target === "geojson") return file.text().then(function(t){ return new Blob([osmToGeojson(t)], { type: "application/geo+json" }); });
+  if (ext === "shp" && target === "geojson") {
+    if (file.size > 48*1024*1024) throw new Error("Shapefiles are limited to 48 MB.");
+    return file.arrayBuffer().then(function(ab){ return new Blob([shpToGeojson(ab)], { type: "application/geo+json" }); });
+  }
+  if (ext === "pdf" && (target === "png" || target === "jpeg")) {
+    if (file.size > 48*1024*1024) throw new Error("PDF files are limited to 48 MB.");
+    return pdfToImages(file, target, _progressCb);
+  }
+  if (ext === "zst" && target === "extract") {
+    if (file.size > 64*1024*1024) throw new Error("Archives are limited to 64 MB.");
+    return extractZst(file);
+  }
+  if (ext === "parquet" && (target === "csv" || target === "tsv" || target === "json")) return parquetToOut(file, target);
+  if (ext === "har" && target === "json") return file.text().then(harToJson);
+  if (ext === "opml" && target === "json") return file.text().then(function(t){ return new Blob([xmlToJson(t)], { type: "application/json" }); });
+  if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "epub") {
+    if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
+    return file.text().then(function(t){ return textToEpub(t, file.name.replace(/\.[^.]+$/, ""), ext !== "txt"); });
+  }
+  if ((ext === "jsonl" || ext === "ndjson") && (target === "csv" || target === "tsv")) {
+    return file.text().then(function(t){ return jsonlToTable(t, target); });
+  }
+  if (ext === "xml" && target === "yaml") return file.text().then(xmlToYamlOut);
+  if (ext === "geojson" && target === "wkt") return file.text().then(function(t){ return new Blob([geojsonToWkt(JSON.parse(t)) + "\n"], { type: "text/plain" }); });
+  if (ext === "geojson" && target === "topojson") return file.text().then(function(t){ return new Blob([geojsonToTopojson(JSON.parse(t))], { type: "application/json" }); });
+  if (ext === "kml" && target === "gpx") return file.text().then(function(t){ return new Blob([geojsonToGpx(JSON.parse(kmlToGeojson(t)))], { type: "application/gpx+xml" }); });
+  if (ext === "gpx" && target === "kml") return file.text().then(function(t){ return new Blob([geojsonToKml(JSON.parse(gpxToGeojson(t)))], { type: "application/vnd.google-earth.kml+xml" }); });
+  if (ext === "pdf" && target === "epub") {
+    if (file.size > 48*1024*1024) throw new Error("PDF files are limited to 48 MB.");
+    return pdfToTxt(file).then(function(b){ return b.text(); }).then(function(t){ return textToEpub(t, file.name.replace(/\.[^.]+$/, ""), false); });
+  }
+  if (ext === "json" && target === "bson") return file.text().then(function(t){ return new Blob([bsonEncode(JSON.parse(t))], { type: "application/bson" }); });
+  if (ext === "json" && target === "msgpack") return file.text().then(jsonToMsgpack);
+  if (ext === "torrent" && target === "json") {
+    if (file.size > 16*1024*1024) throw new Error("Torrent files are limited to 16 MB.");
+    return file.arrayBuffer().then(function(ab){ return new Blob([bencodeToJson(ab)], { type: "application/json" }); });
+  }
+  if (ext === "nzb" && target === "json") return file.text().then(function(t){ return new Blob([xmlToJson(t)], { type: "application/json" }); });
+  if (ext === "properties" && target === "json") return file.text().then(function(t){ return new Blob([iniToJson(t)], { type: "application/json" }); });
+  if ((ext === "csv" || ext === "tsv") && target === "xml") return file.text().then(function(t){ return tableToXml(t, ext === "tsv" ? "\t" : ","); });
+  if (ext === "json" && target === "plist") return file.text().then(jsonToPlist);
+  if ((ext === "ini" || ext === "conf" || ext === "env") && target === "yaml") return file.text().then(iniToYamlOut);
+  if (ext === "kml" && target === "wkt") return file.text().then(function(t){ return new Blob([geojsonToWkt(JSON.parse(kmlToGeojson(t))) + "\n"], { type: "text/plain" }); });
+  if (ext === "gpx" && target === "wkt") return file.text().then(function(t){ return new Blob([geojsonToWkt(JSON.parse(gpxToGeojson(t))) + "\n"], { type: "text/plain" }); });
+  if (ext === "osm" && target === "kml") return file.text().then(function(t){ return new Blob([geojsonToKml(JSON.parse(osmToGeojson(t)))], { type: "application/vnd.google-earth.kml+xml" }); });
+  if (ext === "osm" && target === "gpx") return file.text().then(function(t){ return new Blob([geojsonToGpx(JSON.parse(osmToGeojson(t)))], { type: "application/gpx+xml" }); });
+  if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "odt") {
+    if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
+    return file.text().then(function(t){ return textToOdt(t, file.name.replace(/\.[^.]+$/, ""), ext !== "txt"); });
+  }
+  if (AUDIO_IN.indexOf(ext) >= 0 && (target === "ogg" || target === "opus")) return ffmpegConvert(file, target, ext, _progressCb);
+  if (ext === "gif" && target === "mp4") return ffmpegConvert(file, target, ext, _progressCb);
+  if (ffTargetsFor(ext).indexOf(target) >= 0) return ffmpegConvert(file, target, ext, _progressCb);
+  if (RAW_INPUT13.includes(ext) && (target === "png" || target === "jpeg")) {
+    var photo13 = rawQueue13.then(function(){ return convertImage(file,ext,target); });
+    rawQueue13 = photo13.then(function(){},function(){});
+    return photo13;
+  }
+  if ((ICON_PACK23.includes(ext) || ["asc","hgt","dpx","cin","fits","j2k","jp2"].includes(ext)) && (target === "png" || target === "jpeg")) return convertImage(file, ext, target);
+  if (IMAGE_IN.indexOf(ext) >= 0) return convertImage(file, ext, target);
+  if (AUDIO_IN.indexOf(ext) >= 0) return convertAudio(file, target);
+  return convertText(file, ext, target);
+}
+function outExtFor(target){ return target === "jpeg" ? "jpg" : target.startsWith("stl-") ? "stl" : target; }
+
+function renderInspect(item, text){
+  var res = GCodeInspect.parse(text);
+  var old = item.li.querySelector(".inspect-panel");
+  if (old) old.remove();
+  var panel = document.createElement("div");
+  panel.className = "inspect-panel";
+
+  var stats = document.createElement("div");
+  stats.className = "stats";
+  var bits = [];
+
+  bits.push(["Layers", String(res.layerCount)]);
+
+
+
+
+  if (res.tools.length) bits.push(["Tools", res.tools.join(", ")]);
+  bits.forEach(function(b){
+    var s = document.createElement("span");
+    var strong = document.createElement("b");
+    strong.textContent = b[0] + ": ";
+    s.appendChild(strong);
+    s.appendChild(document.createTextNode(b[1]));
+    stats.appendChild(s);
+  });
+  panel.appendChild(stats);
+  if (res.truncatedPreview) {
+    var note = document.createElement("div");
+    note.style.fontSize = "12.5px";
+    note.style.color = "var(--ink-soft)";
+    note.textContent = "Preview shows the first part of a very large file; stats cover the whole file.";
+    panel.appendChild(note);
+  }
+
+  var canvas = document.createElement("canvas");
+  canvas.width = 340; canvas.height = 340;
+  var slider = document.createElement("input");
+  slider.type = "range"; slider.min = "1"; slider.max = String(res.layers.filter(l=>l.paths.length).length); slider.value = "1";
+  slider.setAttribute("aria-label", "Extrusion layer");
+  var layerLabel = document.createElement("div");
+  layerLabel.style.fontSize = "12.5px";
+
+  function drawLayer(ix){
+    var layer = res.layers[ix - 1];
+    layerLabel.textContent = layer ? ("Layer " + ix + " of " + res.layerCount + "  (z = " + layer.z.toFixed(2) + " mm)") : "No extrusion layers";
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 340, 340);
+    if (!layer || !layer.paths.length || !res.bounds) { layerLabel.textContent = "No supported extrusion paths in this layer."; return; }
+    var b = res.bounds;
+    var span = Math.max(b.maxX - b.minX, b.maxY - b.minY) || 1;
+    var scale = 320 / span;
+    var ox = 10 - b.minX * scale + (340 - 20 - (b.maxX - b.minX) * scale) / 2;
+    var oy = 10 - b.minY * scale + (340 - 20 - (b.maxY - b.minY) * scale) / 2;
+    ctx.strokeStyle = "#7a4a1f"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (var i = 0; i < layer.paths.length; i++) {
+      var p = layer.paths[i];
+      ctx.moveTo(ox + p[0] * scale, 340 - (oy + p[1] * scale));
+      ctx.lineTo(ox + p[2] * scale, 340 - (oy + p[3] * scale));
+    }
+    ctx.stroke();
+  }
+  slider.addEventListener("input", function(){ drawLayer(+slider.value); });
+  panel.appendChild(canvas);
+  panel.appendChild(slider);
+  panel.appendChild(layerLabel);
+  item.li.appendChild(panel);
+  drawLayer(1);
+  return res;
+}
+
+
+// ---------- UI ----------
+var drop = document.getElementById("drop");
+var input = document.getElementById("fileInput");
+var list = document.getElementById("list");
+var convertAllBtn = document.getElementById("convertAll");
+var items = [];
+
+function addFiles(fileList){
+  Array.prototype.forEach.call(fileList, function(file){
+    var ext = extOf(file.name);
+    var targets = targetsFor(ext);
+    var li = document.createElement("li");
+
+    var name = document.createElement("span");
+    name.className = "fname"; name.textContent = file.name;
+    var size = document.createElement("span");
+    size.className = "fsize"; size.textContent = fmtSize(file.size);
+    li.appendChild(name); li.appendChild(size);
+
+    var status = document.createElement("div");
+    status.className = "status";
+
+    if (!targets.length) {
+      status.textContent = "Unsupported type (." + (ext || "?") + "). See the list below for what works.";
+      status.classList.add("err");
+      li.appendChild(status);
+      list.appendChild(li);
+      return;
+    }
+    var arrow = document.createElement("span");
+    arrow.className = "arrow"; arrow.textContent = "\u2192";
+    var sel = document.createElement("select");
+    sel.setAttribute("aria-label","Action for " + file.name);
+    targets.forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t; o.textContent = t === "inspect" ? "Preview layers" : t === "stl-rebuilt" ? "STL (rebuild paths)" : t === "extract" ? "Extract files" : t === "sfnt" ? ".ttf/.otf (auto)" : t === "stl-ascii" ? ".stl (ASCII)" : t === "stl-binary" ? ".stl (binary)" : "." + outExtFor(t);
+      sel.appendChild(o);
+    });
+    var btn = document.createElement("button");
+    btn.className = "go"; btn.textContent = sel.value === "inspect" ? "Preview" : sel.value === "extract" ? "Extract" : "Convert";
+    li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
+    list.appendChild(li);
+
+    var item = { file: file, ext: ext, sel: sel, btn: btn, status: status, li: li, done: false };
+    items.push(item);
+    btn.addEventListener("click", function(){ runItem(item); });
+    sel.addEventListener("change", function(){
+      btn.textContent = sel.value === "inspect" ? "Preview" : sel.value === "extract" ? "Extract" : "Convert";
+      item.done=false; convertAllBtn.hidden=false;
+      li.querySelectorAll("a.dl").forEach(function(old){ URL.revokeObjectURL(old.href); old.remove(); });
+      const preview=li.querySelector(".inspect-panel");
+      if(preview)preview.remove();
+      status.className="status"; status.textContent="";
+      updateZipAll();
+    });
+  });
+  convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+  updateZipAll();
+}
+
+var zipAllBtn = document.getElementById("zipAll");
+function updateZipAll(){
+  zipAllBtn.hidden = items.length < 2;
+}
+zipAllBtn.addEventListener("click", function(){
+  zipAllBtn.disabled = true;
+  bundleZip(items.map(function(it){ return it.file; })).then(function(blob){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "bundle.zip";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(err){
+    alert(err && err.message ? err.message : "Could not build the zip.");
+  }).finally(function(){ zipAllBtn.disabled = false; });
+});
+
+function runItem(item){
+  var target = item.sel.value;
+  if(item.btn.disabled) return Promise.resolve();
+  _progressCb = function(t){ item.status.textContent = t; };
+  item.btn.disabled = true;
+  item.sel.disabled = true;
+  item.status.className = "status";
+  item.status.textContent = "Working\u2026";
+  item.li.querySelectorAll("a.dl").forEach(function(old){ URL.revokeObjectURL(old.href); old.remove(); });
+  if (target === "inspect") return Promise.resolve().then(function(){
+    if (item.file.size > 24*1024*1024) throw new Error("G-code files are limited to 24 MB.");
+    return gcodeText(item.file, item.ext);
+  }).then(function(text){
+    renderInspect(item,text); item.status.className="status ok"; item.status.textContent="Previewed locally. This does not validate the print."; item.done=true;
+  }).catch(function(err){ item.status.className="status err"; item.status.textContent=err.message; }).finally(function(){ _progressCb = null; item.btn.disabled=false; item.sel.disabled=false; convertAllBtn.hidden=!items.some(it=>!it.done); });
+  return convertFile(item.file, item.ext, target).then(function(blob){
+    if (blob && blob.multi) {
+      blob.multi.forEach(function(f){
+        var url2 = URL.createObjectURL(f.blob);
+        var a2 = document.createElement("a");
+        a2.href = url2; a2.download = f.name;
+        a2.className = "dl"; a2.textContent = "Download " + f.name + " (" + fmtSize(f.blob.size) + ")";
+        item.li.appendChild(a2);
+      });
+      item.status.className = "status ok";
+      item.status.textContent = blob.kind === "convert"
+        ? "Done. Converted locally."
+        : "Extracted " + blob.multi.length + " file" + (blob.multi.length === 1 ? "" : "s") + " locally.";
+      item.done = true;
+      return;
+    }
+    var outName = item.file.name.replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = outName;
+    a.className = "dl"; a.textContent = "Download " + outName + " (" + fmtSize(blob.size) + ")";
+    item.li.appendChild(a);
+    item.status.className = "status ok";
+    item.status.textContent = "Done. Converted locally, " + fmtSize(item.file.size) + " \u2192 " + fmtSize(blob.size) + ".";
+    if(target === "stl-rebuilt") item.status.textContent="Rebuilt locally as an STL. This mesh approximates the deposited paths.";
+    item.done = true;
+  }).catch(function(err){
+    item.status.className = "status err";
+    item.status.textContent = err && err.message ? err.message : "Conversion failed.";
+  }).finally(function(){
+    _progressCb = null;
+    item.btn.disabled = false;
+    item.sel.disabled = false;
+    convertAllBtn.hidden = !items.some(function(it){ return !it.done; });
+  });
+}
+
+convertAllBtn.addEventListener("click", function(){
+  items.filter(function(it){ return !it.done; }).reduce(function(p, it){
+    return p.then(function(){ return runItem(it); });
+  }, Promise.resolve());
+});
+
+drop.addEventListener("click", function(){ input.click(); });
+drop.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+input.addEventListener("change", function(){ addFiles(input.files); input.value = ""; });
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop", function(e){ if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+// exposed for automated checks
+window.__convert = {
+  convertFile: convertFile,
+  Bgcode: Bgcode,
+  targetsFor: targetsFor,
+  csvToJson: csvToJson,
+  jsonToCsv: jsonToCsv,
+  mdToHtml: mdToHtml,
+  mdToTxt: mdToTxt,
+  htmlToTxt: htmlToTxt,
+  addFiles: addFiles
+};
+})();
