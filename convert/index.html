@@ -154,11 +154,11 @@
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M4 10 v4 M8 7 v10 M12 4 v16 M16 8 v8 M20 11 v2"/></svg>Audio<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A, AAC, AIFF/AIFC, AMR, APE, AU, CAF, MP2/M2A/MPGA, M4B, AC3, DTS, VOC, WV, MKA, OPUS, SPX, TTA, RA, LATM, WEBA, Sony Wave64 (W64), Musepack (MPC), TAK, IFF 8SVX (W64, MPC and 8SVX export WAV, MP3 or OGG; TAK exports WAV or OGG)<br><b>Out:</b> WAV, MP3, OGG, OPUS</div>
+      <div class="body"><b>In:</b> WAV, MP3, OGG, FLAC, M4A, AAC, AIFF/AIFC, AMR, APE, AU, CAF, MP2/M2A/MPGA, M4B, AC3, DTS, VOC, WV, MKA, OPUS, SPX, TTA, RA, LATM, WEBA, Sony Wave64 (W64), Musepack (MPC), TAK, IFF 8SVX (W64, MPC and 8SVX export WAV, MP3 or OGG; TAK exports WAV or OGG)<br><b>Track sheets:</b> Audio CUE to CSV or JSON<br><b>Playlists:</b> M3U (not HLS), PLS, XSPF and Windows Media ASX/WPL to CSV or JSON<br><b>Out:</b> WAV, MP3, OGG, OPUS</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10 l5 -3 v10 l-5 -3"/></svg>Video<span class="chev">&#9656;</span></summary>
-      <div class="body"><b>In:</b> MP4, MOV, MKV, AVI, WEBM, FLV/F4V, WMV/ASF, M4V, 3GP, MPG/MPEG, VOB, OGV, TS, MTS, M2TS, DIVX, RMVB, GIF<br><b>Out:</b> MP4, WEBM, GIF (first 15 s, 480 px wide), MP3 (sound only)</div>
+      <div class="body"><b>In:</b> MP4, MOV, MKV, AVI, WEBM, FLV/F4V, WMV/ASF, M4V, 3GP, MPG/MPEG, VOB, OGV, TS, MTS, M2TS, DIVX, RMVB, GIF<br><b>Out:</b> MP4, WEBM, GIF (first 15 s, 480 px wide), MP3 (sound only)<br><b>Timeline tables:</b> Final Cut Pro FCPXML, CMX 3600 EDL and OpenTimelineIO (OTIO) to CSV or JSON (edit metadata, not video)</div>
     </details>
     <details class="card">
       <summary><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M6 3 h8 l4 4 v14 H6 z"/><path d="M14 3 v4 h4"/></svg>Documents and ebooks<span class="chev">&#9656;</span></summary>
@@ -198,7 +198,7 @@
   <ul class="notes">
     <li>Everything runs in this tab. Nothing is uploaded, so big files are only limited by your device's memory. A few converters (PDF, Excel, YAML, TIFF) fetch a small open-source library from a CDN the first time you use them; your files still never leave the tab.</li>
     <li>PDF input extracts embedded text only; a scanned PDF (a photo of pages) has no text to extract.</li>
-    <li>Audio and video conversion uses a conversion engine (about 30 MB) that downloads once, then runs on this device. Files up to 25 MB. WAV exports use 16-bit PCM. On a phone, video can take a few minutes. Video to GIF covers the first 15 seconds at 480 px wide.</li>
+    <li>Audio and video conversion uses a conversion engine (about 30 MB) that downloads once, then runs on this device. Files up to 25 MB. WAV exports use 16-bit PCM. On a phone, video can take a few minutes. Video to GIF covers the first 15 seconds at 480 px wide. FCPXML exports primary storyline rows and does not expand connected or compound clips. CMX EDL keeps recorded timecodes as written. OTIO exports standard JSON timeline items and stored ranges without applying effects or flattening tracks. CUE exports track and index data at 75 frames per second. Playlist and timeline tables keep the recorded metadata, without opening any referenced media. ASX/WPL exports simple listed media entries, not playlists they point to or playback rules. Playlist locations are kept as written; check for private paths or links before sharing exports.</li>
     <li>3D meshes preserve geometry only (no colors, materials, textures or units). Use triangle or convex polygon faces. Mesh and G-code files are limited to 24 MB.</li>
     <li>G-code to STL rebuilds the deposited paths, not the original model. It uses a 0.45 mm line width and estimates layer heights. Supports, infill and purge paths can appear in the STL. Overlapping beads may need repair before reprinting. It supports up to 80,000 extrusion segments in single-tool, straight-line, millimeter FDM G-code. Prusa binary .bgcode is decoded on-device (Heatshrink, Deflate and MeatPack); encrypted .bgcode, CNC, arc moves and spiral vase mode are not supported. Neither tool validates a print. For STL to G-code, use your printer profile in <a href="https://help.prusa3d.com/slicer-profiles">a slicer</a>.</li>
     <li>Animated GIFs and ANI cursors convert as a still of the first displayed frame. ICNS uses the largest embedded PNG; legacy ICNS elements are not converted. TIFF input reads the first page. PDF page renders cover the first 20 pages.</li>
@@ -232,6 +232,6 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script src="converter-geometry.js?v=13p"></script>
-<script src="converter-core.js?v=13p"></script>
+<script src="converter-core.js?v=14d"></script>
 </body>
   </html>

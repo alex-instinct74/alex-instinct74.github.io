@@ -2303,6 +2303,8 @@ function metafilePng13(file,ext){
 }
 
 var LEGACY_OFFICE15 = {__proto__:null,doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
+var PLAYLIST25 = ["m3u","pls","xspf","asx","wpl"];
+var TIMELINE24 = ["fcpxml","edl","otio","cue"];
 var ICON_PACK23 = ["icns","ani"];
 var PALETTE22 = ["gpl","ase","pal"];
 var ACTIVITY21 = ["fit","tcx"];
@@ -2312,6 +2314,8 @@ var LAYERED18 = ["ora","kra"];
 var BANK17 = ["ofx","qif"];
 var WEB_FILES16 = ["webarchive","webloc","url"];
 function targetsFor(ext){
+  if (PLAYLIST25.includes(ext)) return ["csv","json"];
+  if (TIMELINE24.includes(ext)) return ["csv","json"];
   if (ICON_PACK23.includes(ext)) return ["png","jpeg"];
   if (PALETTE22.includes(ext)) return ["png","json"];
   if (ACTIVITY21.includes(ext)) return ["csv","gpx"];
@@ -4098,6 +4102,14 @@ function lineGeo12(text){
 }
 
 async function convertFile(file, ext, target){
+  if (PLAYLIST25.includes(ext) && (target === "csv" || target === "json")) {
+    await loadLib("playlist-tables-25","playlist-tables.js?v=14d",function(){return !!window.ConvertPlaylistTable;});
+    return window.ConvertPlaylistTable(file,ext,target);
+  }
+  if (TIMELINE24.includes(ext) && (target === "csv" || target === "json")) {
+    await loadLib("timeline-tables-24","timeline-tables.js?v=14b",function(){return !!window.ConvertTimelineTable;});
+    return window.ConvertTimelineTable(file,ext,target);
+  }
   if (PALETTE22.includes(ext) && (target === "png" || target === "json")) {
     await loadLib("color-palette-22","color-palettes.js?v=13o",function(){return !!window.ConvertColorPalette;});
     return window.ConvertColorPalette(file,ext,target);
