@@ -122,8 +122,232 @@
     if(!lines.some(x=>x.trim()))throw Error('No readable body text in this AbiWord document.');
     return new Blob([lines.join('\n')+'\n'],{type:'text/plain'});
   }
+  const of='urn:oasis:names:tc:opendocument:xmlns:office:1.0', tx='urn:oasis:names:tc:opendocument:xmlns:text:1.0';
+  const tb='urn:oasis:names:tc:opendocument:xmlns:table:1.0', dr='urn:oasis:names:tc:opendocument:xmlns:drawing:1.0';
+  const flat={fodt:['text','text'],fods:['spreadsheet','spreadsheet'],fodp:['presentation','presentation'],fodg:['graphics','drawing']};
+  const textLimit=8*mb;
+  const is=(n,ns,t)=>n?.namespaceURI===ns&&n.localName===t;
+  function direct(n,ns,t){return Array.from(n?.children||[]).filter(e=>is(e,ns,t));}
+  function omit(e){
+    return (e.namespaceURI===of&&['annotation','annotation-end','binary-data','event-listeners','scripts','forms'].includes(e.localName))||
+      (e.namespaceURI===dr&&['object','object-ole','applet','plugin','floating-frame','image'].includes(e.localName))||
+      (e.namespaceURI===tx&&['tracked-changes','change-info','note'].includes(e.localName))||
+      (e.namespaceURI==='urn:oasis:names:tc:opendocument:xmlns:presentation:1.0'&&e.localName==='notes');
+  }
+  function flatParagraph(p){
+    const stack=[], parts=[];let size=0;
+    const push=n=>{for(let c=n.lastChild;c;c=c.previousSibling)stack.push(c);};push(p);
+    while(stack.length){
+      const n=stack.pop();let s='';
+      if(n.nodeType===3||n.nodeType===4)s=n.nodeValue.replace(/[\t\r\n ]+/g,' ');
+      else if(n.nodeType===1&&!omit(n)){
+        if(is(n,tx,'tab'))s='\t';
+        else if(is(n,tx,'line-break'))s='\n';
+        else if(is(n,tx,'s')){const k=count(n,tx,'c');if(k>4096)throw Error('An OpenDocument text run is too long.');s=' '.repeat(k);}
+        else if(!is(n,tx,'p')&&!is(n,tx,'h'))push(n);
+      }
+      size+=s.length;if(size>textLimit)throw Error('The extracted text is too large.');if(s)parts.push(s);
+    }
+    return parts.join('').trim();
+  }
+  function flatParas(root){
+    const out=[], stack=[];let size=0;
+    function push(n){for(let c=n.lastElementChild;c;c=c.previousElementSibling)stack.push(c);}
+    push(root);
+    while(stack.length){
+      const e=stack.pop();if(omit(e))continue;
+      if(is(e,tx,'p')||is(e,tx,'h')){
+        const s=flatParagraph(e);size+=s.length+2;if(size>textLimit)throw Error('The extracted text is too large.');if(s)out.push(s);
+      }else push(e);
+    }
+    return out;
+  }
+  function flatCell(cell){
+    if(is(cell,tb,'covered-table-cell'))return '';
+    const v=direct(cell,tx,'p').map(flatParagraph).join('\n');if(v)return v;
+    const typ=cell.getAttributeNS(of,'value-type');
+    if(typ==='string')return cell.getAttributeNS(of,'string-value')||'';
+    if(['float','percentage','currency'].includes(typ))return cell.getAttributeNS(of,'value')||'';
+    if(['boolean','date','time'].includes(typ))return cell.getAttributeNS(of,typ+'-value')||'';
+    return '';
+  }
+  function flatSheet(body){
+    const sheet=direct(body,tb,'table')[0];if(!sheet)throw Error('This spreadsheet has no worksheets.');
+    let skipped=0, cellCount=0, textSize=0;
+    const rows=[], stack=[], wrappers=new Set(['table-rows','table-row-group','table-header-rows']);
+    const push=e=>{for(let c=e.lastElementChild;c;c=c.previousElementSibling)stack.push(c);};push(sheet);
+    while(stack.length){
+      const row=stack.pop();if(row.namespaceURI!==tb)continue;
+      if(wrappers.has(row.localName)){push(row);continue;}
+      if(row.localName!=='table-row')continue;
+      const cells=[];let pending=0,size=0;
+      for(const el of row.children){
+        if(!is(el,tb,'table-cell')&&!is(el,tb,'covered-table-cell'))continue;
+        const qty=count(el,tb,'number-columns-repeated'), val=flatCell(el);
+        if(!val){pending+=qty;continue;}
+        if(cells.length+pending+qty>512)throw Error('The first sheet exceeds 512 populated columns.');
+        size+=val.length*qty;if(size>textLimit)throw Error('The first sheet contains too much text.');
+        while(pending>0){cells.push('');pending--;}
+        for(let j=0;j<qty;j++)cells.push(val);
+      }
+      const repeat=count(row,tb,'number-rows-repeated');if(!cells.length){skipped+=repeat;continue;}
+      if(rows.length+skipped+repeat>20000||cellCount+cells.length*repeat>500000||textSize+size*repeat>textLimit)throw Error('The first sheet exceeds this converter’s row, cell or text limit.');
+      while(skipped>0){rows.push([]);skipped--;}
+      for(let j=0;j<repeat;j++)rows.push(cells);
+      cellCount+=cells.length*repeat;textSize+=size*repeat;
+    }
+    if(!rows.length)throw Error('The first worksheet has no displayed values.');
+    return {sheet:sheet.getAttributeNS(tb,'name')||'Sheet 1',rows};
+  }
+  function safeCell(s){
+    const numeric=/^-?\d+(?:[.,]\d+)?(?:[Ee][+-]?\d+)?$/.test(s);
+    return (!numeric&&/^\s*[=+@-]/.test(s))||/^[\t\r\n]/.test(s)?"'"+s:s;
+  }
+  async function flatOffice(file,ext,target){
+    if(file.size>16*mb)throw Error('Flat OpenDocument files are limited to 16 MB.');
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const charset=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+    let s;try{s=new TextDecoder(charset,{fatal:true}).decode(bytes);}catch{throw Error('Only UTF-8 or BOM-marked UTF-16 OpenDocument XML is supported.');}
+    if(/<!DOCTYPE\b|<!ENTITY\b/i.test(s))throw Error('Custom XML types and entities are unsupported.');
+    const root=xml(s).documentElement, [kind,bodyTag]=flat[ext];
+    if(!is(root,of,'document')||root.getAttributeNS(of,'mimetype')!=='application/vnd.oasis.opendocument.'+kind)throw Error('The Flat OpenDocument type does not match this file extension.');
+    const wrappers=direct(root,of,'body'), b=direct(wrappers[0],of,bodyTag);
+    if(wrappers.length!==1||b.length!==1)throw Error('No matching Flat OpenDocument body.');
+    if(ext==='fods'){
+      const sheet=flatSheet(b[0]);
+      if(target==='json')return new Blob([JSON.stringify(sheet)+'\n'],{type:'application/json'});
+      return new Blob([delimited(sheet.rows.map(r=>r.map(safeCell)),target==='tsv'?'\t':',')],{type:target==='tsv'?'text/tab-separated-values':'text/csv'});
+    }
+    let out;
+    if(ext==='fodt')out=flatParas(b[0]).join('\n\n');
+    else{
+      const parts=[];let size=0;
+      for(const [i,page] of direct(b[0],dr,'page').entries()){
+        const t=flatParas(page);if(!t.length)continue;
+        const piece=(ext==='fodp'?'Slide ':'Page ')+(i+1)+'\n'+t.join('\n');
+        size+=piece.length+2;if(size>textLimit)throw Error('The extracted text is too large.');parts.push(piece);
+      }
+      out=parts.join('\n\n');
+    }
+    if(!out)throw Error('No readable text in this document. Images and shapes are not converted to text.');
+    return new Blob([out+'\n'],{type:'text/plain'});
+  }
+  const visLegacy='http://schemas.microsoft.com/visio/2003/core';
+  const visNs='http://schemas.microsoft.com/office/visio/2012/main';
+  const relNs='http://schemas.openxmlformats.org/package/2006/relationships';
+  const linkNs='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const visRel='http://schemas.microsoft.com/visio/2010/relationships/';
+  const typesNs='http://schemas.openxmlformats.org/package/2006/content-types';
+  function xmlText(bytes){
+    const enc=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+    let s;try{s=new TextDecoder(enc,{fatal:true}).decode(bytes);}catch{throw Error('Unsupported Visio text encoding.');}
+    if(/<!DOCTYPE\b|<!ENTITY\b/i.test(s))throw Error('Custom XML types and entities are unsupported.');
+    return xml(s).documentElement;
+  }
+  function cleanShapeText(s){return s.replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').trim();}
+  function shapeTexts(root,ns){
+    const stack=[],texts=[];let visited=0,size=0;
+    const push=e=>{for(let d=e.lastElementChild;d;d=d.previousElementSibling)if(is(d,ns,'Shapes')||is(d,ns,'Shape'))stack.push(d);};push(root);
+    while(stack.length){
+      const e=stack.pop();if(++visited>30000)throw Error('This Visio page has too many shapes.');
+      if(is(e,ns,'Shape'))for(const t of direct(e,ns,'Text')){
+        const s=cleanShapeText(t.textContent);size+=s.length+1;if(size>textLimit)throw Error('The extracted text is too large.');if(s)texts.push(s);
+      }
+      push(e);
+    }
+    return texts;
+  }
+  function localPart(from,target){
+    if(typeof target!=='string'||!target||target.length>768||/[\\:%?#\s]/.test(target))throw Error('Unsupported Visio package relationship path.');
+    const parts=target.startsWith('/')?[]:from.split('/').slice(0,-1);
+    for(const item of target.replace(/^\//,'').split('/')){
+      if(item==='..'){if(!parts.length)throw Error('Invalid Visio package path.');parts.pop();}
+      else if(item!=='.'){if(!/^[A-Za-z0-9_.-]+$/.test(item))throw Error('Unsupported Visio package relationship path.');parts.push(item);}
+    }
+    return parts.join('/');
+  }
+  function relPath(part){const p=part.split('/'),name=p.pop();p.push('_rels',name+'.rels');return p.join('/');}
+  function boundedEntry(z,path,cap){
+    const f=z.file(path), n=f?._data?.uncompressedSize;
+    if(!f||!Number.isSafeInteger(n)||n>cap||n<1)throw Error('The Visio package has a missing or oversized document part.');
+    return new Promise((resolve,reject)=>{
+      const dst=new Uint8Array(n), stream=f.internalStream('uint8array');let p=0;
+      stream.on('data',chunk=>{if(chunk.length>n-p){stream.pause();reject(Error('A Visio package part exceeds its stated size.'));return;}dst.set(chunk,p);p+=chunk.length;});
+      stream.on('error',()=>reject(Error('Could not read a Visio package part.')));
+      stream.on('end',()=>{if(p!==n)reject(Error('Incomplete Visio package part.'));else resolve(dst);});
+      stream.resume();
+    });
+  }
+  async function visioText(file,ext){
+    if(file.size>20*mb)throw Error('Visio drawings are limited to 20 MB.');
+    const out=[];let size=0;
+    function add(ns,meta,page,i){
+      const rows=shapeTexts(page,ns);if(!rows.length)return;
+      const name=cleanShapeText(meta.getAttribute('Name')||meta.getAttribute('NameU')||'').replace(/\s+/g,' ');
+      const p='Page '+(i+1)+(name?': '+name:'')+'\n'+rows.join('\n');
+      size+=p.length+2;if(size>textLimit)throw Error('The extracted text is too large.');out.push(p);
+    }
+    if(ext==='vdx'){
+      const root=xmlText(new Uint8Array(await file.arrayBuffer())), pages=direct(root,visLegacy,'Pages');
+      if(!is(root,visLegacy,'VisioDocument')||pages.length!==1)throw Error('Not a supported Visio XML drawing.');
+      const list=direct(pages[0],visLegacy,'Page');if(list.length>200)throw Error('Up to 200 Visio pages are supported.');
+      for(const [i,p] of list.entries())add(visLegacy,p,p,i);
+    }else{
+      const zip=await window.JSZip.loadAsync(await file.arrayBuffer());
+      if(Object.keys(zip.files).length>3000)throw Error('The Visio package has too many parts.');
+      let total=0;
+      async function read(path,cap){const bytes=await boundedEntry(zip,path,cap);total+=bytes.length;if(total>20*mb)throw Error('The extracted Visio package parts are too large.');return xmlText(bytes);}
+      const typeRoot=await read('[Content_Types].xml',1*mb), mime=new Map();
+      if(!is(typeRoot,typesNs,'Types'))throw Error('Not a supported Visio drawing package.');
+      for(const e of direct(typeRoot,typesNs,'Override')){
+        const n=e.getAttribute('PartName'), t=e.getAttribute('ContentType');
+        if(!n?.startsWith('/')||!t||mime.has(n.slice(1)))throw Error('Invalid Visio content type declaration.');mime.set(n.slice(1),t);
+      }
+      function need(part,type){if(mime.get(part)!=='application/vnd.ms-visio.'+type+'+xml')throw Error('The ZIP package does not contain a supported Visio drawing.');return part;}
+      async function links(part){
+        const r=await read(part?relPath(part):'_rels/.rels',1*mb);
+        if(!is(r,relNs,'Relationships'))throw Error('Invalid Visio package relationships.');
+        return direct(r,relNs,'Relationship');
+      }
+      function target(part,rs,kind,id){
+        const x=rs.filter(r=>r.getAttribute('Type')===visRel+kind&&(id===undefined||r.getAttribute('Id')===id));
+        if(x.length!==1||!['Internal',null].includes(x[0].getAttribute('TargetMode')))throw Error('No matching internal Visio page relationship.');
+        return localPart(part,x[0].getAttribute('Target'));
+      }
+      const doc=need(target('',await links(''),'document'),'drawing.main');
+      const index=need(target(doc,await links(doc),'pages'),'pages'), root=await read(index,2*mb);
+      if(!is(root,visNs,'Pages'))throw Error('No Visio page index found.');
+      const pages=direct(root,visNs,'Page');if(pages.length>200)throw Error('Up to 200 Visio pages are supported.');
+      const pageRels=await links(index), seen=new Set();
+      for(const [i,p] of pages.entries()){
+        const rel=direct(p,visNs,'Rel'), id=rel[0]?.getAttributeNS(linkNs,'id');
+        if(rel.length!==1||!id)throw Error('A Visio page is missing its relationship.');
+        const path=need(target(index,pageRels,'page',id),'page');
+        if(seen.has(path))throw Error('A Visio page is listed more than once.');seen.add(path);
+        const contents=await read(path,4*mb);if(!is(contents,visNs,'PageContents'))throw Error('Invalid Visio page content.');
+        add(visNs,p,contents,i);
+      }
+    }
+    if(!out.length)throw Error('No stored shape text found in this Visio drawing.');
+    return new Blob([out.join('\n\n')+'\n'],{type:'text/plain'});
+  }
+  async function legacyWord(file){
+    if(file.size>16*mb)throw Error('Legacy Word files are limited to 16 MB.');
+    const buffer=await file.arrayBuffer();
+    return new Promise((resolve,reject)=>{
+      const w=new Worker(new URL('legacy-doc-worker.js?v=13f',location.href));
+      const timer=setTimeout(()=>finish(Error('This Word file took too long to read.')),8000);
+      function finish(err,result){clearTimeout(timer);w.terminate();if(err)reject(err);else resolve(new Blob([result],{type:'text/plain'}));}
+      w.onerror=e=>{e.preventDefault();finish(Error('Could not start the on-device Word reader.'));};
+      w.onmessage=e=>{const m=e.data;if(typeof m.text==='string')finish(null,m.text);else finish(Error(m.error||'Could not read this Word file.'));};
+      try{w.postMessage(buffer,[buffer]);}catch(e){finish(e);}
+    });
+  }
   window.LegacyOffice15=async function(file,ext,target){
+    if(ext==='doc')return legacyWord(file);
+    if(ext==='vdx'||ext==='vsdx')return visioText(file,ext);
     if(ext==='abw'||ext==='zabw')return abiText(file,ext);
+    if(Object.hasOwn(flat,ext))return flatOffice(file,ext,target);
     if(file.size>16*mb)throw Error('Legacy Office documents are limited to 16 MB.');
     const z=await window.JSZip.loadAsync(await file.arrayBuffer());
     const man=xml(await entry(z,'META-INF/manifest.xml',1*mb));
