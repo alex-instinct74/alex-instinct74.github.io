@@ -1,6 +1,6 @@
 (()=>{
   'use strict';
-  const COLS={ofx:['date','amount','currency','type','payee','memo','id','checkNumber','accountType','statement'],qif:['date','amount','payee','memo','number','category','cleared','accountType','account']};
+  const COLS={mt940:['date','entryDate','amount','currency','type','reference','bankReference','supplement','details','account','statement'],ofx:['date','amount','currency','type','payee','memo','id','checkNumber','accountType','statement'],qif:['date','amount','payee','memo','number','category','cleared','accountType','account']};
   const TYPES={__proto__:null,bank:'Bank',ccard:'Credit card',cash:'Cash'};
   const ERR=()=>Error('This file contains unsupported or malformed OFX data.');
   const dec=(b,e='utf-8')=>new TextDecoder(e,{fatal:true}).decode(b);
@@ -17,7 +17,7 @@
         return dec(b,enc);
       }
     }
-    try{return dec(b);}catch{if(ext==='qif')return dec(b,'windows-1252');throw Error('Unsupported OFX text encoding.');}
+    try{return dec(b);}catch{if(ext==='qif'||ext==='mt940')return dec(b,'windows-1252');throw Error('Unsupported OFX text encoding.');}
   }
   function csv(out,ext){
     function field(value){
@@ -128,9 +128,58 @@
     if(!out.length)throw Error('No supported bank or card transactions found in this OFX file.');
     return out;
   }
+  function mt940(s){
+    const fields=[];let current=null;
+    for(const line of s.split(/\r\n?|\n/)){
+      const m=/^(?:\{[^\r\n]*?\{4:)?:(\d\d[A-Z]?):(.*)$/.exec(line);
+      if(m){current={tag:m[1],lines:[m[2]]};fields.push(current);if(fields.length>200000)throw Error('This statement is too long.');continue;}
+      if(/^(-\}?|\{)/.test(line.trim())){current=null;continue;}
+      if(current&&line)current.lines.push(line);
+    }
+    const day=(y,m,d)=>{
+      const year=+y<80?2000+ +y:1900+ +y,t=new Date(Date.UTC(year,+m-1,+d));
+      if(+m<1||+m>12||+d<1||+d>31||Number.isNaN(t.getTime()))throw Error('An MT940 date is not valid.');
+      // month-end value dates such as 30 February become the last day of that month
+      return year+'-'+m+'-'+String(Math.min(+d,new Date(Date.UTC(year,+m,0)).getUTCDate())).padStart(2,'0');
+    };
+    const amount=a=>{const m=/^(\d+)(?:,(\d*))?$/.exec(a);if(!m)throw Error('An MT940 amount is not valid.');return (m[1].replace(/^0+(?=\d)/,''))+(m[2]?'.'+m[2]:'');};
+    const out=[];let account='',statement='',currency='',last=null;
+    for(const f of fields){
+      const first=f.lines[0].trim();
+      if(f.tag==='20'){last=null;account='';statement='';currency='';}
+      else if(f.tag==='25'){account=first;last=null;}
+      else if(f.tag==='28C'||f.tag==='28'){statement=first;}
+      else if(f.tag==='60F'||f.tag==='60M'){const m=/^[CD]\d{6}([A-Z]{3})/.exec(first);if(m)currency=m[1];last=null;}
+      else if(f.tag==='34F'){const m=/^([A-Z]{3})/.exec(first);if(m)currency=m[1];}
+      else if(f.tag==='61'){
+        const line=/^(\d\d)(\d\d)(\d\d)(\d{4})?(R?[CD])([A-Z])?(\d[\d,]{0,14})([A-Z][A-Z0-9 ]{3})(.*)$/;
+        // a few banks wrap the transaction line itself
+        let m=line.exec(first),used=1;
+        while(!m&&used<f.lines.length&&used<3){m=line.exec(f.lines.slice(0,++used).join('').trim());}
+        if(!m)throw Error('This MT940 file has a transaction line that cannot be read.');
+        const date=day(m[1],m[2],m[3]);
+        let entry='';
+        if(m[4]){
+          let y=+date.slice(0,4);const em=+m[4].slice(0,2);
+          if(em-+m[2]>6)y--;else if(+m[2]-em>6)y++;
+          entry=day(String(y%100).padStart(2,'0'),m[4].slice(0,2),m[4].slice(2));
+        }
+        const debit=m[5]==='D'||m[5]==='RC',refs=m[9].split('//');
+        if(out.length>=30000)throw Error('This statement exceeds 30,000 transactions.');
+        last={date,entryDate:entry,amount:(debit?'-':'')+amount(m[7]),currency,type:m[8].trim(),reference:refs[0].trim(),bankReference:refs.slice(1).join('//').trim(),supplement:f.lines.slice(used).join(' ').trim(),details:'',account,statement};
+        out.push(last);
+      }
+      else if(f.tag==='86'){if(last){last.details=f.lines.join('\n').trim();last=null;}}
+      else last=null;
+    }
+    if(!out.length)throw Error('No transactions found. Expected an MT940 or MT942 bank statement.');
+    return out;
+  }
   window.ConvertBankExport=async function(file,ext,target){
     if(file.size>8*1024*1024)throw Error('Bank exports are limited to 8 MB.');
-    const s=decode(new Uint8Array(await file.arrayBuffer()),ext), out=ext==='ofx'?ofx(s):qif(s);
+    // Quicken .qfx and QuickBooks .qbo downloads are OFX with vendor tags
+    ext=ext==='qfx'||ext==='qbo'?'ofx':ext==='sta'||ext==='mt940'?'mt940':ext;
+    const s=decode(new Uint8Array(await file.arrayBuffer()),ext), out=ext==='ofx'?ofx(s):ext==='mt940'?mt940(s):qif(s);
     return target==='json'?new Blob([JSON.stringify(out)+'\n'],{type:'application/json'}):new Blob([csv(out,ext)],{type:'text/csv'});
   };
 })();

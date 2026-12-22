@@ -30,11 +30,11 @@ var SUB_PAIRS = { __proto__:null, srt:["vtt"], vtt:["srt"], ass:["srt","vtt"], s
 var SHEET_PAIRS = { __proto__:null, xlsx:["csv","tsv","json","ods"], ods:["csv","tsv","json","xlsx"] };
 var ARCHIVE_PAIRS = { __proto__:null, zip:["extract"], jar:["extract"], apk:["extract"], cbz:["extract"], tar:["extract"], tgz:["extract"], "tar.gz":["extract"],
   "7z":["extract"], rar:["extract"], "tar.bz2":["extract"], tbz2:["extract"], tbz:["extract"], "tar.xz":["extract"], txz:["extract"], cab:["extract"], iso:["extract"], gz:["extract"], bz2:["extract"], xz:["extract"], lzma:["extract"], z:["extract"],
-  cbt:["extract"], cb7:["extract"], cbg:["extract"] };
+  cbt:["extract"], cb7:["extract"], cbg:["extract"], arj:["extract"], lzh:["extract"], wim:["extract"] };
 var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], db:["csv","json"], dbf:["csv"] };
 var NB_PAIRS = { __proto__:null, ipynb:["py","md"] };
 var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], woff2:["sfnt"], eot:["sfnt"], ttc:["extract"] };
-var OFFICE_PAIRS = { __proto__:null, docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
+var OFFICE_PAIRS = { __proto__:null, djvu:["txt"], docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
 var CARD_PAIRS = { __proto__:null, vcf:["csv","json"], ics:["csv","json"] };
 var MAIL_PAIRS = { __proto__:null, eml:["txt"], mbox:["txt"] };
 var GEO_PAIRS = { __proto__:null, geojson:["kml","gpx"], kml:["geojson"], gpx:["geojson"], wkt:["geojson"] };
@@ -45,8 +45,8 @@ DATA_PAIRS.bib = ["json","csv"]; DATA_PAIRS.ris = ["json","csv"];
 DATA_PAIRS.conf = ["json"]; DATA_PAIRS.env = ["json"];
 DATA_PAIRS.geojson = ["kml","gpx"]; DATA_PAIRS.wkt = ["geojson"];
 DATA_PAIRS.json = ["csv","tsv","yaml","xml","xlsx","toml","ini","jsonl"];
-var MODEL = { __proto__:null, stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
-var MODEL_ASYNC = { __proto__:null, "3mf":1, dae:1, glb:1, gltf:1 };
+var MODEL = { __proto__:null, "3ds":["obj","stl-binary"], amf:["obj","stl-binary"], vox:["obj","stl-binary"], step:["obj","stl-binary"], iges:["obj","stl-binary"], brep:["obj","stl-binary"], x3d:["obj","stl-binary"], stl:["obj","ply","off","stl-binary","stl-ascii"], obj:["stl-binary","stl-ascii","ply","off"], ply:["stl-binary","stl-ascii","obj","off"], off:["stl-binary","stl-ascii","obj","ply"], "3mf":["stl-binary","stl-ascii","obj","ply","off"], dae:["stl-binary","stl-ascii","obj","ply","off"], glb:["stl-binary","stl-ascii","obj","ply","off"], gltf:["stl-binary","stl-ascii","obj","ply","off"] };
+var MODEL_ASYNC = { __proto__:null, "3ds":1, amf:1, vox:1, step:1, iges:1, brep:1, x3d:1, "3mf":1, dae:1, glb:1, gltf:1 };
 
 // ---------- batch 1: subtitles, xml/json, yaml, rtf, bmp, tiff, avif, pdf-in, xlsx ----------
 
@@ -269,6 +269,7 @@ function txtToRtf(text){
   }).join("\\line\n");
   return "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Courier New;}}\\f0\\fs20\n" + body + "\n}";
 }
+window.rtfToTxt = rtfToTxt;
 function rtfToTxt(rtf){
   var out = "";
   var i = 0, n = rtf.length;
@@ -1344,6 +1345,9 @@ function vcardProp(card, name){
   var m = re.exec(card);
   return m ? m[1].trim() : "";
 }
+function icsText(event, name){
+  return vcardProp(event, name).replace(/\\([\\;,nN])/g, function(_, c){ return c === "n" || c === "N" ? "\n" : c; });
+}
 function vcfToCsv(text){
   var cards = unfoldIcals(text).split(/BEGIN:VCARD/i).slice(1);
   if (!cards.length) throw new Error("No contacts found in that vCard file.");
@@ -1367,8 +1371,8 @@ function icsToCsv(text){
   var rows = [["summary","start","end","location","description"].join(",")];
   events.forEach(function(e){
     rows.push(csvLine([
-      vcardProp(e, "SUMMARY"), dt(vcardProp(e, "DTSTART")), dt(vcardProp(e, "DTEND")),
-      vcardProp(e, "LOCATION"), vcardProp(e, "DESCRIPTION").replace(/\\n/gi, " ").replace(/\\,/g, ",")
+      icsText(e, "SUMMARY"), dt(vcardProp(e, "DTSTART")), dt(vcardProp(e, "DTEND")),
+      icsText(e, "LOCATION"), icsText(e, "DESCRIPTION").replace(/\\n/gi, " ").replace(/\\,/g, ",")
     ]));
   });
   return new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" });
@@ -1688,6 +1692,28 @@ function csvEsc(s){
 // ---------- 7z family extraction ----------
 var SEVENZ_IN = ["7z","rar","tar.bz2","tbz2","tbz","tar.xz","txz","cab","iso","gz","bz2","xz","lzma","z"];
 var _sevenZSeq = 0;
+var ARCHIVE_EXTRA31 = ["arj","lzh","wim"], archiveQueue31 = Promise.resolve();
+function unpackExtra31(file,ext,onStatus){
+  if(!file.size||file.size>ARCHIVE_MAX_FILE)return Promise.reject(new Error("Archives are limited to 64 MB."));
+  var work=archiveQueue31.then(async function(){
+    if(onStatus)onStatus("Extracting on this device…");
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("extra-archive-worker.js?v=1",location.href));
+      var timer=setTimeout(function(){finish(new Error("This archive took too long to extract."));},40000);
+      function finish(err,entries){
+        clearTimeout(timer);worker.terminate();
+        if(err)reject(err);
+        else {try{resolve({multi:extractFiles(entries),kind:"extract"});}catch(e){reject(e);}}
+      }
+      worker.onmessage=function(ev){var x=ev.data;if(x.error)finish(new Error(x.error));else if(Array.isArray(x.entries))finish(null,x.entries);else finish(new Error("The archive reader returned no files."));};
+      worker.onerror=function(ev){ev.preventDefault();finish(new Error("Could not start the on-device archive reader."));};
+      try{worker.postMessage({buffer:buffer,ext:ext},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  archiveQueue31=work.then(function(){},function(){});
+  return work;
+}
 function sevenZConvert(file, onStatus){
   if (file.size > 64 * 1024 * 1024) return Promise.reject(new Error("Archives are limited to 64 MB."));
   return emscriptenLoad("sevenz", SRC_7Z, SRC_7Z_WASM, "SevenZip", onStatus, "archive")
@@ -1872,6 +1898,7 @@ function decodeBodyStr(text, encoding, charset){
   var cs = /utf-?8/i.test(charset || "") ? "utf-8" : "windows-1252";
   try { return new TextDecoder(cs).decode(raw); } catch (e) { return new TextDecoder("utf-8").decode(raw); }
 }
+window.emlToText = emlToText;
 function emlToText(text){
   // split head/body on first blank line
   var m = /\r?\n\r?\n/.exec(text);
@@ -2225,7 +2252,7 @@ function icsToJson(text){
   var events = unfoldIcals(text).split(/BEGIN:VEVENT/i).slice(1);
   if (!events.length) throw new Error("No events found in that calendar file.");
   var out = events.map(function(e){
-    return { summary: vcardProp(e, "SUMMARY"), start: vcardProp(e, "DTSTART"), end: vcardProp(e, "DTEND"), location: vcardProp(e, "LOCATION"), description: vcardProp(e, "DESCRIPTION") };
+    return { summary: icsText(e, "SUMMARY"), start: vcardProp(e, "DTSTART"), end: vcardProp(e, "DTEND"), location: icsText(e, "LOCATION"), description: icsText(e, "DESCRIPTION") };
   });
   return new Blob([JSON.stringify(out, null, 2) + "\n"], { type: "application/json" });
 }
@@ -2302,26 +2329,100 @@ function metafilePng13(file,ext){
   });
 }
 
-var LEGACY_OFFICE15 = {__proto__:null,doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
+var LEGACY_OFFICE15 = {__proto__:null,odg:["txt"],doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
 var PLAYLIST25 = ["m3u","pls","xspf","asx","wpl"];
 var TIMELINE24 = ["fcpxml","edl","otio","cue"];
 var ICON_PACK23 = ["icns","ani"];
-var PALETTE22 = ["gpl","ase","pal"];
+var POINT_CLOUD33 = ["pcd","las","laz"], pointQueue33 = Promise.resolve();
+var TRACKER_AUDIO30 = ["mod","xm","s3m","it"], trackerQueue30 = Promise.resolve();
+function trackerWav30(file,ext){
+  if(!file.size||file.size>8*1024*1024)return Promise.reject(new Error("Tracker modules are limited to 8 MB."));
+  var job = trackerQueue30.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("tracker-audio-worker.js?v=1",location.href),{type:"module"});
+      var timer=setTimeout(function(){finish(new Error("The tracker module took too long to render."));},30000);
+      function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve(new Blob([value],{type:"audio/wav"}));}
+      worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else if(x.buffer instanceof ArrayBuffer)finish(null,x.buffer);else finish(new Error("The tracker engine returned no audio."));};
+      worker.onerror=function(e){e.preventDefault();finish(new Error("Could not start the on-device tracker audio engine."));};
+      try{worker.postMessage({buffer:buffer,ext:ext},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  trackerQueue30=job.then(function(){},function(){});
+  return job;
+}
+var GRADIENT38 = ["ggr"];
+var COLOR_TABLE39 = ["cpt"];
+var MIDI_IN41 = ["mid","midi","kar","rmi"];
+var SCORE_IN42 = ["musicxml","mxl"];
+var GUITAR_PRO43 = ["gp","gp3","gp4","gp5","capx"];
+var ABC_IN44 = ["abc"];
+var SCC_IN45 = ["scc"];
+var SRC_ABCJS = "https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js";
+var SRC_ALPHATAB = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/alphaTab.min.js";
+var THEME_SWATCH40 = ["colors","icls","itermcolors","xccolortheme","tmtheme","colorscheme"];
+var COLOR_JSON28 = ["sbz","cxf"];
+var PALETTE22 = ["gpl","ase","pal","aco","act","kpl","soc","acb","swatches"];
 var ACTIVITY21 = ["fit","tcx"];
+var WAYPOINT_FILES37 = ["loc","wpt","rte"];
+var TOMTOM_PLACES36 = ["ov2","itn"];
+var GPS_TRACK34 = ["igc","plt","nmea"];
 var BITMAP_FONTS20 = ["bdf","pcf","psf"];
 var CAPTIONS19 = ["ttml","smi"];
 var LAYERED18 = ["ora","kra"];
-var BANK17 = ["ofx","qif"];
+var DESIGN_IMAGE35 = ["xcf","pam","dib","wbmp","sgi","ras","xpm","xwd","xbm","ff","miff","vic","gbr","gih","pat"];
+var BANK17 = ["ofx","qif","qfx","qbo","sta","mt940"];
+var OUTLOOK46 = ["msg","oft","tnef","dat"];
+var IWORK47 = ["numbers","pages","key"];
+var RECORDS49 = ["po","mo","xlf","xliff","resx","strings","ged","emlx","vcs","pkpass"];
+var SCIENCE50 = ["npy","npz","cer","crt","der","pem"];
+var DICOM51 = ["dcm","dicom"];
+var GEO52 = ["gpkg","kmz","crx"];
+var PPT48 = ["ppt","pps","pot"];
+var SHEET48 = ["xlsb","xlt","dif","slk","wk1","wk3","wk4","wks","wq1"];
+// same container as a format handled above, so read it the same way
+var SAME48 = { __proto__:null, docm:"docx", dotx:"docx", dotm:"docx", pptm:"pptx", ppsx:"pptx", ppsm:"pptx", potx:"pptx", potm:"pptx", xlsm:"xlsx", xltx:"xlsx", xltm:"xlsx", ott:"odt", ots:"ods", otp:"odp", xpi:"zip", whl:"zip", nupkg:"zip", vsix:"zip", ipa:"zip", aar:"zip", war:"zip", ear:"zip" };
+var PUBLISH_TEXT29 = ["idml","sla","hwpx"];
 var WEB_FILES16 = ["webarchive","webloc","url"];
 function targetsFor(ext){
+  if(SCC_IN45.includes(ext))return ["srt","vtt","txt"];
+  if(ABC_IN44.includes(ext))return ["mid","mp3","wav","csv"];
+  if(GUITAR_PRO43.includes(ext))return ["mid","mp3","wav","csv"];
+  if(SCORE_IN42.includes(ext))return ["mid","mp3","wav","csv"];
+  if(ext==="kar")return ["lrc","txt","mp3","wav"];
+  if(ext==="rmi")return ["mid","mp3","wav","csv","json"];
+  if(MIDI_IN41.includes(ext))return ["mp3","wav","csv","json"];
+  if(POINT_CLOUD33.includes(ext))return ["ply","csv"];
+  if (TRACKER_AUDIO30.includes(ext)) return ["wav"];
+  if (PUBLISH_TEXT29.includes(ext)) return ["txt"];
   if (PLAYLIST25.includes(ext)) return ["csv","json"];
   if (TIMELINE24.includes(ext)) return ["csv","json"];
   if (ICON_PACK23.includes(ext)) return ["png","jpeg"];
-  if (PALETTE22.includes(ext)) return ["png","json"];
-  if (ACTIVITY21.includes(ext)) return ["csv","gpx"];
+  if (COLOR_JSON28.includes(ext)) return ["json"];
+  if (PALETTE22.includes(ext)||GRADIENT38.includes(ext)||COLOR_TABLE39.includes(ext)||THEME_SWATCH40.includes(ext)) return ["png","json"];
+  if (ACTIVITY21.includes(ext)||GPS_TRACK34.includes(ext)||TOMTOM_PLACES36.includes(ext)||WAYPOINT_FILES37.includes(ext)) return ["csv","gpx"];
   if (BITMAP_FONTS20.includes(ext)) return ["png"];
   if (CAPTIONS19.includes(ext)) return ["srt","vtt","txt"];
+  if(DESIGN_IMAGE35.includes(ext))return ["png"];
   if (LAYERED18.includes(ext)) return ["png","jpeg"];
+  if (ext === "msg" || ext === "oft") return ["eml","txt","json","zip"];
+  if (ext === "tnef" || ext === "dat") return ["zip","txt","eml"];
+  if (SAME48[ext]) return targetsFor(SAME48[ext]).filter(function(t){ return t !== ext; });
+  if (PPT48.includes(ext)) return ["txt"];
+  if (SHEET48.includes(ext)) return ["csv","tsv","json","xlsx","ods"];
+  if (ext === "emlx") return ["eml","txt"];
+  if (ext === "vcs") return ["ics","csv","json"];
+  if (ext === "pkpass") return ["txt","json"];
+  if (RECORDS49.includes(ext)) return ["csv","json"];
+  if (ext === "npy") return ["csv","json"];
+  if (ext === "npz") return ["zip","json"];
+  if (SCIENCE50.includes(ext)) return ["txt","json","pem","der"].filter(function(t){ return t !== ext; });
+  if (DICOM51.includes(ext)) return ["png","jpg","json"];
+  if (ext === "gpkg") return ["geojson","csv"];
+  if (ext === "kmz") return ["kml","geojson","gpx","wkt"];
+  if (ext === "crx") return targetsFor("zip");
+  if (ext === "numbers") return ["xlsx","csv","json","jpg"];
+  if (ext === "pages" || ext === "key") return ["txt","jpg"];
   if (BANK17.includes(ext)) return ["csv","json"];
   if (WEB_FILES16.includes(ext)) return ["txt"];
   if (ext === "ai") return ["png","jpeg"];
@@ -3479,7 +3580,7 @@ function pdfToImages(file, target, onStatus, illustrator){
   OFFICE_PAIRS.docx.push("html");
   OFFICE_PAIRS.epub.push("pdf");
   ["mobi","azw3","azw","prc"].forEach(function(e){ EBOOK2_PAIRS[e].push("pdf"); });
-  Object.keys(MODEL).forEach(function(k){ MODEL[k].push("glb"); });
+  Object.keys(MODEL).forEach(function(k){ if(!["amf","vox","step","iges","brep"].includes(k)) MODEL[k].push("glb"); });
 })();
 
 // ---------- zst -> extract (fzstd, ESM) ----------
@@ -4101,7 +4202,135 @@ function lineGeo12(text){
   return new Blob(['{"type":"FeatureCollection","features":[\n',features.join(",\n"),'] }\n'], {type:"application/geo+json"});
 }
 
+var djvuQueue32 = Promise.resolve();
+function djvuText32(file){
+  if(!file.size||file.size>32*1024*1024)return Promise.reject(new Error("DjVu files are limited to 32 MB."));
+  var work=djvuQueue32.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("djvu-text-worker.js?v=1",location.href));
+      var timer=setTimeout(function(){finish(new Error("This DjVu document took too long to read."));},25000);
+      function finish(err,text){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve(new Blob([text],{type:"text/plain;charset=utf-8"}));}
+      worker.onmessage=function(ev){var x=ev.data;if(x.error)finish(new Error(x.error));else if(typeof x.text==="string")finish(null,x.text);else finish(new Error("The DjVu reader returned no text."));};
+      worker.onerror=function(ev){ev.preventDefault();finish(new Error("Could not start the on-device DjVu reader."));};
+      try{worker.postMessage({buffer:buffer},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  djvuQueue32=work.then(function(){},function(){});
+  return work;
+}
+function pointCloud33(file,ext,target){
+  var type=ext.toUpperCase();
+  if(!file.size||file.size>32*1024*1024)return Promise.reject(new Error(type+" files are limited to 32 MB."));
+  var work=pointQueue33.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL((ext!=="pcd"?"las-points-worker.js?v=2":"pcd-points-worker.js?v=1"),location.href));
+      var timer=setTimeout(function(){finish(new Error("This "+type+" file took too long to read."));},20000);
+      function finish(err,blob){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve(blob);}
+      worker.onmessage=function(ev){var x=ev.data;if(x.error)finish(new Error(x.error));else if(x.blob instanceof Blob)finish(null,x.blob);else finish(new Error("The "+type+" reader returned no points."));};
+      worker.onerror=function(ev){ev.preventDefault();finish(new Error("Could not start the on-device point cloud reader."));};
+      try{worker.postMessage({buffer:buffer,target:target,ext:ext},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  pointQueue33=work.then(function(){},function(){});
+  return work;
+}
+var xcfQueue35=Promise.resolve();
+function designPreview35(file,ext){
+  var type=ext.toUpperCase();
+  if(!file.size||file.size>32*1024*1024)return Promise.reject(new Error(type+" files are limited to 32 MB."));
+  var work=xcfQueue35.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL(ext==="xcf"?"xcf-preview-worker.js?v=1":"portable-bitmap-worker.js?v=6",location.href),{type:"module"});
+      var timer=setTimeout(function(){finish(new Error("This "+type+" image took too long to render."));},20000);
+      function finish(err,blob){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve(blob);}
+      worker.onmessage=function(ev){var x=ev.data;if(x.error)finish(new Error(x.error));else if(x.blob instanceof Blob)finish(null,x.blob);else finish(new Error("The "+type+" reader returned no preview."));};
+      worker.onerror=function(ev){ev.preventDefault();finish(new Error("Could not start the on-device "+type+" reader."));};
+      try{worker.postMessage({buffer:buffer,ext:ext},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  xcfQueue35=work.then(function(){},function(){});
+  return work;
+}
+var voxQueue36=Promise.resolve();
+function voxelMesh36(file){
+  if(!file.size||file.size>8*1024*1024)return Promise.reject(new Error("MagicaVoxel files are limited to 8 MB."));
+  var job=voxQueue36.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("vox-mesh-worker.js?v=1",location.href));
+      var timer=setTimeout(function(){finish(new Error("The MagicaVoxel mesh took too long to build."));},20000);
+      function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve({pos:new Float32Array(value)});}
+      worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else if(x.buffer instanceof ArrayBuffer)finish(null,x.buffer);else finish(new Error("The MagicaVoxel reader returned no mesh."));};
+      worker.onerror=function(e){e.preventDefault();finish(new Error("Could not start the on-device MagicaVoxel reader."));};
+      try{worker.postMessage(buffer,[buffer]);}catch(e){finish(e);}
+    });
+  });
+  voxQueue36=job.then(function(){},function(){});
+  return job;
+}
+
+var cadQueue37=Promise.resolve();
+function cadMesh37(file,ext){
+  if(!file.size||file.size>8*1024*1024)return Promise.reject(new Error("CAD mesh input is limited to 8 MB."));
+  var job=cadQueue37.then(async function(){
+    var buffer=await file.arrayBuffer();
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("cad-mesh-worker.js?v=1",location.href));
+      var timer=setTimeout(function(){finish(new Error("The CAD reader took too long to load or tessellate this file."));},45000);
+      function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve({pos:new Float32Array(value)});}
+      worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else if(x.buffer instanceof ArrayBuffer)finish(null,x.buffer);else finish(new Error("The CAD reader returned no mesh."));};
+      worker.onerror=function(e){e.preventDefault();finish(new Error("Could not start the on-device CAD reader."));};
+      try{worker.postMessage({buffer:buffer,ext:ext},[buffer]);}catch(e){finish(e);}
+    });
+  });
+  cadQueue37=job.then(function(){},function(){});
+  return job;
+}
+
 async function convertFile(file, ext, target){
+  if(SCC_IN45.includes(ext)){
+    await loadLib("scc-45","scc.js?v=1",function(){return !!window.ConvertSCC;});
+    return window.ConvertSCC(file,target);
+  }
+  if(ABC_IN44.includes(ext)){
+    await loadLib("abc-44","abc-notation.js?v=1",function(){return !!window.ConvertABC;});
+    await loadLib("abcjs",SRC_ABCJS,function(){return !!window.ABCJS;});
+    var abcMidi=await window.ConvertABC(file);
+    if(target==="mid")return abcMidi;
+    return convertFile(new File([abcMidi],"tune.mid"),"mid",target);
+  }
+  if(GUITAR_PRO43.includes(ext)){
+    await loadLib("guitar-pro-43","guitar-pro.js?v=2",function(){return !!window.ConvertGuitarPro;});
+    await loadLib("alphaTab",SRC_ALPHATAB,function(){return !!window.alphaTab;});
+    var tabMidi=await window.ConvertGuitarPro(file,ext);
+    if(target==="mid")return tabMidi;
+    return convertFile(new File([tabMidi],"tab.mid"),"mid",target);
+  }
+  if(SCORE_IN42.includes(ext)){
+    await loadLib("musicxml-42","musicxml.js?v=1",function(){return !!window.ConvertMusicXML;});
+    if(ext==="mxl") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    var scoreMidi=await window.ConvertMusicXML(file,ext);
+    if(target==="mid")return scoreMidi;
+    return convertFile(new File([scoreMidi],"score.mid"),"mid",target);
+  }
+  if(MIDI_IN41.includes(ext)){
+    await loadLib("midi-41","midi.js?v=3",function(){return !!window.ConvertMidi;});
+    if(target!=="mp3")return window.ConvertMidi(file,target);
+    var midiWav=await window.ConvertMidi(file,"wav");
+    return convertFile(new File([midiWav],"midi.wav",{type:"audio/wav"}),"wav","mp3");
+  }
+  if(DESIGN_IMAGE35.includes(ext)&&target==="png")return designPreview35(file,ext);
+  if(POINT_CLOUD33.includes(ext)&&(target==="ply"||target==="csv"))return pointCloud33(file,ext,target);
+  if(ext==="djvu"&&target==="txt")return djvuText32(file);
+  if (TRACKER_AUDIO30.includes(ext) && target === "wav") return trackerWav30(file,ext);
+  if (PUBLISH_TEXT29.includes(ext) && target === "txt") {
+    await loadLib("publishing-text-29","publishing-text.js?v=15g",function(){return !!window.ConvertPublishingText;});
+    if(ext==="idml"||ext==="hwpx") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    return window.ConvertPublishingText(file,ext);
+  }
   if (PLAYLIST25.includes(ext) && (target === "csv" || target === "json")) {
     await loadLib("playlist-tables-25","playlist-tables.js?v=14d",function(){return !!window.ConvertPlaylistTable;});
     return window.ConvertPlaylistTable(file,ext,target);
@@ -4110,9 +4339,34 @@ async function convertFile(file, ext, target){
     await loadLib("timeline-tables-24","timeline-tables.js?v=14b",function(){return !!window.ConvertTimelineTable;});
     return window.ConvertTimelineTable(file,ext,target);
   }
-  if (PALETTE22.includes(ext) && (target === "png" || target === "json")) {
-    await loadLib("color-palette-22","color-palettes.js?v=13o",function(){return !!window.ConvertColorPalette;});
+  if (THEME_SWATCH40.includes(ext) && (target === "png" || target === "json")) {
+    await loadLib("theme-swatches-40","theme-swatches.js?v=3",function(){return !!window.ConvertThemeSwatches;});
+    return window.ConvertThemeSwatches(file,ext,target);
+  }
+  if (COLOR_TABLE39.includes(ext) && (target === "png" || target === "json")) {
+    await Promise.all([loadLib("gmt-cpt-39","gmt-cpt.js?v=1",function(){return !!window.ConvertGMTColorTable;}),loadLib("gmt-cpt-x11","x11-colors.js?v=1",function(){return !!window.X11Colors;})]);
+    return window.ConvertGMTColorTable(file,ext,target);
+  }
+  if (GRADIENT38.includes(ext) && (target === "png" || target === "json")) {
+    await loadLib("gimp-gradient-38","gimp-gradient.js?v=1",function(){return !!window.ConvertGimpGradient;});
+    return window.ConvertGimpGradient(file,ext,target);
+  }
+  if ((PALETTE22.includes(ext) && (target === "png" || target === "json")) || (COLOR_JSON28.includes(ext) && target === "json")) {
+    await loadLib("color-palette-22","color-palettes.js?v=15v",function(){return !!window.ConvertColorPalette;});
+    if(ext==="kpl"||ext==="sbz"||ext==="swatches") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
     return window.ConvertColorPalette(file,ext,target);
+  }
+  if (WAYPOINT_FILES37.includes(ext) && (target === "csv" || target === "gpx")) {
+    await loadLib("waypoint-files-37","legacy-waypoints.js?v=1",function(){return !!window.ConvertLegacyWaypoints;});
+    return window.ConvertLegacyWaypoints(file,ext,target);
+  }
+  if (TOMTOM_PLACES36.includes(ext) && (target === "csv" || target === "gpx")) {
+    await loadLib("tomtom-places-36","tomtom-places.js?v=1",function(){return !!window.ConvertTomTomPlaces;});
+    return window.ConvertTomTomPlaces(file,ext,target);
+  }
+  if (GPS_TRACK34.includes(ext) && (target === "csv" || target === "gpx")) {
+    await loadLib("gps-track-34","legacy-gps-tracks.js?v=2",function(){return !!window.ConvertLegacyGPS34;});
+    return window.ConvertLegacyGPS34(file,ext,target);
   }
   if (ACTIVITY21.includes(ext) && (target === "csv" || target === "gpx")) {
     await loadLib("activity-tracks-21","activity-tracks.js?v=13n",function(){return !!window.ConvertActivityTrack;});
@@ -4130,8 +4384,56 @@ async function convertFile(file, ext, target){
     await Promise.all([loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;}),loadLib("layered-raster-18","layered-raster.js?v=13h",function(){return !!window.ConvertLayeredRaster;})]);
     return window.ConvertLayeredRaster(file,ext,target);
   }
+  if (SAME48[ext] && targetsFor(ext).includes(target)) {
+    return convertFile(new File([file], file.name.replace(/[^.]*$/, SAME48[ext]), { type: file.type }), SAME48[ext], target);
+  }
+  if ((PPT48.includes(ext) || SHEET48.includes(ext)) && targetsFor(ext).includes(target)) {
+    if (PPT48.includes(ext)) await loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; });
+    await loadLib("office-48","office-variants.js?v=14a",function(){return !!window.ConvertOfficeVariant;});
+    return window.ConvertOfficeVariant(file,ext,target);
+  }
+  if (RECORDS49.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "pkpass") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("records-49","records.js?v=14a",function(){return !!window.ConvertRecords;});
+    if (ext === "vcs" && target !== "ics") {
+      var ics = await window.ConvertRecords(file,ext,"ics");
+      return convertFile(new File([ics], file.name.replace(/[^.]*$/, "ics")), "ics", target);
+    }
+    return window.ConvertRecords(file,ext,target);
+  }
+  if (SCIENCE50.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "npz") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("science-50","science.js?v=14a",function(){return !!window.ConvertScience;});
+    return window.ConvertScience(file,ext,target);
+  }
+  if (DICOM51.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("dicom-51","dicom.js?v=14a",function(){return !!window.ConvertDicom;});
+    return window.ConvertDicom(file,target);
+  }
+  if (GEO52.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "kmz") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("geo-52","geopackage.js?v=14a",function(){return !!window.ConvertGeoPackage;});
+    var renamed = function(part, to){ return new File([part], file.name.replace(/[^.]*$/, to)); };
+    if (ext === "crx") return convertFile(renamed(await window.StripCrx(file), "zip"), "zip", target);
+    if (ext === "kmz") {
+      var kml = await window.ReadKmz(file);
+      return target === "kml" ? new Blob([kml], { type: "application/vnd.google-earth.kml+xml" }) : convertFile(renamed(kml, "kml"), "kml", target);
+    }
+    var SQL = await emscriptenLoad("sqljs", SRC_SQLJS, SRC_SQLJS_WASM, "initSqlJs", null, "database");
+    return window.ConvertGeoPackage(file, SQL, target);
+  }
+  if (IWORK47.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("iwork-47","iwork.js?v=14a",function(){return !!window.ConvertIWork;});
+    return window.ConvertIWork(file,ext,target);
+  }
+  if (OUTLOOK46.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("outlook-mail-46","outlook-mail.js?v=14a",function(){return !!window.ConvertOutlook;});
+    return window.ConvertOutlook(file,ext,target);
+  }
   if (BANK17.includes(ext) && (target === "csv" || target === "json")) {
-    await loadLib("bank-export-17","bank-export.js?v=13d",function(){return !!window.ConvertBankExport;});
+    await loadLib("bank-export-17","bank-export.js?v=14a",function(){return !!window.ConvertBankExport;});
     return window.ConvertBankExport(file,ext,target);
   }
   if (WEB_FILES16.includes(ext) && target === "txt") {
@@ -4144,8 +4446,8 @@ async function convertFile(file, ext, target){
     return pdfToImages(file,target,_progressCb,true);
   }
   if (LEGACY_OFFICE15[ext] && LEGACY_OFFICE15[ext].includes(target)) {
-    await loadLib("legacy-office-15","legacy-office.js?v=13g",function(){return !!window.LegacyOffice15;});
-    if (ext[0] === "s" || ext === "vsdx") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("legacy-office-15","legacy-office.js?v=15g",function(){return !!window.LegacyOffice15;});
+    if (ext[0] === "s" || ext === "vsdx" || ext === "odg") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
     return window.LegacyOffice15(file,ext,target);
   }
   if ((ext === "wmf" || ext === "emf") && target === "png") return metafilePng13(file,ext);
@@ -4178,6 +4480,7 @@ async function convertFile(file, ext, target){
     });
   }
   if (DB_PAIRS[ext] && DB_PAIRS[ext].indexOf(target) >= 0) return sqliteConvert(file, target, _progressCb);
+  if (ARCHIVE_EXTRA31.includes(ext) && target === "extract") return unpackExtra31(file,ext,_progressCb);
   if (SEVENZ_IN.indexOf(ext) >= 0 && target === "extract") return sevenZConvert(file, _progressCb);
   if (NB_PAIRS[ext] && NB_PAIRS[ext].indexOf(target) >= 0) return file.text().then(function(t){ return ipynbConvert(t, target); });
   if (ext === "tex" && target === "txt") return file.text().then(function(t){ return new Blob([texToTxt(t)], { type: "text/plain" }); });
@@ -4226,6 +4529,20 @@ async function convertFile(file, ext, target){
     var m;
     if (ext === "3mf") m = await threeMfToMesh(file);
     else if (ext === "dae") m = daeToMesh(await file.text());
+    else if (ext === "vox") m = await voxelMesh36(file);
+    else if (["step","iges","brep"].includes(ext)) m = await cadMesh37(file,ext);
+    else if (ext === "amf") {
+      await loadLib("amf-mesh-36","amf-mesh.js?v=1",function(){return !!window.ConvertAmfMesh;});
+      m = await window.ConvertAmfMesh(file);
+    }
+    else if (ext === "3ds") {
+      await loadLib("three-ds-mesh-27","three-ds-mesh.js?v=15b",function(){return !!window.Convert3dsMesh;});
+      m = await window.Convert3dsMesh(file,target === "glb");
+    }
+    else if (ext === "x3d") {
+      await loadLib("x3d-mesh-26","x3d-mesh.js?v=15a",function(){return !!window.ConvertX3dMesh;});
+      m = await window.ConvertX3dMesh(file);
+    }
     else if (ext === "gltf") m = gltfToMesh(await file.text());
     else m = glbToMesh(await file.arrayBuffer());
     var wf = {obj:Mesh.writeOBJ, ply:Mesh.writePLY, off:Mesh.writeOFF, "stl-binary":Mesh.writeSTLbinary, "stl-ascii":Mesh.writeSTLascii, glb:Mesh.writeGLB};

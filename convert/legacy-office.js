@@ -203,6 +203,31 @@
     const numeric=/^-?\d+(?:[.,]\d+)?(?:[Ee][+-]?\d+)?$/.test(s);
     return (!numeric&&/^\s*[=+@-]/.test(s))||/^[\t\r\n]/.test(s)?"'"+s:s;
   }
+  function drawText(body,heading){
+    const parts=[];let size=0;
+    for(const [i,page] of direct(body,dr,'page').entries()){
+      const t=flatParas(page);if(!t.length)continue;
+      const piece=heading+(i+1)+'\n'+t.join('\n');
+      size+=piece.length+2;if(size>textLimit)throw Error('The extracted text is too large.');parts.push(piece);
+    }
+    return parts.join('\n\n');
+  }
+  async function odgText(file){
+    if(file.size>16*mb)throw Error('OpenDocument drawings are limited to 16 MB.');
+    const z=await window.JSZip.loadAsync(await file.arrayBuffer());
+    const mime=new TextDecoder('utf-8',{fatal:true}).decode(await boundedEntry(z,'mimetype',96,'OpenDocument Draw')).trim();
+    if(mime!=='application/vnd.oasis.opendocument.graphics')throw Error('Not an OpenDocument Draw package.');
+    const man=xmlText(await boundedEntry(z,'META-INF/manifest.xml',1*mb,'OpenDocument Draw'));
+    const odfman='urn:oasis:names:tc:opendocument:xmlns:manifest:1.0';
+    if(!is(man,odfman,'manifest'))throw Error('Invalid OpenDocument package manifest.');
+    if(man.getElementsByTagNameNS(odfman,'encryption-data').length)throw Error('Password-protected OpenDocument Draw files are not supported.');
+    const content=xmlText(await boundedEntry(z,'content.xml',12*mb,'OpenDocument Draw'));
+    const wrappers=direct(content,of,'body'),b=direct(wrappers[0],of,'drawing');
+    if(!is(content,of,'document-content')||wrappers.length!==1||b.length!==1)throw Error('No matching OpenDocument Draw body.');
+    const value=drawText(b[0],'Page ');
+    if(!value)throw Error('No stored shape text was found in this OpenDocument drawing.');
+    return new Blob([value+'\n'],{type:'text/plain'});
+  }
   async function flatOffice(file,ext,target){
     if(file.size>16*mb)throw Error('Flat OpenDocument files are limited to 16 MB.');
     const bytes=new Uint8Array(await file.arrayBuffer());
@@ -220,15 +245,7 @@
     }
     let out;
     if(ext==='fodt')out=flatParas(b[0]).join('\n\n');
-    else{
-      const parts=[];let size=0;
-      for(const [i,page] of direct(b[0],dr,'page').entries()){
-        const t=flatParas(page);if(!t.length)continue;
-        const piece=(ext==='fodp'?'Slide ':'Page ')+(i+1)+'\n'+t.join('\n');
-        size+=piece.length+2;if(size>textLimit)throw Error('The extracted text is too large.');parts.push(piece);
-      }
-      out=parts.join('\n\n');
-    }
+    else out=drawText(b[0],ext==='fodp'?'Slide ':'Page ');
     if(!out)throw Error('No readable text in this document. Images and shapes are not converted to text.');
     return new Blob([out+'\n'],{type:'text/plain'});
   }
@@ -267,14 +284,14 @@
     return parts.join('/');
   }
   function relPath(part){const p=part.split('/'),name=p.pop();p.push('_rels',name+'.rels');return p.join('/');}
-  function boundedEntry(z,path,cap){
+  function boundedEntry(z,path,cap,label='Visio'){
     const f=z.file(path), n=f?._data?.uncompressedSize;
-    if(!f||!Number.isSafeInteger(n)||n>cap||n<1)throw Error('The Visio package has a missing or oversized document part.');
+    if(!f||!Number.isSafeInteger(n)||n>cap||n<1)throw Error('The '+label+' package has a missing or oversized document part.');
     return new Promise((resolve,reject)=>{
       const dst=new Uint8Array(n), stream=f.internalStream('uint8array');let p=0;
-      stream.on('data',chunk=>{if(chunk.length>n-p){stream.pause();reject(Error('A Visio package part exceeds its stated size.'));return;}dst.set(chunk,p);p+=chunk.length;});
-      stream.on('error',()=>reject(Error('Could not read a Visio package part.')));
-      stream.on('end',()=>{if(p!==n)reject(Error('Incomplete Visio package part.'));else resolve(dst);});
+      stream.on('data',chunk=>{if(chunk.length>n-p){stream.pause();reject(Error('A '+label+' package part exceeds its stated size.'));return;}dst.set(chunk,p);p+=chunk.length;});
+      stream.on('error',()=>reject(Error('Could not read a '+label+' package part.')));
+      stream.on('end',()=>{if(p!==n)reject(Error('Incomplete '+label+' package part.'));else resolve(dst);});
       stream.resume();
     });
   }
@@ -345,6 +362,7 @@
   }
   window.LegacyOffice15=async function(file,ext,target){
     if(ext==='doc')return legacyWord(file);
+    if(ext==='odg')return odgText(file);
     if(ext==='vdx'||ext==='vsdx')return visioText(file,ext);
     if(ext==='abw'||ext==='zabw')return abiText(file,ext);
     if(Object.hasOwn(flat,ext))return flatOffice(file,ext,target);
