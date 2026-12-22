@@ -1167,46 +1167,43 @@ function decodePcx(buf){
   return rgbaCanvas(w, h, px);
 }
 // ---------- gif output (omggif) ----------
+// median cut over 15-bit colors; exact colors are kept when a frame has 255 or fewer
+function gifQuantize(px,n){
+  const index=new Uint8Array(n),exact=new Map();
+  for(let i=0;i<n&&exact.size<=255;i++)if(px[i*4+3]>=128)exact.set(px[i*4]<<16|px[i*4+1]<<8|px[i*4+2],0);
+  const palette=[0];
+  if(exact.size<=255){
+    for(const k of exact.keys()){exact.set(k,palette.length);palette.push(k);}
+    for(let i=0;i<n;i++)index[i]=px[i*4+3]<128?0:exact.get(px[i*4]<<16|px[i*4+1]<<8|px[i*4+2]);
+  }else{
+    const bins=new Map();
+    for(let i=0;i<n;i++){if(px[i*4+3]<128)continue;const k=(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3;let b=bins.get(k);if(!b)bins.set(k,b=[0,0,0,0,k]);b[0]+=px[i*4];b[1]+=px[i*4+1];b[2]+=px[i*4+2];b[3]++;}
+    const measure=items=>{let best=0,axis=0;for(let a=0;a<3;a++){let lo=255,hi=0;for(const b of items){const v=b[a]/b[3];if(v<lo)lo=v;if(v>hi)hi=v;}if(hi-lo>best){best=hi-lo;axis=a;}}return {items,axis,score:items.length>1?best*Math.sqrt(items.reduce((s,b)=>s+b[3],0)):0};};
+    const boxes=[measure([...bins.values()])];
+    while(boxes.length<255){
+      let at=0;for(let i=1;i<boxes.length;i++)if(boxes[i].score>boxes[at].score)at=i;if(!boxes[at].score)break;
+      const {items,axis}=boxes[at];items.sort((a,b)=>a[axis]/a[3]-b[axis]/b[3]);
+      let half=items.reduce((s,b)=>s+b[3],0)/2,cut=0;while(cut<items.length-1&&(half-=items[cut][3])>0)cut++;cut=Math.max(1,cut);
+      boxes.splice(at,1,measure(items.slice(0,cut)),measure(items.slice(cut)));
+    }
+    const map=new Map();
+    for(const {items} of boxes){const t=[0,0,0,0];for(const b of items){for(let j=0;j<4;j++)t[j]+=b[j];map.set(b[4],palette.length);}palette.push(Math.round(t[0]/t[3])<<16|Math.round(t[1]/t[3])<<8|Math.round(t[2]/t[3]));}
+    for(let i=0;i<n;i++)index[i]=px[i*4+3]<128?0:map.get((px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3);
+  }
+  let size=2;while(size<palette.length)size*=2;while(palette.length<size)palette.push(0);
+  return {index,palette};
+}
 function canvasToGif(canvas){
   return loadLib("GIF", SRC_OMGGIF, function(){ return !!(window.omggif || window.GifWriter); }).then(function(){
     var lib = window.omggif || window;
-    var ctx = canvas.getContext("2d");
     var w = canvas.width, h = canvas.height;
-    var data = ctx.getImageData(0, 0, w, h).data;
-    // simple popularity palette over 15-bit color bins
-    var bins = Object.create(null);
-    for (var i = 0; i < data.length; i += 4) {
-      var key = (data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | (data[i + 2] >> 3);
-      bins[key] = (bins[key] || 0) + 1;
-    }
-    var keys = Object.keys(bins).sort(function(a, b){ return bins[b] - bins[a]; }).slice(0, 256);
-    if (!keys.length) keys.push("0");
-    var pow2 = 2; while (pow2 < keys.length && pow2 < 256) pow2 *= 2; // GifWriter needs a power-of-2 palette
-    keys = keys.slice(0, pow2);
-    while (keys.length < pow2) keys.push(keys[0]);
-    var palette = keys.map(function(k){ k = +k; return ((k >> 10) & 31) << 3 | ((k >> 5) & 31) << 11 | (k & 31) << 19; });
-    var map = Object.create(null);
-    keys.forEach(function(k, idx){ map[k] = idx; });
-    function nearest(r, g, bl){
-      var key = (r >> 3) << 10 | (g >> 3) << 5 | (bl >> 3);
-      if (map[key] !== undefined) return map[key];
-      var best = 0, bestD = 1e9;
-      for (var p = 0; p < keys.length; p++) {
-        var k = +keys[p];
-        var dr = r - (((k >> 10) & 31) << 3), dg = g - (((k >> 5) & 31) << 3), db = bl - ((k & 31) << 3);
-        var d = dr * dr + dg * dg + db * db;
-        if (d < bestD) { bestD = d; best = p; }
-      }
-      return best;
-    }
-    var indexed = new Uint8Array(w * h);
-    for (var p2 = 0, j = 0; j < data.length; j += 4) {
-      if (data[j + 3] < 128) { indexed[p2++] = 0; continue; } // transparency -> palette slot 0
-      indexed[p2++] = nearest(data[j], data[j + 1], data[j + 2]);
-    }
+    var data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    var q = gifQuantize(data, w * h); // palette slot 0 is kept for see-through pixels only
+    var holes = false;
+    for (var i = 3; i < data.length; i += 4) if (data[i] < 128) { holes = true; break; }
     var buf = new Uint8Array(w * h * 2 + 2048);
-    var gw = new lib.GifWriter(buf, w, h, { palette: palette });
-    gw.addFrame(0, 0, w, h, indexed, { transparent: 0, delay: 0 });
+    var gw = new lib.GifWriter(buf, w, h, { palette: q.palette });
+    gw.addFrame(0, 0, w, h, q.index, holes ? { transparent: 0, delay: 0 } : { delay: 0 });
     return new Blob([buf.slice(0, gw.end())], { type: "image/gif" });
   });
 }
