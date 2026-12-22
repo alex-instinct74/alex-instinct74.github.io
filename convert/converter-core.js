@@ -1723,7 +1723,8 @@ function sevenZConvert(file, onStatus){
         sz.FS.readdir(dir).forEach(function(name){
           if (name === "." || name === "..") return;
           var path = dir + "/" + name;
-          var st = sz.FS.stat(path);
+          var st = sz.FS.lstat(path);
+          if (sz.FS.isLink(st.mode)) return; // shortcuts inside packages carry no data
           if (sz.FS.isDir(st.mode)) collect(path, prefix + name + "/", entries);
           else entries.push({ name: prefix + name, data: sz.FS.readFile(path), path: path });
         });
@@ -1741,12 +1742,14 @@ function sevenZConvert(file, onStatus){
         var inPath = "/in" + seq + "_" + level + ".bin";
         var outDir = "/out" + seq + "_" + level;
         sz.FS.writeFile(inPath, data);
-        var code = sz.callMain(["x", "-y", "-o" + outDir, inPath]);
+        // -snld: rpm build-id links point outside the folder; 7-Zip otherwise fails the whole package
+        var code = sz.callMain(["x", "-y"].concat(/\.rpm$/i.test(name) ? ["-snld"] : [], ["-o" + outDir, inPath]));
         try { sz.FS.unlink(inPath); } catch (e) {}
         if (code !== 0) { try { sz.reset(); } catch (e) {} throw new Error("That archive could not be extracted here (it may be encrypted or use an unsupported variant)."); }
         entries = [];
         collect(outDir, "", entries);
-        if (entries.length === 1 && isTar(entries[0].data)) {
+        // an .rpm unpacks to its compressed cpio payload first
+        if (entries.length === 1 && (isTar(entries[0].data) || (/\.rpm$/i.test(name) && /\.(cpio|xz|zst|zstd|gz|bz2|lzma)$|^[^.]*$/i.test(entries[0].name) && level < 2))) {
           // 7z unpacks one layer at a time: tar.bz2/tar.xz first yield the inner .tar
           data = entries[0].data;
           cleanup(entries);
@@ -2375,6 +2378,17 @@ var RECORDS49 = ["po","mo","xlf","xliff","resx","strings","ged","emlx","vcs","pk
 var SCIENCE50 = ["npy","npz","cer","crt","der","pem"];
 var DICOM51 = ["dcm","dicom"];
 var GEO52 = ["gpkg","kmz","crx"];
+var STATS53 = ["sav","zsav","dta"];
+var DATA54 = ["mat","xpt","avro"];
+var MINDMAP56 = ["mm","xmind","mmap"];
+var CITE56 = ["nbib","enw"];
+var SPRITE57 = ["aseprite"];
+var FEED60 = { rss:["csv","json"], atom:["csv","json"], ldif:["csv","json"], pub:["json"], jks:["pem","json"], mbtiles:["zip"], vdf:["json"], gem:["zip"] };
+var DEV59 = { p7b:["pem","json"], csr:["json"], crl:["csv","json"], mobileprovision:["json","plist"], cbor:["json"], ubj:["json"], edn:["json"], lnk:["json"], warc:["zip","csv"], reg:["json"], inf:["json"], desktop:["json"], rdp:["json"], arb:["csv","json"], tmx:["csv","json"] };
+var SCRATCH58 = ["sb3","sb2"];
+var LOTTIE58 = ["tgs","lottie"];
+var SRC_LOTTIE = "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light_canvas.min.js"; // light build: no expression evaluation
+var MINECRAFT55 = ["nbt","schem","schematic","litematic","mcstructure"];
 var PPT48 = ["ppt","pps","pot"];
 var SHEET48 = ["xlsb","xlt","dif","slk","wk1","wk3","wk4","wks","wq1"];
 // same container as a format handled above, so read it the same way
@@ -2418,6 +2432,18 @@ function targetsFor(ext){
   if (ext === "gpkg") return ["geojson","csv"];
   if (ext === "kmz") return ["kml","geojson","gpx","wkt"];
   if (ext === "crx") return targetsFor("zip");
+  if (STATS53.includes(ext)) return ["csv","json"];
+  if (Object.prototype.hasOwnProperty.call(FEED60, ext)) return FEED60[ext].slice();
+  if (Object.prototype.hasOwnProperty.call(DEV59, ext)) return DEV59[ext].slice();
+  if (SCRATCH58.includes(ext)) return ["zip","json"];
+  if (LOTTIE58.includes(ext)) return ["gif","png","json"];
+  if (SPRITE57.includes(ext)) return ["png","gif","zip"];
+  if (MINDMAP56.includes(ext)) return ["md","opml","json"];
+  if (CITE56.includes(ext)) return ["ris","bib","csv","json"];
+  if (MINECRAFT55.includes(ext)) return ext === "nbt" ? ["json","csv"] : ["csv","json"];
+  if (ext === "mat") return ["json","zip"];
+  if (ext === "xpt") return ["csv","json"];
+  if (ext === "avro") return ["csv","json","jsonl"];
   if (ext === "numbers") return ["xlsx","csv","json","jpg"];
   if (ext === "pages" || ext === "key") return ["txt","jpg"];
   if (BANK17.includes(ext)) return ["csv","json"];
@@ -2933,6 +2959,7 @@ var _progressCb = null;
   SHEET_PAIRS.xls = ["csv","tsv","json"];
   ARCHIVE_PAIRS.cpio = ["extract"]; ARCHIVE_PAIRS.ar = ["extract"]; ARCHIVE_PAIRS.deb = ["extract"]; ARCHIVE_PAIRS.lz4 = ["extract"];
   SEVENZ_IN.push("cpio","ar","deb");
+  ARCHIVE_PAIRS.rpm = ["extract"]; SEVENZ_IN.push("rpm");
   GEO_PAIRS.topojson = ["geojson"]; GEO_PAIRS.osm = ["geojson"]; GEO_PAIRS.shp = ["geojson"];
   OFFICE_PAIRS.odp = ["txt"]; OFFICE_PAIRS.oxps = ["txt"]; OFFICE_PAIRS.pdb = ["txt"];
   AUDIO_FF_IN.push("tta","ra","aifc");
@@ -4418,6 +4445,48 @@ async function convertFile(file, ext, target){
     }
     var SQL = await emscriptenLoad("sqljs", SRC_SQLJS, SRC_SQLJS_WASM, "initSqlJs", null, "database");
     return window.ConvertGeoPackage(file, SQL, target);
+  }
+  if (STATS53.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("stats-53","stats.js?v=15a",function(){return !!window.ConvertStats;});
+    return window.ConvertStats(file,ext,target);
+  }
+  if (DATA54.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "mat") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("data-54","datafiles.js?v=15a",function(){return !!window.ConvertData;});
+    return window.ConvertData(file,ext,target);
+  }
+  if (MINECRAFT55.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("minecraft-55","minecraft.js?v=1",function(){return !!window.ConvertMinecraft;});
+    return window.ConvertMinecraft(file,ext,target);
+  }
+  if ((SCRATCH58.includes(ext) || LOTTIE58.includes(ext)) && targetsFor(ext).includes(target)) {
+    if (ext !== "tgs") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    if (target === "gif") await loadLib("GIF", SRC_OMGGIF, function(){ return !!(window.omggif || window.GifWriter); });
+    if (LOTTIE58.includes(ext) && target !== "json") await loadLib("LOTTIE", SRC_LOTTIE, function(){ return !!window.lottie; });
+    await loadLib("animations-58","animations.js?v=2",function(){return !!window.ConvertAnimation;});
+    return window.ConvertAnimation(file,ext,target);
+  }
+  if (Object.prototype.hasOwnProperty.call(DEV59, ext) && targetsFor(ext).includes(target)) {
+    if (ext === "warc" && target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("dev-59","devfiles.js?v=1",function(){return !!window.ConvertDev;});
+    return window.ConvertDev(file,ext,target);
+  }
+  if (Object.prototype.hasOwnProperty.call(FEED60, ext) && targetsFor(ext).includes(target)) {
+    if (ext === "mbtiles" || ext === "gem") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    var feedSql = ext === "mbtiles" ? await emscriptenLoad("sqljs", SRC_SQLJS, SRC_SQLJS_WASM, "initSqlJs", null, "database") : null;
+    await loadLib("feeds-60","feeds.js?v=1",function(){return !!window.ConvertFeeds;});
+    return window.ConvertFeeds(file,ext,target,feedSql);
+  }
+  if (SPRITE57.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "gif") await loadLib("GIF", SRC_OMGGIF, function(){ return !!(window.omggif || window.GifWriter); });
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("aseprite-57","aseprite.js?v=1",function(){return !!window.ConvertAseprite;});
+    return window.ConvertAseprite(file,ext,target);
+  }
+  if ((MINDMAP56.includes(ext) || CITE56.includes(ext)) && targetsFor(ext).includes(target)) {
+    if (ext === "xmind" || ext === "mmap") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("outlines-56","outlines.js?v=1",function(){return !!window.ConvertOutline;});
+    return window.ConvertOutline(file,ext,target);
   }
   if (IWORK47.includes(ext) && targetsFor(ext).includes(target)) {
     await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
