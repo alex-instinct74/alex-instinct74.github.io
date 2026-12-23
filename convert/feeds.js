@@ -14,7 +14,7 @@
     const declared=new TextDecoder('latin1').decode(u8.subarray(0,200)).match(/<\?xml[^>]*encoding=["']([\w.-]+)["']/i)?.[1];
     let decoder;try{decoder=new TextDecoder(u8[0]===255&&u8[1]===254?'utf-16le':u8[0]===254&&u8[1]===255?'utf-16be':declared||'utf-8');}catch{decoder=new TextDecoder();}
     const doc=new DOMParser().parseFromString(decoder.decode(u8).replace(/^\s+/,''),'application/xml');
-    if(doc.getElementsByTagName('parsererror').length)bad('This feed is not well-formed XML.');return doc.documentElement;
+    if(doc.getElementsByTagName('parsererror').length)bad('This file is not well-formed XML.');return doc.documentElement;
   }
   const kids=(e,n)=>[...e.children].filter(c=>c.localName===n);
   const value=(e,...names)=>{for(const n of names){const [prefix,local]=n.includes(':')?n.split(':'):['',n];const k=[...e.children].find(c=>c.localName===local&&(c.prefix||'')===prefix);if(k)return k.textContent.trim();}return '';};
@@ -164,6 +164,37 @@
     zip.file('metadata.yaml',await gunzip(meta.data));
     return zip.generateAsync({type:'blob',compression:'DEFLATE'});
   }
+  // e-book package (.opf, also written by Calibre next to each book) and table of contents (.ncx)
+  async function opf(file,target){
+    const root=await xmlDoc(file),meta=root.localName==='package'&&kids(root,'metadata')[0];if(!meta)bad('This is not an e-book .opf file.');
+    const all=[...meta.getElementsByTagName('*')],book={};
+    const add=(k,v)=>{if(v)(book[k]||(book[k]=[])).push(v);};
+    for(const e of all){
+      if(e.namespaceURI==='http://purl.org/dc/elements/1.1/'){
+        const scheme=[...e.attributes].find(a=>a.localName==='scheme')?.value;
+        add(e.localName,(e.localName==='identifier'&&scheme?scheme+': ':'')+e.textContent.trim());
+      }else if(e.localName==='meta'){
+        const name=e.getAttribute('name');
+        if(name?.startsWith('calibre:')&&!name.includes('user_metadata'))add(name.slice(8),e.getAttribute('content'));
+      }
+    }
+    if(!Object.keys(book).length)bad('This .opf file has no book details.');
+    const manifest=kids(root,'manifest')[0],items=manifest?kids(manifest,'item'):[];
+    if(target==='json')return json({metadata:book,files:items.map(i=>({path:i.getAttribute('href'),type:i.getAttribute('media-type')})),readingOrder:kids(kids(root,'spine')[0]||root,'itemref').map(r=>items.find(i=>i.getAttribute('id')===r.getAttribute('idref'))?.getAttribute('href')).filter(Boolean)});
+    const cols=Object.keys(book);
+    return csv([cols,cols.map(c=>book[c].join('; '))]);
+  }
+  async function ncx(file,target){
+    const root=await xmlDoc(file),map=root.localName==='ncx'&&kids(root,'navMap')[0];if(!map)bad('This is not a table of contents (.ncx) file.');
+    const label=e=>{const l=kids(e,'navLabel')[0]||e;return (kids(l,'text')[0]?.textContent||'').replace(/\s+/g,' ').trim();};
+    const walk=(e,d)=>{if(d>100)bad();return kids(e,'navPoint').map(p=>({title:label(p),target:kids(p,'content')[0]?.getAttribute('src')||'',children:walk(p,d+1)}));};
+    const toc=walk(map,0),title=kids(root,'docTitle')[0]?.textContent.trim()||'Contents';
+    if(!toc.length)bad('This table of contents is empty.');
+    if(target==='json')return json({title,entries:toc});
+    const safe=s=>s.replace(/[\\`*_\[\]<>#]/g,'\\$&');
+    const lines=(list,d)=>list.flatMap(n=>['  '.repeat(d)+'- '+safe(n.title),...lines(n.children,d+1)]);
+    return out('# '+safe(title.replace(/\s+/g,' '))+'\n\n'+lines(toc,0).join('\n')+'\n','text/markdown');
+  }
   window.ConvertFeeds=async function(file,ext,target,SQL){
     if(file.size>LIMIT)throw Error('These files are limited to 100 MB.');
     try{
@@ -173,6 +204,8 @@
       if(ext==='jks')return await jks(file,target);
       if(ext==='mbtiles')return await mbtiles(file,SQL);
       if(ext==='vdf')return await vdf(file);
+      if(ext==='opf')return await opf(file,target);
+      if(ext==='ncx')return await ncx(file,target);
       return await gem(file);
     }catch(e){if(e instanceof TypeError||e instanceof RangeError)bad();throw e;}
   };
