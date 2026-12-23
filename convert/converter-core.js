@@ -1221,18 +1221,20 @@ var _ffcore = null, _ffLoading = null;
 function ffmpegReady(onStatus){
   if (_ffcore) return Promise.resolve(_ffcore);
   if (_ffLoading) return _ffLoading;
-  if (onStatus) onStatus("Loading the audio/video engine (one-time, about 30 MB)\u2026");
-  _ffLoading = Promise.all([
+  if (onStatus && !_ffParts) onStatus("Loading the audio/video engine (one-time, about 30 MB)\u2026");
+  _ffLoading = (_ffParts ? Promise.resolve(_ffParts) : Promise.all([
     fetch(SRC_FFCORE_JS).then(function(r){ if (!r.ok) throw new Error("bad core"); return r.text(); }),
     fetch(SRC_FFCORE_WASM).then(function(r){ if (!r.ok) throw new Error("bad wasm"); return r.arrayBuffer(); })
-  ]).then(function(parts){
+  ])).then(function(parts){
+    _ffParts = parts;
+    if (window.createFFmpegCore) return window.createFFmpegCore({ wasmBinary: new Uint8Array(parts[1].slice(0)) });
     return new Promise(function(res, rej){
       var s = document.createElement("script");
       s.src = URL.createObjectURL(new Blob([parts[0]], { type: "text/javascript" }));
       s.onload = res; s.onerror = rej;
       document.head.appendChild(s);
     }).then(function(){
-      return window.createFFmpegCore({ wasmBinary: new Uint8Array(parts[1]) });
+      return window.createFFmpegCore({ wasmBinary: new Uint8Array(parts[1].slice(0)) });
     });
   }).then(function(core){
     return (_ffcore = core);
@@ -1244,6 +1246,7 @@ function ffmpegReady(onStatus){
 }
 
 var ffQueue19=Promise.resolve();
+var _ffParts=null;
 function ffmpegConvert(file, target, inExt, onStatus){
   var job=ffQueue19.then(function(){return ffmpegConvertInner19(file,target,inExt,onStatus);});
   ffQueue19=job.then(function(){},function(){});return job;
@@ -1264,7 +1267,7 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
       var args;
       if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
       else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
-      else if (target === "opus") args = ["-i", inName, "-vn", "-codec:a", "libopus", "-b:a", "160k", outName];
+      else if (target === "opus") args = ["-i", inName, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-codec:a", "libopus", "-b:a", "128k", "-compression_level", "0", outName]; // 160k or default complexity crashes this wasm engine on stereo input
       else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
       else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
       else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
@@ -1279,7 +1282,8 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
       } finally {
         try {core.FS.unlink(inName);} catch (e) {}
         try {core.FS.unlink(outName);} catch (e) {}
-        try {core.reset();} catch (e) {_ffcore=null;_ffLoading=null;}
+        // a reused engine crashes on some later jobs, so each job gets a fresh one
+        _ffcore=null;_ffLoading=null;
       }
       if (code !== 0 || !data || !data.length) throw new Error("That file could not be converted (the engine rejected it).");
       var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
@@ -4479,7 +4483,7 @@ async function convertFile(file, ext, target){
     return window.ConvertBitmapFont(file,ext);
   }
   if (CAPTIONS19.includes(ext) && ["srt","vtt","txt"].includes(target)) {
-    await loadLib("timed-captions-19","timed-captions.js?v=13j",function(){return !!window.ConvertTimedCaptions;});
+    await loadLib("timed-captions-19","timed-captions.js?v=13k",function(){return !!window.ConvertTimedCaptions;});
     return window.ConvertTimedCaptions(file,ext,target);
   }
   if (LAYERED18.includes(ext) && (target === "png" || target === "jpeg")) {

@@ -127,6 +127,6 @@
     if(!cues.length)throw Error('No readable timed captions were found.');
     if(target==='txt')return new Blob([cues.map(q=>q.text).join('\n\n')+'\n'],{type:'text/plain'});
     const srt=target==='srt', esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    return new Blob([srt?'':'WEBVTT\n\n',cues.map((q,i)=>(srt?(i+1)+'\n':'')+stamps(q.start,srt)+' --> '+stamps(q.end,srt)+'\n'+esc(q.text)).join('\n\n')+'\n'],{type:srt?'text/plain':'text/vtt'});
+    return new Blob([srt?'':'WEBVTT\n\n',cues.map((q,i)=>(srt?(i+1)+'\n':'')+stamps(q.start,srt)+' --> '+stamps(q.end,srt)+'\n'+(srt?q.text:esc(q.text))).join('\n\n')+'\n'],{type:srt?'text/plain':'text/vtt'});
   };
 })();
