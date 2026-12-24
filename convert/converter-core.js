@@ -35,7 +35,7 @@ var DB_PAIRS = { __proto__:null, sqlite:["csv","json"], sqlite3:["csv","json"], 
 var NB_PAIRS = { __proto__:null, ipynb:["py","md"] };
 var FONT_PAIRS = { __proto__:null, ttf:["woff"], otf:["woff"], woff:["sfnt"], woff2:["sfnt"], eot:["sfnt"], ttc:["extract"] };
 var OFFICE_PAIRS = { __proto__:null, djvu:["txt"], docx:["txt"], odt:["txt"], pptx:["txt"], epub:["txt"], fb2:["txt"], xps:["txt"] };
-var CARD_PAIRS = { __proto__:null, vcf:["csv","json"], ics:["csv","json"] };
+var CARD_PAIRS = { __proto__:null, vcf:["csv","json"], ics:["csv","json"], vcard:["csv","json"] };
 var MAIL_PAIRS = { __proto__:null, eml:["txt"], mbox:["txt"] };
 var GEO_PAIRS = { __proto__:null, geojson:["kml","gpx"], kml:["geojson"], gpx:["geojson"], wkt:["geojson"] };
 var CAD_PAIRS = { __proto__:null, dxf:["svg"] };
@@ -1257,6 +1257,8 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
     return file.arrayBuffer();
   }).then(function(ab){
     var core = _ffcore;
+    // restart markers come out garbled in this engine build, so say so instead of returning a wrong picture
+    if (inExt === "jls") { var u = new Uint8Array(ab); for (var k = 0; k + 1 < u.length; k++) { if (u[k] === 0xFF && u[k+1] === 0xDA) break; if (u[k] === 0xFF && u[k+1] === 0xDD) throw new Error("This JPEG-LS picture uses restart markers, which this page cannot decode correctly."); } }
     var inName = "input." + inExt;
     var outName = "output." + target;
     try { core.FS.unlink(outName); } catch (e) {}
@@ -1266,9 +1268,10 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
     return new Promise(function(r){ setTimeout(r, 80); }).then(function(){
       var args;
       if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
-      else if (target === "ogg") args = ["-i", inName, "-vn", "-codec:a", "libvorbis", "-q:a", "5", outName];
-      else if (target === "opus") args = ["-i", inName, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-codec:a", "libopus", "-b:a", "128k", "-compression_level", "0", outName]; // 160k or default complexity crashes this wasm engine on stereo input
+      else if (target === "ogg") args = ["-i", inName, "-vn", "-af", "aformat=sample_rates=8000|11025|16000|22050|32000|44100|48000|96000", "-codec:a", "libvorbis", "-q:a", "5", outName];
+      else if (target === "opus") args = ["-i", inName, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-codec:a", "libopus", "-b:a", "128k", "-compression_level", "0", outName] // 160k or default complexity crashes this wasm engine on stereo input;
       else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
+      else if (target === "png") args = ["-i", inName, "-frames:v", "1", outName];
       else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
       else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
       else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
@@ -1286,14 +1289,29 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
         _ffcore=null;_ffLoading=null;
       }
       if (code !== 0 || !data || !data.length) throw new Error("That file could not be converted (the engine rejected it).");
-      var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", mp4: "video/mp4", webm: "video/webm" };
+      var mimes = { mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", gif: "image/gif", png: "image/png", mp4: "video/mp4", webm: "video/webm" };
       return new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)], { type: mimes[target] || "application/octet-stream" });
     });
   });
 }
 
 // routes: which conversions go through ffmpeg
+// batch 17: more containers the same engine reads, each checked against a real sample file
+var FFA110 = "aa3 aea apc apm ast aud awb bcstm bfstm brstm dff dss eac3 ec3 g722 iss mlp nist sph oma qcp rsd shn xa xma xwm xwma thd adx sf sox mmf tco rf64".split(" ");
+var FFAV110 = "amv bik roq smk mxf nsv rm thp mve str tgv tgq vmd wve mad nut gxf swf dv".split(" ");
+var FFV110 = "h264 264 h265 hevc fli y4m m1v m2v mjpeg mjpg ivf cmv vp6".split(" ");
+var FFI112 = "jls pct pict txd pix xface pic".split(" "); // still pictures, decoded by the same engine
+// phone, camera and disc spellings of containers the engine already reads
+var FFA113 = "m4r 3ga f4a f4b adts".split(" ");
+var FFAV113 = "3g2 3gpp qt lrv insv ismv mk3d trp m2t tod m2p vro mpe".split(" ");
 function ffTargetsFor(ext){
+  if (FFA113.includes(ext)) return ["mp3","wav","ogg","opus"];
+  if (FFAV113.includes(ext)) return ["mp4","webm","gif","mp3"];
+  if (FFI112.includes(ext)) return ["png"];
+  if (ext === "iss") return ["mp3","wav","ogg"]; // opus came out short for this one
+  if (FFA110.includes(ext)) return ["mp3","wav","ogg","opus"];
+  if (FFAV110.includes(ext)) return ["mp4","webm","gif","mp3"];
+  if (FFV110.includes(ext)) return ["mp4","webm","gif"];
   if (AUDIO_ARCHIVE19.includes(ext)) return ext === "tak" ? ["wav","ogg"] : ["mp3","wav","ogg"];
   if (AUDIO_FF_IN.indexOf(ext) >= 0) return ["mp3","wav","ogg","opus"];
   if (VIDEO_FF_IN.indexOf(ext) >= 0) {
@@ -1715,7 +1733,7 @@ function unpackExtra31(file,ext,onStatus){
   archiveQueue31=work.then(function(){},function(){});
   return work;
 }
-function sevenZConvert(file, onStatus){
+function sevenZConvert(file, onStatus, keepRaw){
   if (file.size > 64 * 1024 * 1024) return Promise.reject(new Error("Archives are limited to 64 MB."));
   return emscriptenLoad("sevenz", SRC_7Z, SRC_7Z_WASM, "SevenZip", onStatus, "archive")
     .then(function(sz){ return file.arrayBuffer().then(function(ab){ return { sz: sz, ab: ab }; }); })
@@ -1764,6 +1782,10 @@ function sevenZConvert(file, onStatus){
       var finalEntries = entries.map(function(e){ return { name: e.name, data: e.data }; });
       cleanup(entries);
       try { sz.reset(); } catch (e) {}
+      if (keepRaw) {
+        if (finalEntries.reduce(function(n,e){ return n + e.data.length; }, 0) > ARCHIVE_MAX_TOTAL) throw new Error("This unpacks to more than 192 MB; too big to handle in the browser.");
+        return finalEntries;
+      }
       return { multi: extractFiles(finalEntries), kind: "extract" };
     });
 }
@@ -2264,6 +2286,7 @@ function icsToJson(text){
 function extOf(name){
   var compound = /\.tar\.(gz|bz2|xz)$/i.exec(name || "");
   if (compound) return "tar." + compound[1].toLowerCase();
+  if (/\.nii\.gz$/i.test(name || "")) return "nii.gz";
   var m = /\.([a-z0-9]+)$/i.exec(name || "");
   return m ? m[1].toLowerCase() : "";
 }
@@ -2427,6 +2450,36 @@ var BLP97 = ["blp"];
 var DISK98 = ["cbr","cramfs","ext2","ext3","ext4","img","squashfs","sqfs","vhd","vhdx","vmdk","vdi","qcow2"];
 var MCA100 = ["mca","mcr"];
 var ZIPGAME101 = ["mcpack","mcworld","mcaddon","mctemplate","osz","osk","pk3"];
+var WAD102 = ["wad"];
+var SUBS103 = ["mpl","dfxp","sami"];
+var PICKLE104 = ["pkl","pickle"];
+var PFM105 = ["pfm"];
+var ABR106 = ["abr"];
+var ILBM107 = ["iff","ilbm","lbm"];
+var RETRO108 = ["pi1","pi3","mac","pntg"];
+var SUBS109 = ["jss","pjs","rt","aqt"];
+var ICC111 = ["icc","icm"];
+var CHM115 = ["chm"];
+var VTK116 = ["vtk","vtu","vtp"];
+var VOL117 = ["nii","nii.gz","nrrd","mha","mrc","map","ccp4"];
+var LAB119 = ["fcs","lmd","ab1"];
+var SIG121 = ["bam","edf"];
+var MS122 = ["mzml","mzxml","mgf"];
+var WRL123 = ["wrl","vrml"];
+var JET124 = ["mdb","accdb"];
+var PST125 = ["pst"];
+var STR126 = ["sff","gro","mol2"];
+var FBX127 = ["fbx"];
+var AIM128 = ["md2","md3","md5mesh","mdc","mdl","x","ac","ms3d","lwo","lxo","b3d","smd","cob","iqm","nff","q3o","q3s","sib","xgl","zgl","ogex","pmx","hmp"];
+var BIO129 = ["gb","gbk","genbank","embl","sto","stockholm","aln","clustal","phy"];
+var TRK130 = ["bw","bigwig","bb","bigbed","2bit","mtx"];
+var TREE131 = ["nwk","newick","tree","nex","nexus"];
+var ENC132 = ["uu","uue","xxe","hqx"];
+var ORC133 = ["orc"];
+var SCAN134 = ["e57"];
+var DBC135 = ["dbc"];
+var LAB136 = ["wig","gct"];
+var GRAPH137=["graphml","gexf","gml","dot","gv","net"];
 var FEED60 = { rss:["csv","json"], atom:["csv","json"], ldif:["csv","json"], pub:["json"], jks:["pem","json"], mbtiles:["zip"], vdf:["json"], gem:["zip"], opf:["csv","json"], ncx:["md","json"] };
 var DEV59 = { p7b:["pem","json"], csr:["json"], crl:["csv","json"], mobileprovision:["json","plist"], cbor:["json"], ubj:["json"], edn:["json"], lnk:["json"], warc:["zip","csv"], reg:["json"], inf:["json"], desktop:["json"], rdp:["json"], arb:["csv","json"], tmx:["csv","json"] };
 var SCRATCH58 = ["sb3","sb2"];
@@ -2480,6 +2533,36 @@ function targetsFor(ext){
   if (HWP61.includes(ext)) return ["txt"];
   if (ABLETON62.includes(ext)) return ["csv","json"];
   if (PCAP65.includes(ext)) return ["csv","json"];
+  if (PICKLE104.includes(ext)) return ["json","csv"];
+  if (PFM105.includes(ext)) return ["png"];
+  if (GRAPH137.includes(ext)) return ext === "graphml" ? ["csv","json"] : ["graphml","csv","json"];
+  if (LAB136.includes(ext)) return ext === "wig" ? ["bedgraph","csv"] : ["csv"];
+  if (DBC135.includes(ext)) return ["csv","dbf"];
+  if (SCAN134.includes(ext)) return ["ply","csv","xyz"];
+  if (ORC133.includes(ext)) return ["csv","json"];
+  if (TREE131.includes(ext)) return ext === "nex" || ext === "nexus" ? ["fasta","csv","nwk","json"] : ["csv","json"];
+  if (ENC132.includes(ext)) return ["zip"];
+  if (TRK130.includes(ext)) return ext === "2bit" ? ["fasta"] : ext === "mtx" ? ["csv","json"] : ext === "bb" || ext === "bigbed" ? ["bed","csv"] : ["bedgraph","csv"];
+  if (BIO129.includes(ext)) return ["gb","gbk","genbank","embl"].includes(ext) ? ["fasta","csv","gff3","json"] : ["fasta","csv","json"];
+  if (AIM128.includes(ext)) return ["stl","obj"];
+  if (FBX127.includes(ext)) return ["stl","obj"];
+  if (STR126.includes(ext)) return ext === "sff" ? ["fastq","fasta"] : ext === "gro" ? ["pdb","xyz","csv"] : ["sdf","pdb","xyz","csv"];
+  if (PST125.includes(ext)) return ["zip","csv","json"];
+  if (JET124.includes(ext)) return ["xlsx","zip","json"];
+  if (WRL123.includes(ext)) return ["stl","obj"];
+  if (MS122.includes(ext)) return ext === "mgf" ? ["csv","json"] : ["csv","mgf","json"];
+  if (SIG121.includes(ext)) return ext === "bam" ? ["sam","fastq"] : ["csv","json"];
+  if (LAB119.includes(ext)) return ext === "ab1" ? ["fasta","fastq","csv"] : ["csv","json"];
+  if (VOL117.includes(ext)) return ["png","zip","json"];
+  if (VTK116.includes(ext)) return ["csv","obj"];
+  if (CHM115.includes(ext)) return ["zip","txt"];
+  if (ICC111.includes(ext)) return ["json","csv"];
+  if (SUBS109.includes(ext)) return ["srt","vtt","txt"];
+  if (RETRO108.includes(ext)) return ["png"];
+  if (ABR106.includes(ext)) return ["zip"];
+  if (ILBM107.includes(ext)) return ["png"];
+  if (SUBS103.includes(ext)) return ["srt","vtt","txt"];
+  if (WAD102.includes(ext)) return ["zip","csv"];
   if (ZIPGAME101.includes(ext)) return ["extract"];
   if (MCA100.includes(ext)) return ["csv","json"];
   if (DISK98.includes(ext)) return ["extract"];
@@ -4483,7 +4566,7 @@ async function convertFile(file, ext, target){
     return window.ConvertBitmapFont(file,ext);
   }
   if (CAPTIONS19.includes(ext) && ["srt","vtt","txt"].includes(target)) {
-    await loadLib("timed-captions-19","timed-captions.js?v=13k",function(){return !!window.ConvertTimedCaptions;});
+    await loadLib("timed-captions-19","timed-captions.js?v=19a",function(){return !!window.ConvertTimedCaptions;});
     return window.ConvertTimedCaptions(file,ext,target);
   }
   if (LAYERED18.includes(ext) && (target === "png" || target === "jpeg")) {
@@ -4707,6 +4790,153 @@ async function convertFile(file, ext, target){
   }
   // game packages that are ordinary ZIP files under another name
   if (ZIPGAME101.includes(ext) && target === "extract") return extractZip(file);
+  if (WAD102.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){return !!window.JSZip;});
+    await loadLib("wad-102","wad.js?v=1",function(){return !!window.ConvertWad;});
+    return window.ConvertWad(file, target);
+  }
+  if (SUBS103.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "mpl") {
+      await loadLib("mpl-103","mpl.js?v=1",function(){return !!window.ConvertMpl;});
+      return window.ConvertMpl(file, target);
+    }
+    // .dfxp is the older name for TTML, .sami the long name for .smi
+    await loadLib("timed-captions-19","timed-captions.js?v=19a",function(){return !!window.ConvertTimedCaptions;});
+    return window.ConvertTimedCaptions(file, ext === "dfxp" ? "ttml" : "smi", target);
+  }
+  if (RETRO108.includes(ext) && target === "png") {
+    await loadLib("retro-108","retro.js?v=1",function(){return !!window.ConvertRetro;});
+    return window.ConvertRetro(file, ext);
+  }
+  if (SUBS109.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("subs-109","subs-classic.js?v=1",function(){return !!window.ConvertClassicSubs;});
+    return window.ConvertClassicSubs(file, ext, target);
+  }
+  if (ICC111.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("icc-111","icc.js?v=1",function(){return !!window.ConvertIcc;});
+    return window.ConvertIcc(file, target);
+  }
+  if (CHM115.includes(ext) && targetsFor(ext).includes(target)) {
+    var chmHead = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (String.fromCharCode.apply(null, chmHead) !== "ITSF") throw new Error("This is not a Windows help (.chm) file.");
+    if (target === "zip") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("chm-115","chm.js?v=1",function(){return !!window.ConvertChm;});
+    var chmFiles;
+    try { chmFiles = await sevenZConvert(file, _progressCb, true); }
+    catch (e) { throw (e && e.message) ? e : new Error("This help file is damaged or cut off."); }
+    return window.ConvertChm(chmFiles, target);
+  }
+  if (VTK116.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("vtk-116","vtk.js?v=1",function(){return !!window.ConvertVtk;});
+    return window.ConvertVtk(file, ext, target);
+  }
+  if (VOL117.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("volume-117","volume.js?v=2",function(){return !!window.ConvertVolume;});
+    return window.ConvertVolume(file, ext, target);
+  }
+  if (LAB119.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("lab-119","seqlab.js?v=1",function(){return !!window.ConvertSeqLab;});
+    return window.ConvertSeqLab(file, ext, target);
+  }
+  if (SIG121.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("signals-121","alignments.js?v=1",function(){return !!window.ConvertAlignments;});
+    return window.ConvertAlignments(file, ext, target);
+  }
+  if (MS122.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("spectra-122","spectra.js?v=1",function(){return !!window.ConvertSpectra;});
+    return window.ConvertSpectra(file, ext, target);
+  }
+  if (WRL123.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("vrml-123","vrml.js?v=1",function(){return !!window.ConvertVrml;});
+    return window.ConvertVrml(file, target);
+  }
+  if (JET124.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    if (target === "xlsx") await loadLib("XLSX",SRC_XLSX,function(){return !!window.XLSX;});
+    await loadLib("mdb-reader-4","mdb-reader.min.js?v=4.0.0",function(){return !!window.MdbReaderLib;});
+    await loadLib("access-124","access.js?v=1",function(){return !!window.ConvertAccess;});
+    return window.ConvertAccess(file, target);
+  }
+  if (PST125.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("pst-extractor-1.12","pst-extractor.min.js?v=1.12.0",function(){return !!window.PstLib;});
+    await loadLib("pst-125","pst.js?v=1",function(){return !!window.ConvertPst;});
+    return window.ConvertPst(file, target);
+  }
+  if (STR126.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("structures-126","structures.js?v=1",function(){return !!window.ConvertStructure;});
+    return window.ConvertStructure(file, ext, target);
+  }
+  if (FBX127.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("fbx-127","fbx.js?v=1",function(){return !!window.ConvertFbx;});
+    return window.ConvertFbx(file, target);
+  }
+  if (AIM128.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("assimpjs-0.0.10","assimpjs.js?v=0.0.10",function(){return !!window.assimpjs;});
+    await loadLib("assimp-128","assimp-models.js?v=1",function(){return !!window.ConvertAssimp;});
+    return window.ConvertAssimp(file, target);
+  }
+  if (BIO129.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("bioseq-129","bioseq.js?v=1",function(){return !!window.ConvertBioSeq;});
+    return window.ConvertBioSeq(file, ext, target);
+  }
+  if (TRK130.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("tracks-130","tracks.js?v=1",function(){return !!window.ConvertTracks;});
+    return window.ConvertTracks(file, ext, target);
+  }
+  if (TREE131.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("trees-131","trees.js?v=1",function(){return !!window.ConvertTrees;});
+    return window.ConvertTrees(file, ext, target);
+  }
+  if (ENC132.includes(ext) && target === "zip") {
+    await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("encoded-132","encoded.js?v=1",function(){return !!window.ConvertEncoded;});
+    return window.ConvertEncoded(file, ext);
+  }
+  if (ORC133.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("orc-133","orc.js?v=1",function(){return !!window.ConvertOrc;});
+    return window.ConvertOrc(file, target, async function(){
+      if (!_libCache.fzstd) _libCache.fzstd = import(SRC_FZSTD).catch(function(){ delete _libCache.fzstd; throw new Error("Could not load the zstd library. Check your connection and try again."); });
+      const mod = await _libCache.fzstd;
+      return mod.decompress || mod.default.decompress;
+    });
+  }
+  if (SCAN134.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("e57-134","e57.js?v=1",function(){return !!window.ConvertE57;});
+    return window.ConvertE57(file, target);
+  }
+  if (DBC135.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("dbc-135","dbc.js?v=1",function(){return !!window.ExplodeDbc;});
+    const dbf = window.ExplodeDbc(new Uint8Array(await file.arrayBuffer()));
+    if (target === "dbf") return new Blob([dbf], { type: "application/octet-stream" });
+    return dbfToCsv(dbf.slice().buffer);
+  }
+  if (LAB136.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("labtables-136","labtables.js?v=1",function(){return !!window.ConvertLabTable;});
+    return window.ConvertLabTable(file, ext, target);
+  }
+  if (GRAPH137.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("graphs-137","graphs.js?v=1",function(){return !!window.ConvertGraph;});
+    return window.ConvertGraph(file, ext, target);
+  }
+  if (ABR106.includes(ext) && target === "zip") {
+    await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
+    await loadLib("abr-106","abr.js?v=1",function(){return !!window.ConvertAbr;});
+    return window.ConvertAbr(file);
+  }
+  if (ILBM107.includes(ext) && target === "png") {
+    await loadLib("ilbm-107","ilbm.js?v=1",function(){return !!window.ConvertIlbm;});
+    return window.ConvertIlbm(file);
+  }
+  if (PICKLE104.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("pickle-104","pickle.js?v=1",function(){return !!window.ConvertPickle;});
+    return window.ConvertPickle(file, target);
+  }
+  if (PFM105.includes(ext) && target === "png") {
+    await loadLib("pfm-105","pfm.js?v=1",function(){return !!window.ConvertPfm;});
+    return window.ConvertPfm(file);
+  }
   if (PCAP65.includes(ext) && targetsFor(ext).includes(target)) {
     await loadLib("pcap-65","pcap.js?v=1",function(){return !!window.ConvertPcap;});
     return window.ConvertPcap(file, target);
@@ -4827,8 +5057,8 @@ async function convertFile(file, ext, target){
     }
     return officeToTxt(file, ext);
   }
-  if (CARD_PAIRS[ext] && target === "csv") return file.text().then(function(t){ return ext === "vcf" ? vcfToCsv(t) : icsToCsv(t); });
-  if (CARD_PAIRS[ext] && target === "json") return file.text().then(function(t){ return ext === "vcf" ? vcfToJson(t) : icsToJson(t); });
+  if (CARD_PAIRS[ext] && target === "csv") return file.text().then(function(t){ return ext !== "ics" ? vcfToCsv(t) : icsToCsv(t); });
+  if (CARD_PAIRS[ext] && target === "json") return file.text().then(function(t){ return ext !== "ics" ? vcfToJson(t) : icsToJson(t); });
   if ((ext === "txt" || ext === "md" || ext === "markdown") && target === "docx") {
     if (file.size > 24*1024*1024) throw new Error("Documents are limited to 24 MB.");
     return file.text().then(function(t){ return ext === "txt" ? txtToDocx(t) : mdToDocx(t); });
@@ -5178,7 +5408,7 @@ function runItem(item){
       item.done = true;
       return;
     }
-    var outName = item.file.name.replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
+    var outName = item.file.name.replace(/\.nii\.gz$/i, ".nii").replace(/\.[^.]+$/, "") + (target === "stl-rebuilt" ? "-rebuilt" : "") + "." + outExtFor(target);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url; a.download = outName;
