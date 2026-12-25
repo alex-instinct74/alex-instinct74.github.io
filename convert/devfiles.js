@@ -90,10 +90,15 @@
     return json({issuer,thisUpdate,nextUpdate,signatureAlgorithm,revoked});
   }
   /* ---------- Apple provisioning profiles ---------- */
-  async function provision(u8,target){
-    const data=signedData(node(u8,0,0)),content=data[2]?.kids?.[1]?.kids?.[0];if(!content)bad('This is not a provisioning profile.');
+  async function provision(u8,target,config){
+    const what=config?'configuration profile':'provisioning profile';
+    // configuration profiles may be plain XML; provisioning profiles are always signed
+    const signed=u8[0]===0x30;
+    if(config&&!signed&&new TextDecoder().decode(u8.subarray(0,6))==='bplist')bad('This profile is a binary property list. Rename it to .plist to convert it.');
+    if(!signed&&!config)bad('This is not a provisioning profile.');
+    const data=signed?signedData(node(u8,0,0)):null,content=signed?data[2]?.kids?.[1]?.kids?.[0]:null;if(signed&&!content)bad('This is not a '+what+'.');
     const bytes=n=>n.kids?n.kids.map(bytes).reduce((a,b)=>{const c=new Uint8Array(a.length+b.length);c.set(a);c.set(b,a.length);return c;},new Uint8Array(0)):n.body;
-    const plist=new TextDecoder().decode(bytes(content));if(!plist.includes('<plist'))bad('This is not a provisioning profile.');
+    const plist=new TextDecoder().decode(signed?bytes(content):u8);if(!plist.includes('<plist'))bad('This is not a '+what+'.');
     if(target==='plist')return out(plist,'application/x-plist');
     const doc=new DOMParser().parseFromString(plist,'application/xml');if(doc.getElementsByTagName('parsererror').length)bad();
     const value=(e,d)=>{if(d>40)bad();const t=e.localName,k=[...e.children];
@@ -329,7 +334,8 @@
     const u8=new Uint8Array(await file.arrayBuffer());
     try{
       if(ext==='p7b'||ext==='csr'||ext==='crl')return await certs(ext,u8,target);
-      if(ext==='mobileprovision')return await provision(u8,target);
+      if(ext==='mobileprovision'||ext==='provisionprofile')return await provision(u8,target);
+      if(ext==='mobileconfig')return await provision(u8,target,true);
       if(ext==='cbor')return json(cbor(u8));
       if(ext==='ubj')return json(ubjson(u8));
       if(ext==='lnk')return json(lnk(u8));

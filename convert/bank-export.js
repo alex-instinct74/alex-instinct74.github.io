@@ -178,7 +178,7 @@
   window.ConvertBankExport=async function(file,ext,target){
     if(file.size>8*1024*1024)throw Error('Bank exports are limited to 8 MB.');
     // Quicken .qfx and QuickBooks .qbo downloads are OFX with vendor tags
-    ext=ext==='qfx'||ext==='qbo'?'ofx':ext==='sta'||ext==='mt940'?'mt940':ext;
+    ext=ext==='qfx'||ext==='qbo'?'ofx':['sta','mt940','940','942','mt942'].includes(ext)?'mt940':ext;
     const s=decode(new Uint8Array(await file.arrayBuffer()),ext), out=ext==='ofx'?ofx(s):ext==='mt940'?mt940(s):qif(s);
     return target==='json'?new Blob([JSON.stringify(out)+'\n'],{type:'application/json'}):new Blob([csv(out,ext)],{type:'text/csv'});
   };

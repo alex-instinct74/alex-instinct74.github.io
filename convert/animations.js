@@ -10,11 +10,12 @@
   /* ---------- Scratch ---------- */
   async function scratch(file,ext,target){
     const zip=await openZip(file);
-    let entry=zip.file('project.json')||zip.file(/(^|\/)project\.json$/)[0];if(!entry)bad('No project.json found, so this is not a Scratch project.');
-    const prefix=entry.name.slice(0,-'project.json'.length),text=await entry.async('string'),project=parseJson(text);
+    const main=ext==='sprite3'?'sprite.json':'project.json';
+    let entry=zip.file(main)||zip.file(ext==='sprite3'?/(^|\/)sprite\.json$/:/(^|\/)project\.json$/)[0];if(!entry)bad(ext==='sprite3'?'No sprite.json found, so this is not a Scratch sprite.':'No project.json found, so this is not a Scratch project.');
+    const prefix=entry.name.slice(0,-main.length),text=await entry.async('string'),project=parseJson(text);
     if(target==='json')return out(JSON.stringify(project,null,2)+'\n','application/json');
-    const targets=project.targets||(project.children?[project,...project.children.filter(c=>c.costumes)]:null);
-    if(!targets)bad('This project.json has no sprites.');
+    const targets=ext==='sprite3'?(project.costumes?[project]:null):project.targets||(project.children?[project,...project.children.filter(c=>c.costumes)]:null);
+    if(!targets)bad('This '+main+' has no sprites.');
     const result=new window.JSZip(),used=new Set();let total=0,added=0;
     async function add(folder,name,path,e){
       if(!e)return;const data=await e.async('uint8array');if((total+=data.length)>TOTAL)bad('This project is too large to unpack here.');
@@ -36,7 +37,7 @@
       }
     }
     if(!added)bad('This project has no costume or sound files inside it.');
-    result.file('project.json',text);
+    result.file(main,text);
     return result.generateAsync({type:'blob',compression:'DEFLATE'});
   }
 
@@ -125,7 +126,7 @@
   }
   window.ConvertAnimation=async function(file,ext,target){
     if(file.size>LIMIT)throw Error('These files are limited to 50 MB.');
-    if(ext==='sb3'||ext==='sb2')return scratch(file,ext,target);
+    if(ext==='sb3'||ext==='sb2'||ext==='sprite3')return scratch(file,ext,target);
     const list=await (ext==='tgs'?readTgs:readDotLottie)(file);
     if(target==='json'){
       if(list.length===1)return out(JSON.stringify(list[0].data)+'\n','application/json');

@@ -166,7 +166,7 @@
     if(ext==='vcs')return out(vcs(u8),'text/calendar');
     if(ext==='pkpass')return out(await pkpass(u8,target),target==='json'?'application/json':'text/plain');
     let rows,json;
-    if(ext==='ged'){const g=gedcom(u8);rows=g.people;json=g;}
+    if(ext==='ged'||ext==='gedcom'){const g=gedcom(u8);rows=g.people;json=g;}
     else{rows={po,mo,xlf:xliff,xliff,resx,strings}[ext](u8);json=rows;}
     if(!rows.length)throw Error('No entries found in this file.');
     return target==='json'?out(JSON.stringify(json,null,2)+'\n','application/json'):out(csv(rows),'text/csv');

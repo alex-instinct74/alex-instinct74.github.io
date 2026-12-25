@@ -2,7 +2,10 @@ import decode,{info} from './tracker-openmpt.js?v=1';
 
 const RATE=44100, SECONDS=120, MAX=8*1024*1024;
 function ascii(b,p,n){return String.fromCharCode(...b.subarray(p,p+n));}
+// older and rarer trackers: the engine identifies these from their contents
+const BY_ENGINE=['669','okt','far','ult','stm','dbm','digi','dmf','dsm','gdm','imf','plm','psm','ptm'];
 function matches(b,ext){
+  if(BY_ENGINE.includes(ext))return b.length>=64;
   if(ext==='xm')return b.length>=80&&ascii(b,0,17)==='Extended Module: '&&b[37]===26;
   if(ext==='it')return b.length>=192&&ascii(b,0,4)==='IMPM';
   if(ext==='s3m')return b.length>=96&&b[28]===26&&ascii(b,44,4)==='SCRM';
