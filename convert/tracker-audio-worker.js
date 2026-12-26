@@ -3,7 +3,10 @@ import decode,{info} from './tracker-openmpt.js?v=1';
 const RATE=44100, SECONDS=120, MAX=8*1024*1024;
 function ascii(b,p,n){return String.fromCharCode(...b.subarray(p,p+n));}
 // older and rarer trackers: the engine identifies these from their contents
-const BY_ENGINE=['669','okt','far','ult','stm','dbm','digi','dmf','dsm','gdm','imf','plm','psm','ptm'];
+const BY_ENGINE=['669','okt','far','ult','stm','dbm','digi','dmf','dsm','gdm','imf','plm','psm','ptm',
+  'mtm','med','mt2','ams','dsym','dtm','symmod','umx','gt2','gtk','xmf','cba','667','c67','fmt','mus','rtm','stp','puma','mms','sfx','sfx2','ice'];
+// extensions whose content the engine reports under another name
+const ALSO={mms:['sfx2'],sfx:['stk'],ice:['stk']};
 function matches(b,ext){
   if(BY_ENGINE.includes(ext))return b.length>=64;
   if(ext==='xm')return b.length>=80&&ascii(b,0,17)==='Extended Module: '&&b[37]===26;
@@ -32,7 +35,7 @@ self.onmessage=async ev=>{
     const b=new Uint8Array(ev.data.buffer), ext=ev.data.ext;
     if(b.byteLength>MAX||!matches(b,ext))throw Error('The file does not match the supported '+ext.toUpperCase()+' tracker format.');
     const meta=await info(b);
-    if(meta.type!==ext)throw Error('The decoded tracker format does not match the file extension.');
+    if(ext!=='umx'&&meta.type!==ext&&!(ALSO[ext]||[]).includes(meta.type))throw Error('The decoded tracker format does not match the file extension.');
     const decoded=await decode(b,{sampleRate:RATE,channels:2,duration:SECONDS});
     const [left,right]=decoded.channelData;
     if(decoded.sampleRate!==RATE||!left||!right)throw Error('No audio was rendered from this tracker module.');

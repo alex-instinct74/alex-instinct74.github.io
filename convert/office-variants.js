@@ -5,13 +5,33 @@
     const [X,cp]=await Promise.all([import(CDN+'xlsx.mjs'),import(CDN+'dist/cpexcel.full.mjs')]);
     X.set_cptable(cp);return X;
   }
+  // Lotus 1-2-3 release 3 and later stores many numbers in two packed forms that the
+  // spreadsheet reader decodes without their sign or decimal scale: rewrite them as plain doubles
+  function unpackLotus(u8){
+    if(!(u8.length>6&&u8[0]===0&&u8[1]===0&&u8[2]===26&&u8[3]===0&&u8[5]>=16))return u8;
+    const src=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),SCALE=[5000,500,1/20,1/200,1/2000,1/20000,1/16,1/64];
+    const out=new Uint8Array(u8.length*2),dst=new DataView(out.buffer);let i=0,n=0;
+    while(i+4<=u8.length){
+      const type=src.getUint16(i,true),len=src.getUint16(i+2,true);
+      const whole=i+4+len<=u8.length,wide=whole&&((type===0x17&&len===14)||(type===0x19&&len>=14))&&src.getUint16(i+16,true)!==0xFFFF;
+      if(whole&&(wide||(type===0x18&&len===6)||(type===0x25&&len===8))){
+        let v;
+        if(wide){const e=src.getUint16(i+16,true),x=(e&0x7FFF)-16446;v=(src.getUint32(i+12,true)*Math.pow(2,x+32)+src.getUint32(i+8,true)*Math.pow(2,x))*(e&0x8000?-1:1);}
+        else if(type===0x18){const raw=src.getInt16(i+8,true);v=raw&1?(raw>>4)*SCALE[(raw>>1)&7]:raw>>1;}
+        else{const raw=src.getUint32(i+8,true),p=Math.pow(10,raw&15);v=raw>>>6;v=raw&16?v/p:v*p;if(raw&32)v=-v;}
+        dst.setUint16(n,0x27,true);dst.setUint16(n+2,12,true);out.set(u8.subarray(i+4,i+8),n+4);dst.setFloat64(n+8,v,true);n+=16;
+      }else{const part=u8.subarray(i,i+4+len);out.set(part,n);n+=part.length;}
+      i+=4+len;
+    }
+    return out.subarray(0,n);
+  }
   async function sheet(u8,ext,target){
     const X=await sheetjs();let wb;
     if(ext==='dif'&&new TextDecoder().decode(u8.subarray(0,5))!=='TABLE')throw Error('This .dif file is not a spreadsheet Data Interchange Format file.');
     const ole=u8[0]===0xd0&&u8[1]===0xcf,zip=u8[0]===0x50&&u8[1]===0x4b,bof=u8[0]===0,biff=u8[0]===9;
     const fits=ext==='xlsb'?zip:ext==='xlt'?ole||biff:ext==='dif'?true:ext==='slk'?u8[0]===73&&u8[1]===68&&u8[2]===59:bof||ole;
     if(!fits)throw Error('This file does not look like a .'+ext+' spreadsheet.');
-    try{wb=X.read(u8,{type:'array',cellDates:true});}catch(e){throw Error(/password|encrypt/i.test(e.message)?'This spreadsheet is password protected.':'This spreadsheet could not be read.');}
+    try{wb=X.read(unpackLotus(u8),{type:'array',cellDates:true});}catch(e){throw Error(/password|encrypt/i.test(e.message)?'This spreadsheet is password protected.':'This spreadsheet could not be read.');}
     if(!wb.SheetNames.length)throw Error('That workbook has no sheets.');
     const ws=wb.Sheets[wb.SheetNames[0]];
     if(target==='csv')return new Blob([X.utils.sheet_to_csv(ws)],{type:'text/csv'});

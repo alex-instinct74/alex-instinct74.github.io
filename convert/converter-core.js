@@ -1152,6 +1152,77 @@ function decodeTga(buf){
   }
   return rgbaCanvas(w, h, px);
 }
+// 1-bit PCX (fax pages): a set bit is white
+function pcxMono(b, w, h, bytesPerLine){
+  if (bytesPerLine * 8 < w) throw new Error("That PCX is damaged.");
+  var raw = new Uint8Array(bytesPerLine * h), p = 128, o = 0;
+  while (o < raw.length && p < b.length) {
+    var c = b[p++];
+    if ((c & 0xC0) === 0xC0) { var n = c & 0x3F, v = b[p++]; while (n-- && o < raw.length) raw[o++] = v; }
+    else raw[o++] = c;
+  }
+  if (o < raw.length) throw new Error("That PCX is cut short.");
+  return monoCanvas(raw, w, h, bytesPerLine);
+}
+function monoCanvas(raw, w, h, stride){
+  var px = new Uint8Array(w * h * 4);
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var v = (raw[y * stride + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0, i = (y * w + x) * 4;
+    px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255;
+  }
+  return rgbaCanvas(w, h, px);
+}
+// Microsoft Paint for Windows 1.x/2.x
+function decodeMsp(buf){
+  var b = new Uint8Array(buf), dv = new DataView(buf), magic = b.length >= 32 ? String.fromCharCode(b[0], b[1], b[2], b[3]) : "";
+  if (magic !== "DanM" && magic !== "LinS") throw new Error("Not a Microsoft Paint .msp file.");
+  var w = dv.getUint16(4, true), h = dv.getUint16(6, true), stride = (w + 7) >> 3;
+  if (!w || !h || w * h > 33554432) throw new Error("That picture size is not supported.");
+  var raw = new Uint8Array(stride * h), cut = "That .msp file is cut short.";
+  if (magic === "DanM") {
+    if (b.length < 32 + raw.length) throw new Error(cut);
+    raw.set(b.subarray(32, 32 + raw.length));
+  } else {
+    var p = 32 + h * 2;
+    if (p > b.length) throw new Error(cut);
+    for (var y = 0; y < h; y++) {
+      var len = dv.getUint16(32 + y * 2, true), end = p + len, o = y * stride, stop = o + stride;
+      if (end > b.length) throw new Error(cut);
+      if (!len) { raw.fill(255, o, stop); continue; }
+      while (p < end) {
+        var t = b[p++];
+        if (t === 0) { var n = b[p++], v = b[p++]; if (o + n > stop) throw new Error("That .msp file is damaged."); raw.fill(v, o, o + n); o += n; }
+        else { if (o + t > stop || p + t > end) throw new Error("That .msp file is damaged."); raw.set(b.subarray(p, p + t), o); p += t; o += t; }
+      }
+    }
+  }
+  return monoCanvas(raw, w, h, stride);
+}
+// DCX: a fax container of PCX pages
+async function convertDcx(file, target){
+  if (file.size > 64 * 1048576) throw new Error("DCX files are limited to 64 MB.");
+  var ab = await file.arrayBuffer(), dv = new DataView(ab);
+  if (ab.byteLength < 8 || dv.getUint32(0, true) !== 0x3ADE68B1) throw new Error("Not a DCX file.");
+  var offs = [];
+  for (var i = 0; i < 1023 && 8 + i * 4 <= ab.byteLength; i++) {
+    var off = dv.getUint32(4 + i * 4, true);
+    if (!off) break;
+    if (off >= ab.byteLength || (offs.length && off <= offs[offs.length - 1])) throw new Error("That DCX page list is damaged.");
+    offs.push(off);
+  }
+  if (!offs.length) throw new Error("That DCX has no pages.");
+  var page = function(n){ return canvasToBlob(decodePcx(ab.slice(offs[n], n + 1 < offs.length ? offs[n + 1] : ab.byteLength)), "image/png"); };
+  if (target === "png") return page(0);
+  if (target !== "zip") throw new Error("Unsupported output.");
+  await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+  var zip = new window.JSZip(), total = 0;
+  for (var n = 0; n < offs.length; n++) {
+    var png = await page(n); total += png.size;
+    if (total > 200 * 1048576) throw new Error("The pages are too large to zip.");
+    zip.file("page-" + String(n + 1).padStart(4, "0") + ".png", await png.arrayBuffer());
+  }
+  return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+}
 function decodePcx(buf){
   var b = new Uint8Array(buf), dv = new DataView(buf);
   if (b[0] !== 0x0A) throw new Error("Not a PCX file.");
@@ -1159,7 +1230,8 @@ function decodePcx(buf){
   var w = xmax - xmin + 1, h = ymax - ymin + 1;
   var bpp = b[3], planes = b[65], bytesPerLine = dv.getUint16(66, true);
   if (!w || !h || w * h > 67108864) throw new Error("That PCX is too large.");
-  if (bpp !== 8) throw new Error("Only 8-bit PCX files are supported.");
+  if (bpp === 1 && planes === 1) return pcxMono(b, w, h, bytesPerLine);
+  if (bpp !== 8) throw new Error("Only 1-bit black-and-white and 8-bit PCX files are supported.");
   if (planes !== 1 && planes !== 3) throw new Error("Only 1- and 3-plane PCX files are supported.");
   var p = 128;
   var raw = new Uint8Array(planes * bytesPerLine * h);
@@ -1296,12 +1368,12 @@ function ffmpegConvertInner19(file, target, inExt, onStatus){
       var args;
       if (target === "mp3") args = ["-i", inName, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", outName];
       else if (target === "ogg") args = ["-i", inName, "-vn", "-af", "aformat=sample_rates=8000|11025|16000|22050|32000|44100|48000|96000", "-codec:a", "libvorbis", "-q:a", "5", outName];
-      else if (target === "opus") args = ["-i", inName, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-codec:a", "libopus", "-b:a", "128k", "-compression_level", "0", outName] // 160k or default complexity crashes this wasm engine on stereo input;
+      else if (target === "opus") args = ["-i", inName, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-rematrix_maxval", "1.0", "-codec:a", "libopus", "-b:a", "128k", "-compression_level", "0", outName] // 160k or default complexity crashes this wasm engine on stereo input;
       else if (target === "wav") args = ["-i", inName, "-vn", "-codec:a", "pcm_s16le", outName];
       else if (target === "png") args = ["-i", inName, "-frames:v", "1", outName];
       else if (target === "gif") args = ["-i", inName, "-vf", "fps=10,scale=480:-1:flags=lanczos", "-t", "15", outName];
       else if (target === "webm") args = ["-i", inName, "-codec:v", "libvpx", "-crf", "10", "-b:v", "1M", "-codec:a", "libvorbis", "-q:a", "4", outName];
-      else args = ["-i", inName, "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
+      else args = ["-i", inName, "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-codec:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-codec:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outName]; // mp4
       var code, data=null;
       try {
         code = core.exec.apply(core,args);
@@ -1815,6 +1887,18 @@ function sevenZConvert(file, onStatus, keepRaw){
       }
       return { multi: extractFiles(finalEntries), kind: "extract" };
     });
+}
+
+// An AppImage is a small program followed by its file system: find where the program ends
+async function appImagePayload(file){
+  var head = new Uint8Array(await file.slice(0, 64).arrayBuffer()), d = new DataView(head.buffer);
+  if (head.length < 64 || d.getUint32(0) !== 0x7F454C46 || head[5] !== 1) throw new Error("This is not an AppImage.");
+  var wide = head[4] === 2;
+  var at = wide ? Number(d.getBigUint64(40, true)) + d.getUint16(58, true) * d.getUint16(60, true)
+                : d.getUint32(32, true) + d.getUint16(46, true) * d.getUint16(48, true);
+  var magic = await file.slice(at, at + 4).text();
+  if (magic !== "hsqs") throw new Error("No SquashFS file system was found. Older ISO-style AppImages are not supported.");
+  return new File([file.slice(at)], "payload.squashfs");
 }
 
 // ---------- psd/psb input (ag-psd) ----------
@@ -2396,7 +2480,7 @@ function trackerWav30(file,ext){
   var job = trackerQueue30.then(async function(){
     var buffer=await file.arrayBuffer();
     return new Promise(function(resolve,reject){
-      var worker=new Worker(new URL("tracker-audio-worker.js?v=2",location.href),{type:"module"});
+      var worker=new Worker(new URL("tracker-audio-worker.js?v=3",location.href),{type:"module"});
       var timer=setTimeout(function(){finish(new Error("The tracker module took too long to render."));},30000);
       function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve(new Blob([value],{type:"audio/wav"}));}
       worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else if(x.buffer instanceof ArrayBuffer)finish(null,x.buffer);else finish(new Error("The tracker engine returned no audio."));};
@@ -2485,7 +2569,7 @@ var PICKLE104 = ["pkl","pickle"];
 var PFM105 = ["pfm"];
 var ABR106 = ["abr"];
 var ILBM107 = ["iff","ilbm","lbm"];
-var RETRO108 = ["pi1","pi3","mac","pntg"];
+var RETRO108 = ["pi1","pi3","mac","pntg","pi2","pc1","pc2","pc3","neo","tny","tn1","tn2","tn3","spu","scr","sna","z80"];
 var SUBS109 = ["jss","pjs","rt","aqt"];
 var ICC111 = ["icc","icm"];
 var CHM115 = ["chm"];
@@ -2503,7 +2587,8 @@ var AIM128 = ["md2","md3","md5mesh","mdc","mdl","x","ac","ms3d","lwo","lxo","b3d
 var BIO129 = ["gb","gbk","genbank","embl","sto","stockholm","aln","clustal","phy"];
 var TRK130 = ["bw","bigwig","bb","bigbed","2bit","mtx"];
 var TREE131 = ["nwk","newick","tree","nex","nexus"];
-var ENC132 = ["uu","uue","xxe","hqx"];
+var ENC132 = ["uu","uue","xxe","hqx"], ENC189=["yenc","ync","b64","base64"];
+ENC132.push.apply(ENC132, ENC189);
 var ORC133 = ["orc"];
 var SCAN134 = ["e57"];
 var DBC135 = ["dbc"];
@@ -2550,6 +2635,31 @@ IMAGE_IN.push.apply(IMAGE_IN, ALIAS175);
 FFA113.push("wma","snd","gsm","bwf","mpa");
 FFAV113.push("xvid","movie","3gp2","tp","wtv");
 FFV110.push("flc");
+var FFA176="vqf vag mp1 paf dtshd".split(" "), FFAV176="nuv lxf dxa 4xm yop xmv".split(" "), FFV176=["vc1"];
+FFA113.push.apply(FFA113,FFA176); FFAV113.push.apply(FFAV113,FFAV176); FFV110.push.apply(FFV110,FFV176);
+var FFA177=["rso"], FFAV177="ogm vp7 smv vdr vp5 cdxl bmv pss sfd duk".split(" "), FFV177="vqa anm cdg h263 vid hnm".split(" "), FFI177=["sun"];
+FFA113.push.apply(FFA113,FFA177); FFAV113.push.apply(FFAV113,FFAV177); FFV110.push.apply(FFV110,FFV177); FFI112.push.apply(FFI112,FFI177);
+var GNUM178=["gnumeric"], ALIAS178={lha:"lzh",appx:"apk",msix:"apk",appxbundle:"apk",msixbundle:"apk",egg:"whl",mpl2:"mpl",sylk:"slk",itt:"ttml",m3u8:"m3u",im1:"sun",im8:"sun",im24:"sun"}, ALIASK178=Object.keys(ALIAS178);
+var DCX179=["dcx"], MSP179=["msp"];
+IMAGE_IN.push.apply(IMAGE_IN, MSP179);
+var ATARI180=["pi2","pc1","pc2","pc3","neo"], SCREEN182=["tny","tn1","tn2","tn3","spu","scr"];
+var C64181=["koa","kla","koala","gg","dd","jj","art","aas","ocp"];
+var DISK183=["d64","d71","d81","adf","adz"], FAT184=["ima","st","msa"];
+var ZXSNAP185=["sna","z80"], TAPE185=["t64"];
+var ATARI186=["atr","xfd"];
+var APPLE187=["do","dsk","2mg"];
+DISK183.push.apply(DISK183, FAT184.concat(TAPE185, ATARI186, APPLE187));
+var MACPKG190=["dmg","pkg","xar"], LINUXPKG191=["snap","appimage"];
+MACPKG190.push.apply(MACPKG190, LINUXPKG191);
+var DISC192=["cso","zso","ecm"], RAWCD193=["bin","mdf","nrg"];
+DISC192.push.apply(DISC192, RAWCD193);
+var GCN194=["gcz","ciso"]; DISC192.push.apply(DISC192, GCN194);
+var DUMP196=["imd","td0","cqm","dc42","image"];
+var PAK197=["rpa","rgssad","rgss2a","rgss3a","pck","asar","pbo","grp","hog","pod","gob","lab","big","viv","lbr"];
+var XNB198=["xnb"];
+var PAK199=["bsa","vpp","rff"]; PAK197.push.apply(PAK197, PAK199);
+var GTEX200=["tim","tm2","gim","pvr","ktx","pkm","spr","mip"];
+var TRK195=["mtm","med","mt2","ams","dsym","dtm","symmod","umx","gt2","gtk","xmf","cba","667","c67","fmt","mus","rtm","stp","puma","mms","sfx","sfx2","ice"]; TRACKER_AUDIO30.push.apply(TRACKER_AUDIO30, TRK195);
 var FEED60 = { rss:["csv","json"], atom:["csv","json"], ldif:["csv","json"], pub:["json"], jks:["pem","json"], mbtiles:["zip"], vdf:["json"], gem:["zip"], opf:["csv","json"], ncx:["md","json"] };
 var DEV59 = { p7b:["pem","json"], csr:["json"], crl:["csv","json"], mobileprovision:["json","plist"], provisionprofile:["json","plist"], mobileconfig:["json","plist"], cbor:["json"], ubj:["json"], edn:["json"], lnk:["json"], warc:["zip","csv"], reg:["json"], inf:["json"], desktop:["json"], rdp:["json"], arb:["csv","json"], tmx:["csv","json"] };
 var SCRATCH58 = ["sb3","sb2","sprite3"];
@@ -2605,6 +2715,17 @@ function targetsFor(ext){
   if (PCAP65.includes(ext)) return ["csv","json"];
   if (PICKLE104.includes(ext)) return ["json","csv"];
   if (PFM105.includes(ext)) return ["png"];
+  if (DUMP196.includes(ext)) return ["img"];
+  if (PAK197.includes(ext)) return ["zip"];
+  if (XNB198.includes(ext)) return ["png","wav"];
+  if (GTEX200.includes(ext)) return ["png"];
+  if (GNUM178.includes(ext)) return ["csv","tsv","json","xlsx"];
+  if (DISC192.includes(ext)) return [ext === "ecm" ? "bin" : "iso"];
+  if (MACPKG190.includes(ext)) return ["zip"];
+  if (DISK183.includes(ext)) return ["zip","csv"];
+  if (C64181.includes(ext)) return ["png"];
+  if (DCX179.includes(ext)) return ["png","zip"];
+  if (Object.prototype.hasOwnProperty.call(ALIAS178, ext)) return targetsFor(ALIAS178[ext]);
   if (OSR174.includes(ext)) return ["csv","json"];
   if (SM173.includes(ext)) return ["csv","json"];
   if (XRNS172.includes(ext)) return ["mid","mp3","wav","csv"];
@@ -2880,14 +3001,30 @@ function loadDrawable(blob, ext){
   if (["ppm","pgm","pbm","pnm"].indexOf(ext) >= 0) return blob.arrayBuffer().then(decodePnm);
   if (["tga","icb","vda","vst","targa"].indexOf(ext) >= 0) return blob.arrayBuffer().then(decodeTga);
   if (ext === "pcx") return blob.arrayBuffer().then(decodePcx);
+  if (ext === "msp") return blob.arrayBuffer().then(decodeMsp);
   if (ext === "tif" || ext === "tiff") return tiffToCanvas(blob);
-  if ((ext === "heic" || ext === "heif") && window.heic2any) {
-    return heic2any({ blob: blob, toType: "image/png" }).then(function(out){
-      var b = Array.isArray(out) ? out[0] : out;
-      return blobToImage(b);
-    });
-  }
+  if (ext === "heic" || ext === "heif") return heifToCanvas(blob);
   return blobToImage(blob);
+}
+// libheif 1.19: handles 8-bit and 10-bit HEIF (heic2any 0.0.4 garbled 10-bit camera files)
+var heifLib = null;
+function heifToCanvas(blob){
+  if (!heifLib) heifLib = import("https://cdn.jsdelivr.net/npm/libheif-js@1.19.8/libheif-wasm/libheif-bundle.mjs")
+    .then(function(m){ return m.default(); })
+    .catch(function(){ heifLib = null; throw new Error("The HEIC decoder could not be loaded. Check your connection and try again."); });
+  return Promise.all([heifLib, blob.arrayBuffer()]).then(function(r){
+    var images = new r[0].HeifDecoder().decode(new Uint8Array(r[1]));
+    if (!images.length) throw new Error("This HEIC image could not be decoded.");
+    var im = images[0], w = im.get_width(), h = im.get_height();
+    var canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext("2d"), data = ctx.createImageData(w, h);
+    return new Promise(function(res, rej){
+      im.display(data, function(out){
+        if (!out) { rej(new Error("This HEIC image could not be decoded.")); return; }
+        ctx.putImageData(out, 0, 0); images.forEach(function(i){ i.free(); }); res(canvas);
+      });
+    });
+  });
 }
 function blobToImage(blob){
   return new Promise(function(res, rej){
@@ -4672,7 +4809,7 @@ async function convertFile(file, ext, target){
     return window.ConvertBitmapFont(file,ext);
   }
   if (CAPTIONS19.includes(ext) && ["srt","vtt","txt"].includes(target)) {
-    await loadLib("timed-captions-19","timed-captions.js?v=19a",function(){return !!window.ConvertTimedCaptions;});
+    await loadLib("timed-captions-19","timed-captions.js?v=19b",function(){return !!window.ConvertTimedCaptions;});
     return window.ConvertTimedCaptions(file,ext,target);
   }
   if (LAYERED18.includes(ext) && (target === "png" || target === "jpeg")) {
@@ -4684,7 +4821,7 @@ async function convertFile(file, ext, target){
   }
   if ((PPT48.includes(ext) || SHEET48.includes(ext)) && targetsFor(ext).includes(target)) {
     if (PPT48.includes(ext)) await loadLib("spreadsheet", SRC_XLSX, function(){ return !!window.XLSX; });
-    await loadLib("office-48","office-variants.js?v=14a",function(){return !!window.ConvertOfficeVariant;});
+    await loadLib("office-48","office-variants.js?v=228",function(){return !!window.ConvertOfficeVariant;});
     return window.ConvertOfficeVariant(file,ext,target);
   }
   if (RECORDS49.includes(ext) && targetsFor(ext).includes(target)) {
@@ -4907,11 +5044,11 @@ async function convertFile(file, ext, target){
       return window.ConvertMpl(file, target);
     }
     // .dfxp is the older name for TTML, .sami the long name for .smi
-    await loadLib("timed-captions-19","timed-captions.js?v=19a",function(){return !!window.ConvertTimedCaptions;});
+    await loadLib("timed-captions-19","timed-captions.js?v=19b",function(){return !!window.ConvertTimedCaptions;});
     return window.ConvertTimedCaptions(file, ext === "dfxp" ? "ttml" : "smi", target);
   }
   if (RETRO108.includes(ext) && target === "png") {
-    await loadLib("retro-108","retro.js?v=1",function(){return !!window.ConvertRetro;});
+    await loadLib("retro-108","retro.js?v=185",function(){return !!window.ConvertRetro;});
     return window.ConvertRetro(file, ext);
   }
   if (SUBS109.includes(ext) && targetsFor(ext).includes(target)) {
@@ -4997,7 +5134,7 @@ async function convertFile(file, ext, target){
   }
   if (ENC132.includes(ext) && target === "zip") {
     await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
-    await loadLib("encoded-132","encoded.js?v=1",function(){return !!window.ConvertEncoded;});
+    await loadLib("encoded-132","encoded.js?v=189",function(){return !!window.ConvertEncoded;});
     return window.ConvertEncoded(file, ext);
   }
   if (ORC133.includes(ext) && targetsFor(ext).includes(target)) {
@@ -5218,6 +5355,61 @@ async function convertFile(file, ext, target){
       var entries = await sevenZConvert(new File([bytes],"replay.lzma"), null, true);
       return entries[0].data;
     });
+  }
+  if (Object.prototype.hasOwnProperty.call(ALIAS178, ext) && targetsFor(ext).includes(target)) {
+    var real178 = ALIAS178[ext];
+    return convertFile(new File([file], file.name.replace(/[^.]*$/, real178)), real178, target);
+  }
+  if (DCX179.includes(ext) && targetsFor(ext).includes(target)) return convertDcx(file, target);
+  if (C64181.includes(ext) && target === "png") {
+    await loadLib("c64-181","c64.js?v=181",function(){return !!window.ConvertC64;});
+    return window.ConvertC64(file, ext);
+  }
+  if (DISK183.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("disks-183","disks.js?v=187",function(){return !!window.ConvertDisk;});
+    return window.ConvertDisk(file, ext, target);
+  }
+  if (MACPKG190.includes(ext) && target === "zip") {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    var packed = ext === "appimage" ? await appImagePayload(file) : file;
+    var mac = await sevenZConvert(packed, _progressCb, true);
+    if (!mac.length) throw new Error("Nothing could be read from this file.");
+    var macZip = new window.JSZip(), macUsed = new Set();
+    mac.forEach(function(e){
+      var clean = e.name.split("/").filter(function(p){ return p && p !== "." && p !== ".."; }).join("/").replace(/[\u0000-\u001f]/g, "_") || "file";
+      var n = clean, i = 2;
+      while (macUsed.has(n)) n = (i++) + "-" + clean;
+      macUsed.add(n); macZip.file(n, e.data);
+    });
+    return macZip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  }
+  if (DISC192.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext === "cso" || ext === "ciso") await loadLib("pako", SRC_PAKO, function(){ return !!window.pako; });
+    await loadLib("discimage-192","discimage.js?v=194",function(){return !!window.ConvertDiscImage;});
+    return window.ConvertDiscImage(file, ext, _progressCb);
+  }
+  if (GTEX200.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("gametex-200","gametex.js?v=200",function(){return !!window.ConvertGameTex;});
+    return window.ConvertGameTex(file, ext);
+  }
+  if (XNB198.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("xnb-codec-198","xnb-codec.js?v=198",function(){return !!window.XnbCodec;});
+    await loadLib("xnb-198","xnb.js?v=198",function(){return !!window.ConvertXnb;});
+    return window.ConvertXnb(file, target);
+  }
+  if (PAK197.includes(ext) && targetsFor(ext).includes(target)) {
+    await Promise.all([loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;}),loadLib("gamearc-197","gamearc.js?v=199",function(){return !!window.ConvertGameArc;})]);
+    return window.ConvertGameArc(file, ext, _progressCb);
+  }
+  if (DUMP196.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("diskdump-196","diskdump.js?v=196",function(){return !!window.ConvertDiskDump;});
+    return window.ConvertDiskDump(file, ext);
+  }
+  if (GNUM178.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "xlsx") await loadLib("spreadsheet",SRC_XLSX,function(){return !!window.XLSX;});
+    await loadLib("gnumeric-178","gnumeric.js?v=1",function(){return !!window.ConvertGnumeric;});
+    return window.ConvertGnumeric(file, target);
   }
   if (ABR106.includes(ext) && target === "zip") {
     await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});

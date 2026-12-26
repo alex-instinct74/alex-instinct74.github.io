@@ -18,7 +18,9 @@
     const d=new DOMParser().parseFromString(s,'application/xml'), root=d.documentElement;
     if(!is(root,'tt')||d.querySelector('parsererror'))throw Error('Not a supported TTML document.');
     const take=k=>root.getAttributeNS(P,k);
-    if(!['media',null].includes(take('timeBase'))||!['nonDrop',null].includes(take('dropMode')))throw Error('This converter supports TTML media time without drop-frame timecodes.');
+    // iTunes Timed Text uses non-drop SMPTE timecode: every HH:MM:SS:FF counts frames at the nominal rate.
+    const smpte=take('timeBase')==='smpte';
+    if(!['media','smpte',null].includes(take('timeBase'))||!['nonDrop',null].includes(take('dropMode')))throw Error('This converter supports TTML media time and non-drop SMPTE timecode.');
     function positive(v,max){const n=Number(v);if(!/^\d+$/.test(v)||n<1||n>max)throw Error('Invalid TTML timing parameters.');return n;}
     const base=positive(take('frameRate')||'30',1000), m=(take('frameRateMultiplier')||'1 1').trim().split(/\s+/);
     if(m.length!==2)throw Error('Invalid TTML frame rate multiplier.');
@@ -27,7 +29,7 @@
       const raw=expr.trim();let n, q;
       // Some IMSC exports spell a carry as 00:00:60.xxx; normalize that second.
       if((q=/^(\d{2,5}):([0-5]\d):([0-5]\d|60)(?:\.(\d{1,9}))?$/.exec(raw)))n=(+q[1]*3600 + +q[2]*60 + +q[3] + (q[4]?Number('0.'+q[4]):0))*1000;
-      else if((q=/^(\d{2,5}):([0-5]\d):([0-5]\d):(\d{2,3})(?:\.(\d{1,3}))?$/.exec(raw))&&+q[4]<base&&Number(q[5]||0)<sub)n=(+q[1]*3600 + +q[2]*60 + +q[3] + (+q[4]+Number(q[5]||0)/sub)/fps)*1000;
+      else if((q=/^(\d{2,5}):([0-5]\d):([0-5]\d):(\d{2,3})(?:\.(\d{1,3}))?$/.exec(raw))&&+q[4]<base&&Number(q[5]||0)<sub)n=smpte?((+q[1]*3600 + +q[2]*60 + +q[3])*base + +q[4]+Number(q[5]||0)/sub)/fps*1000:(+q[1]*3600 + +q[2]*60 + +q[3] + (+q[4]+Number(q[5]||0)/sub)/fps)*1000;
       else if((q=/^(\d+(?:\.\d+)?)(ms|h|m|s|f|t)$/.exec(raw))){
         const factor={h:3600000,m:60000,s:1000,ms:1,f:1000/fps,t:tick?1000/positive(tick,100000000):NaN}[q[2]];n=Number(q[1])*factor;
       }
