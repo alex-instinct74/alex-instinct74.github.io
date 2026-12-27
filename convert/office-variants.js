@@ -25,13 +25,76 @@
     }
     return out.subarray(0,n);
   }
+  // Quattro Pro 9 and later (.qpw): a record stream with a shared string table and
+  // cells stored as runs down each column
+  function readQpw(u8,X){
+    let d=u8;
+    if(u8[0]===0xd0&&u8[1]===0xcf){const box=X.CFB.read(u8,{type:'array'}),entry=X.CFB.find(box,'NativeContent_MAIN')||X.CFB.find(box,'PerfectOffice_MAIN');
+      if(!entry)throw Error('This file has no Quattro Pro notebook inside.');d=new Uint8Array(entry.content);}
+    if(!(d[4]===0x51&&d[5]===0x50&&d[6]===0x57))throw Error('This is not a Quattro Pro .qpw notebook.');
+    const text=new TextDecoder('windows-1252'),DATES={5:'dd-mmm-yy',6:'dd-mmm',7:'mmm-yy',8:'mm/dd/yy',10:'hh:mm:ss AM/PM',11:'hh:mm AM/PM',14:'dd-mmm-yyyy',15:'mmm-yyyy',
+      0x22:'0.00',0x32:'0.00;[Red]0.00',0x42:'0.00;(0.00)',0x52:'0.00;[Red](0.00)',0xa2:'"$"#,##0.00;("$"#,##0.00)',0x120:'0%',0x130:'0E+00',0x140:'# ?/?'};
+    const strings=[],formats=[],names=[],sheets={};let cells=null,sheetName='',col=0,lastRow=0,lastCol=0,count=0,at=0;
+    function put(c,r,cell){if(!cells||c>16383||r>1048575)return;if(++count>2000000)throw Error('This notebook is too large to convert here.');
+      cells[X.utils.encode_cell({c,r})]=cell;lastRow=Math.max(lastRow,r);lastCol=Math.max(lastCol,c);}
+    while(at+4<=d.length){
+      const type=d[at]|(d[at+1]<<8),len=d[at+2]|(d[at+3]<<8),p=d.subarray(at+4,at+4+len),v=new DataView(p.buffer,p.byteOffset,p.byteLength);at+=4+len;
+      if(type===2)break;
+      if(type===0x0a&&len>4){const n=v.getUint32(0,true),step=n?Math.floor((len-4)/n):0;for(let k=0;k<n&&step>=4;k++)formats.push(DATES[v.getUint16(4+k*step+2,true)]);}
+      else if(type===0x407&&len>=12){const total=v.getUint32(0,true);let j=12;
+        while(j+3<=len&&strings.length<total){const n=v.getUint16(j,true),flags=p[j+2];strings.push(text.decode(p.subarray(j+3,j+3+n)));j+=3+n;
+          if(j<len&&p[j]===0)j++;if(flags&2&&j+2<=len)j+=Math.max(2,v.getUint16(j,true));}}
+      else if(type===0x601&&len>=14){cells={};lastRow=lastCol=0;sheetName='';
+        if(len>21){const n=v.getUint16(18,true);sheetName=text.decode(p.subarray(21,21+n));}
+        if(!sheetName)sheetName=X.utils.encode_col(v.getUint16(0,true));}
+      else if(type===0x602&&cells){
+        let name=sheetName.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31)||'Sheet';
+        for(let k=2;names.some(x=>x.toLowerCase()===name.toLowerCase());k++)name=name.slice(0,27)+' '+k;
+        cells['!ref']=X.utils.encode_range({s:{c:0,r:0},e:{c:lastCol,r:lastRow}});names.push(name);sheets[name]=cells;cells=null;}
+      else if(type===0xa01&&len>=2)col=v.getUint16(0,true);
+      else if(type===0xc01&&len>=8){
+        let row=v.getUint32(0,true),j=8;
+        const value=kind=>{let x;
+          if(kind<2)return null;
+          if(kind===2){x=v.getUint16(j,true);j+=2;}
+          else if(kind===3){x=v.getInt16(j,true);j+=2;}
+          else if(kind===4){const raw=v.getInt32(j,true);j+=4;if(raw&2)x=raw>>2;else{const f=new DataView(new ArrayBuffer(8));f.setInt32(4,raw&~3,true);x=f.getFloat64(0,true);}if(raw&1)x/=100;}
+          else if(kind===5){x=v.getFloat64(j,true);j+=8;}
+          else if(kind===7){x=v.getUint32(j,true);j+=4;}
+          else if(kind===8){x=v.getFloat64(j,true);j+=14;}
+          else throw Error('This notebook uses a cell type that is not supported yet.');
+          return x;};
+        const emit=(kind,x,z)=>{
+          if(kind===7){const s=strings[x-1];if(s!==undefined)put(col,row,{t:'s',v:s});}
+          else if(kind>=2){const cell=Number.isFinite(x)?{t:'n',v:x}:{t:'e',v:0x0f};if(z&&cell.t==='n')cell.z=z;put(col,row,cell);}
+          row++;};
+        while(j<len){
+          const flags=p[j++],kind=flags&0x1f;let z,run=1;
+          if(flags&0x80){z=formats[v.getUint16(j,true)-1];j+=2;}
+          if(flags&0x40){run=v.getUint16(j,true);j+=2;}
+          if(flags&0x20){
+            // a counted series: first value, then the step between neighbours
+            if(kind!==2&&kind!==3&&kind!==7)throw Error('This notebook uses a number series that is not supported yet.');
+            const first=value(kind),step=kind===2?v.getUint16(j,true):kind===3?v.getInt16(j,true):v.getInt32(j,true);j+=kind===7?4:2;
+            for(let k=0;k<run;k++)emit(kind,first+step*k,z);
+          }else if(kind<2)row+=run;
+          else for(let k=0;k<run;k++)emit(kind,value(kind),z);
+        }
+      }
+      else if(type===0xc02&&len>=9){const n=v.getUint16(6,true);put(v.getUint16(0,true),v.getUint32(2,true),{t:'s',v:text.decode(p.subarray(9,9+n))});}
+    }
+    return {SheetNames:names,Sheets:sheets};
+  }
   async function sheet(u8,ext,target){
     const X=await sheetjs();let wb;
     if(ext==='dif'&&new TextDecoder().decode(u8.subarray(0,5))!=='TABLE')throw Error('This .dif file is not a spreadsheet Data Interchange Format file.');
+    if(ext==='qpw'){try{wb=readQpw(u8,X);}catch(e){throw e instanceof RangeError?Error('This notebook is cut off or damaged.'):e;}}
+    else{
     const ole=u8[0]===0xd0&&u8[1]===0xcf,zip=u8[0]===0x50&&u8[1]===0x4b,bof=u8[0]===0,biff=u8[0]===9;
     const fits=ext==='xlsb'?zip:ext==='xlt'?ole||biff:ext==='dif'?true:ext==='slk'?u8[0]===73&&u8[1]===68&&u8[2]===59:bof||ole;
     if(!fits)throw Error('This file does not look like a .'+ext+' spreadsheet.');
     try{wb=X.read(unpackLotus(u8),{type:'array',cellDates:true});}catch(e){throw Error(/password|encrypt/i.test(e.message)?'This spreadsheet is password protected.':'This spreadsheet could not be read.');}
+    }
     if(!wb.SheetNames.length)throw Error('That workbook has no sheets.');
     const ws=wb.Sheets[wb.SheetNames[0]];
     if(target==='csv')return new Blob([X.utils.sheet_to_csv(ws)],{type:'text/csv'});

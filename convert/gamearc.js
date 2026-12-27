@@ -279,7 +279,13 @@
     let out;try{out=new Uint8Array(await new Response(new Blob([b.subarray(4)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());}catch(x){bad();}
     if(out.length!==size)bad();return out;
   }
-  const KIND={bsa,vpp,rff,grp,hog,pod,gob,lab,big,viv:big,lbr,pbo,asar,pck,rgssad:rgss,rgss2a:rgss,rgss3a:rgss,rpa};
+  async function sin(f){
+    const h=await read(f,0,12);if(tag(h.subarray(0,4))!=='SPAK')bad('This is not a SiN .sin archive.');
+    const len=u32(h,8),n=count(len/128|0),t=await read(f,u32(h,4),n*128),out=[];
+    for(let i=0;i<n;i++)out.push({name:cstr(t,i*128,120),at:u32(t,i*128+120),size:u32(t,i*128+124)});
+    return out;
+  }
+  const KIND={sin,bsa,vpp,rff,grp,hog,pod,gob,lab,big,viv:big,lbr,pbo,asar,pck,rgssad:rgss,rgss2a:rgss,rgss3a:rgss,rpa};
   window.ConvertGameArc=async(file,ext,progress)=>{
     const list=await KIND[ext](file);
     if(!list.length)bad('No files were found in this archive.');
