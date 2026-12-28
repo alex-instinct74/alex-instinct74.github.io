@@ -51,15 +51,31 @@ function geometry(result){
   for(const [p,idx] of validate)for(const i of idx){const j=i*3;pos[n++]=p[j];pos[n++]=p[j+1];pos[n++]=p[j+2];}
   return pos;
 }
+// Several BREP shapes (a FreeCAD project), each with its parents' placement as a 3x4 matrix.
+function many(occt,shapes,options){
+  const parts=[];let total=0;
+  for(const {buffer,matrix} of shapes){
+    const bytes=new Uint8Array(buffer),read=inspect(bytes,'brep');
+    let pos;
+    try{pos=geometry(occt[read](bytes,options));}catch(e){if(/No tessellated surfaces|Could not find supported/.test(e.message))continue;throw e;}
+    if(matrix)for(let i=0;i<pos.length;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];for(let r=0;r<3;r++)pos[i+r]=matrix[r*4]*x+matrix[r*4+1]*y+matrix[r*4+2]*z+matrix[r*4+3];}
+    if((total+=pos.length)>TRIS*18)fail('This project is limited to 500,000 triangles.');
+    parts.push(pos);
+  }
+  if(!total)fail('No solid or surface shapes found; sketches and drawings alone cannot be exported.');
+  const all=new Float32Array(total);let n=0;
+  for(const p of parts){all.set(p,n);n+=p.length;}
+  return all;
+}
 self.onmessage=async ({data})=>{
   try{
-    const bytes=new Uint8Array(data.buffer),read=inspect(bytes,data.ext);
+    const bytes=data.shapes?null:new Uint8Array(data.buffer),read=data.shapes?null:inspect(bytes,data.ext);
     const [js,wasm]=await Promise.all(ASSETS.map(verified));
     const script=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
     try{importScripts(script);}finally{URL.revokeObjectURL(script);}
     if(typeof occtimportjs!=='function')fail('The CAD decoder did not initialize.');
     const occt=await occtimportjs({wasmBinary:wasm,print(){},printErr(){}});
-    const result=occt[read](bytes,{linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:0.001,angularDeflection:0.35});
-    const pos=geometry(result);self.postMessage({buffer:pos.buffer},[pos.buffer]);
+    const options={linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:0.001,angularDeflection:0.35};
+    const pos=data.shapes?many(occt,data.shapes,options):geometry(occt[read](bytes,options));self.postMessage({buffer:pos.buffer},[pos.buffer]);
   }catch(e){self.postMessage({error:e instanceof Error?e.message.slice(0,180):'Could not open this CAD file.'});}
 };

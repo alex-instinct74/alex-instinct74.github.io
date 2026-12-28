@@ -1,4 +1,4 @@
-// Mind maps (.mm .xmind .mmap) and citation exports (.nbib .enw), read on this device
+// Mind maps and citation exports (.nbib .enw .ciw), read on this device
 (function(){
   const LIMIT=50*1024*1024;
   const bad=m=>{throw Error(m||'This file is damaged or not in the expected format.');};
@@ -40,6 +40,47 @@
       const link=t.getAttribute('xlink:href');
       return node(title?.textContent||(kid(t,'img')?'[Image]':''),note?note.textContent.trim():'',link,kids(kid(t,'children'),'topics').flatMap(g=>kids(g,'topic').map(c=>walk(c,d+1))));};
     return kids(xml(content),'sheet').filter(s=>kid(s,'topic')).map(s=>{const n=walk(kid(s,'topic'),0);n.sheet=kid(s,'title')?.textContent||'';return n;});
+  }
+  async function simplemind(file){
+    const z=await zip(file),s=await entry(z,'document/mindmap.xml');if(s===null)bad('This is not a SimpleMind mind map.');
+    const root=xml(s);if(root.localName!=='simplemind-mindmaps')bad('This is not a SimpleMind mind map.');
+    // \N is a line break. In rtf1 text, backslash-marker pairs switch bold, italic, underline, strikethrough, sub/superscript
+    const plain=(v,el)=>{v=(v||'').replace(/\\N/g,'\n');return el&&el.getAttribute('textfmt')==='rtf1'?v.replace(/\\{1,2}[*\/_~^`]/g,''):v;};
+    const maps=kids(root,'mindmap').flatMap(m=>{
+      const topics=kids(kid(m,'topics'),'topic'),byParent=new Map();
+      if(topics.length>20000)bad('This mind map has too many topics to convert here.');
+      for(const t of topics){const p=t.getAttribute('parent')||'-1';if(!byParent.has(p))byParent.set(p,[]);byParent.get(p).push(t);}
+      const walk=(t,d)=>{deep(d);const note=kid(t,'note'),link=kid(t,'link');
+        const url=link?link.getAttribute('urllink')||'':'';
+        return node(plain(t.getAttribute('text'),t)||(kid(t,'embedded-image')||kid(t,'images')?'[Image]':''),note?plain(note.textContent,note).trim():'',url,(byParent.get(t.getAttribute('id'))||[]).map(c=>walk(c,d+1)));};
+      return (byParent.get('-1')||[]).map(t=>walk(t,0));
+    });
+    if(!maps.length)bad('This mind map has no topics.');
+    return maps;
+  }
+  async function jsonFile(file){try{return JSON.parse((await file.text()).replace(/^\uFEFF/,''));}catch{bad();}}
+  async function mindmup(file){
+    const j=await jsonFile(file),root=j&&j.id==='root'?j:{ideas:{1:j}};
+    // sibling keys are fractional ranks; negative ones sit on the left of the map
+    const list=ideas=>Object.entries(ideas||{}).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+    const walk=(t,d)=>{deep(d);if(!t||typeof t!=='object')bad();return node(String(t.title??''),t.attr?.note?.text?.trim(),'',list(t.ideas).map(c=>walk(c,d+1)));};
+    if(j?.id!=='root'&&typeof j?.title!=='string')bad('This is not a MindMup map.');
+    const maps=list(root.ideas).map(t=>walk(t,0));
+    if(!maps.length)bad('This mind map has no topics.');
+    return maps;
+  }
+  async function kityminder(file){
+    const j=await jsonFile(file);if(!j?.root?.data)bad('This is not a KityMinder mind map.');
+    const walk=(t,d)=>{deep(d);const x=t.data||{};return node(String(x.text??(x.image?'[Image]':'')),x.note?String(x.note).trim():'',x.hyperlink||'',(t.children||[]).map(c=>walk(c,d+1)));};
+    return [walk(j.root,0)];
+  }
+  async function ithoughts(file){
+    const z=await zip(file),s=await entry(z,'mapdata.xml');if(s===null)bad('This is not an iThoughts mind map.');
+    const root=xml(s);if(root.localName!=='iThoughts')bad('This is not an iThoughts mind map.');
+    const walk=(t,d)=>{deep(d);return node(t.getAttribute('text')||(t.getAttribute('att-id')?'[Image]':''),(t.getAttribute('note')||'').trim(),t.getAttribute('link')||'',kids(t,'topic').map(c=>walk(c,d+1)));};
+    const maps=kids(kid(root,'topics'),'topic').map(t=>walk(t,0));
+    if(!maps.length)bad('This mind map has no topics.');
+    return maps;
   }
   async function mindmanager(file){
     const z=await zip(file),s=await entry(z,'Document.xml');if(s===null)bad('This is not a readable MindManager file (no Document.xml inside; encrypted maps cannot be opened).');
@@ -103,6 +144,26 @@
         volume:one('V'),issue:one('N'),pages:one('P'),publisher:one('I'),place:one('C'),doi:one('R')?.replace(/^(doi:\s*|https?:\/\/(dx\.)?doi\.org\/)/i,''),url:one('U'),issn:one('@'),abstract:one('X'),keywords:f.K,language:one('G'),notes:f.Z?.join('; ')})};
     });
   }
+  function ciw(text){
+    let records;
+    const lines=text.replace(/^\uFEFF/,'').split(/\r\n|\r|\n/);
+    if(lines[0].startsWith('PT\t')){
+      // the tab-delimited export: one record per line, repeated values separated by semicolons
+      const tags=lines[0].split('\t');
+      records=lines.slice(1).filter(l=>l.trim()).map(l=>l.split('\t').flatMap((v,i)=>!v.trim()?[]:/^(AU|AF|BA|BF|BE|ED|CA)$/.test(tags[i])?v.split(/;\s*/).map(x=>[tags[i],x.trim()]):[[tags[i],v.trim()]]));
+    }else records=tagged(text,/^([A-Z][A-Z0-9])(?= |$) ?(.*)$/,'PT');
+    records=records.filter(r=>r.some(x=>x[0]==='PT'));
+    if(!records.length||!records.some(r=>r.some(x=>x[0]==='TI')))bad('This is not a Web of Science (.ciw) export.');
+    return records.map(rec=>{
+      // author and reference tags hold one entry per line; everything else is wrapped prose
+      const f=collect(rec.filter(x=>x[0]!=='ER'&&x[0]!=='EF'),(tag,v,more)=>/^(AU|AF|BA|BF|BE|ED|C1|CR|CA)$/.test(tag)?[v,...more].filter(Boolean):[[v,...more].join(' ').trim()]),one=t=>f[t]?.[0];
+      const dt=(one('DT')||'').toLowerCase(),pt=one('PT');
+      const type=dt.includes('proceedings')?'conference':dt.includes('book chapter')?'chapter':pt==='B'?'book':'article';
+      return {fields:f,record:clean({type,title:one('TI'),authors:f.AF||f.AU||f.BF||f.BA||f.CA,editors:f.BE||f.ED,journal:type==='article'?one('SO'):undefined,booktitle:type==='article'?undefined:one('SO')===one('TI')?undefined:one('SO'),
+        year:one('PY'),date:[one('PD'),one('PY')].filter(Boolean).join(' '),volume:one('VL'),issue:one('IS'),pages:one('BP')?[one('BP'),one('EP')].filter(Boolean).join('-'):one('AR'),publisher:one('PU'),place:one('PI'),doi:one('DI'),pmid:one('PM'),
+        issn:one('SN'),abstract:one('AB'),keywords:(one('DE')||one('ID'))?.split(/;\s*/).filter(Boolean),language:one('LA')})};
+    });
+  }
   const pages=p=>{const m=p.match(/^\s*([A-Za-z]?\d+)\s*[-–]+\s*([A-Za-z]?\d+)\s*\.?$/);if(!m)return [p.replace(/\.$/,'')];let [,a,b]=m;if(b.length<a.length&&/^\d+$/.test(a+b))b=a.slice(0,a.length-b.length)+b;return [a,b];};
   function ris(records){
     const type={article:'JOUR',book:'BOOK',chapter:'CHAP',conference:'CPAPER',thesis:'THES',report:'RPRT',misc:'GEN'};
@@ -127,14 +188,14 @@
   }
   window.ConvertOutline=async function(file,ext,target){
     if(file.size>LIMIT)throw Error('These files are limited to 50 MB.');
-    if(ext==='nbib'||ext==='enw'){
-      const parsed=(ext==='nbib'?nbib:enw)(await file.text()),records=parsed.map(x=>x.record);
+    if(ext==='nbib'||ext==='enw'||ext==='ciw'){
+      const parsed=({nbib,enw,ciw})[ext](await file.text()),records=parsed.map(x=>x.record);
       if(target==='json')return out(JSON.stringify(parsed.map(x=>({...x.record,fields:x.fields})),null,2)+'\n','application/json');
       if(target==='ris')return out(ris(records),'application/x-research-info-systems');
       if(target==='bib')return out(bibtex(records),'application/x-bibtex');
       return out(csv(records),'text/csv');
     }
-    const maps=await ({mm:freemind,xmind,mmap:mindmanager})[ext](file);
+    const maps=await ({mm:freemind,xmind,mmap:mindmanager,smmx:simplemind,mup:mindmup,km:kityminder,itmz:ithoughts})[ext](file);
     if(!maps.length)bad('No topics found in this mind map.');
     if(target==='json')return out(JSON.stringify(maps,null,2)+'\n','application/json');
     if(target==='opml')return out(opml(maps,maps[0].text),'text/x-opml');

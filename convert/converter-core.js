@@ -2534,7 +2534,7 @@ function metafilePng13(file,ext){
   });
 }
 
-var LEGACY_OFFICE15 = {__proto__:null,odg:["txt"],doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
+var LEGACY_OFFICE15 = {__proto__:null,odg:["txt"],doc:["txt"],vdx:["txt"],vsdx:["txt"],abw:["txt"],zabw:["txt"],sxw:["txt"],stw:["txt"],sxc:["csv","tsv","json"],sxi:["txt"],sxd:["txt"],fodt:["txt"],fods:["csv","tsv","json"],fodp:["txt"],fodg:["txt"]};
 var PLAYLIST25 = ["m3u","pls","xspf","asx","wpl"];
 var TIMELINE24 = ["fcpxml","edl","otio","cue"];
 var ICON_PACK23 = ["icns","ani"];
@@ -2579,14 +2579,14 @@ var DESIGN_IMAGE35 = ["xcf","pam","dib","wbmp","sgi","ras","xpm","xwd","xbm","ff
 var BANK17 = ["ofx","qif","qfx","qbo","sta","mt940","940","942","mt942"];
 var OUTLOOK46 = ["msg","oft","tnef","dat"];
 var IWORK47 = ["numbers","pages","key"];
-var RECORDS49 = ["po","mo","xlf","xliff","resx","strings","ged","gedcom","emlx","vcs","pkpass"];
+var RECORDS49 = ["po","mo","xlf","xliff","resx","strings","ged","gedcom","emlx","vcs","pkpass","xcstrings","stringsdict","resw","sdlxliff","sdlppx","sdlrpx","wsxz","txml","ttx","isl","catkeys"];
 var SCIENCE50 = ["npy","npz","cer","crt","der","pem"];
 var DICOM51 = ["dcm","dicom"];
 var GEO52 = ["gpkg","kmz","crx"];
 var STATS53 = ["sav","zsav","dta"];
 var DATA54 = ["mat","xpt","avro"];
-var MINDMAP56 = ["mm","xmind","mmap"];
-var CITE56 = ["nbib","enw"];
+var MINDMAP56 = ["mm","xmind","mmap","smmx","mup","km","itmz"];
+var CITE56 = ["nbib","enw","ciw"];
 var SPRITE57 = ["aseprite"];
 var HWP61 = ["hwp"];
 var ABLETON62 = ["als"];
@@ -2772,6 +2772,37 @@ var VOT253=["vot","votable"], ECSV253=["ecsv"];
 var TLE254=["tle","3le","2le"];
 var RNX255=["rnx","obs"], SP3255=["sp3"];
 var JDX256=["jdx","dx"], SPC256=["spc"];
+var QVD257=["qvd"];
+var ULG258=["ulg"];
+var FCS259=["fcstd"];
+var MMD260=["mmdb"];
+var MLX261=["mlx"];
+var PMT262=["pmtiles"];
+var SAZ263=["saz"];
+var OFD264=["ofd"];
+var GDB265=["gdb"];
+var USR266=["usr"];
+var GTM267=["gtm"];
+var CDL268=["cc","ccc","cdl"];
+var VRV269=["mei","krn"];
+var SBX270=["sbn","sbp"];
+var MML272=["mml","mathml","odf"];
+var SCR273=["fountain","fdx"];
+var RTT274=["rtttl","imy","ota","mxmf"];
+var TXP277=["textpack"];
+var IPS280=["ips"];
+var PUB283=["mif","icml","wcml","dita"];
+var XOJ285=["xopp","xoj"];
+var LYX287=["lyx"];
+var SCR289=["trelby","fadein","celtx"];
+var NML290=["nml"];
+var FZZ291=["fzz"];
+var SOR293=["sor"];
+var EPW294=["epw"];
+var TRX295=["trx"];
+var CUP296=["cup"];
+var CPU297=["cpuprofile"];
+var ABF298=["abf"];
 var TRK195=["mtm","med","mt2","ams","dsym","dtm","symmod","umx","gt2","gtk","xmf","cba","667","c67","fmt","mus","rtm","stp","puma","mms","sfx","sfx2","ice"]; TRACKER_AUDIO30.push.apply(TRACKER_AUDIO30, TRK195);
 var FEED60 = { rss:["csv","json"], atom:["csv","json"], ldif:["csv","json"], pub:["json"], jks:["pem","json"], mbtiles:["zip"], vdf:["json"], gem:["zip"], opf:["csv","json"], ncx:["md","json"] };
 var DEV59 = { p7b:["pem","json"], csr:["json"], crl:["csv","json"], mobileprovision:["json","plist"], provisionprofile:["json","plist"], mobileconfig:["json","plist"], cbor:["json"], ubj:["json"], edn:["json"], lnk:["json"], warc:["zip","csv"], reg:["json"], inf:["json"], desktop:["json"], rdp:["json"], arb:["csv","json"], tmx:["csv","json"] };
@@ -2782,7 +2813,7 @@ var MINECRAFT55 = ["nbt","schem","schematic","litematic","mcstructure"];
 var PPT48 = ["ppt","pps","pot"];
 var SHEET48 = ["xlsb","xlt","dif","slk","wk1","wk3","wk4","wks","wq1","123","wb1","wb2","qpw"];
 // same container as a format handled above, so read it the same way
-var SAME48 = { __proto__:null, docm:"docx", dotx:"docx", dotm:"docx", pptm:"pptx", ppsx:"pptx", ppsm:"pptx", potx:"pptx", potm:"pptx", xlsm:"xlsx", xltx:"xlsx", xltm:"xlsx", ott:"odt", ots:"ods", otp:"odp", xpi:"zip", whl:"zip", nupkg:"zip", vsix:"zip", ipa:"zip", aar:"zip", war:"zip", ear:"zip" };
+var SAME48 = { __proto__:null, docm:"docx", dotx:"docx", dotm:"docx", pptm:"pptx", ppsx:"pptx", ppsm:"pptx", potx:"pptx", potm:"pptx", xlsm:"xlsx", xltx:"xlsx", xltm:"xlsx", ott:"odt", odm:"odt", otm:"odt", oth:"odt", ots:"ods", otp:"odp", xpi:"zip", whl:"zip", nupkg:"zip", vsix:"zip", ipa:"zip", aar:"zip", war:"zip", ear:"zip" };
 var PUBLISH_TEXT29 = ["idml","sla","hwpx"];
 var WEB_FILES16 = ["webarchive","webloc","url"];
 function targetsFor(ext){
@@ -2839,6 +2870,40 @@ function targetsFor(ext){
   if (USD216.includes(ext)) return ["glb", "obj", "stl"];
   if (WPD225.includes(ext) || WKS226.includes(ext) || CWK230.includes(ext) || HLP232.includes(ext) || VSD233.includes(ext)) return ["txt", "docx"];
   if (MSI227.includes(ext)) return ["extract"];
+  if (QVD257.includes(ext)) return ["csv"];
+  if (ULG258.includes(ext)) return ["extract"];
+  if (GTM267.includes(ext)) return ["gpx"];
+  if (ABF298.includes(ext)) return ["csv","png"];
+  if (CUP296.includes(ext)) return ["gpx","kml","csv"];
+  if (CPU297.includes(ext)) return ["csv","txt"];
+  if (EPW294.includes(ext)) return ["csv","json"];
+  if (TRX295.includes(ext)) return ["html","csv","xml","json"];
+  if (SOR293.includes(ext)) return ["csv","json","png"];
+  if (FZZ291.includes(ext)) return ["csv","json"];
+  if (NML290.includes(ext)) return ["csv","json","extract"];
+  if (LYX287.includes(ext)) return ["md","txt"];
+  if (XOJ285.includes(ext)) return ["pdf","extract"];
+  if (ext === "dita") return ["md","txt"];
+  if (PUB283.includes(ext)) return ["txt"];
+  if (IPS280.includes(ext)) return ["txt"];
+  if (TXP277.includes(ext)) return ["md","extract"];
+  if (ext === "fdx") return ["fountain","txt"];
+  if (ext === "fountain") return ["fdx","txt"];
+  if (SCR289.includes(ext)) return ["fountain","fdx","txt"];
+  if (MML272.includes(ext)) return ["tex"];
+  if (SBX270.includes(ext)) return ["gpx"];
+  if (ext === "cc") return ["cube"];
+  if (VRV269.includes(ext)) return ["mid","mp3","wav","csv"];
+  if (RTT274.includes(ext)) return ["mid","mp3","wav","csv"];
+  if (CDL268.includes(ext)) return ["extract"];
+  if (USR266.includes(ext)) return ["gpx"];
+  if (GDB265.includes(ext)) return ["gpx"];
+  if (OFD264.includes(ext)) return ["extract"];
+  if (SAZ263.includes(ext)) return ["har","csv"];
+  if (PMT262.includes(ext)) return ["zip"];
+  if (MLX261.includes(ext)) return ["extract"];
+  if (MMD260.includes(ext)) return ["csv"];
+  if (FCS259.includes(ext)) return ["stl-binary","obj"];
   if (JDX256.includes(ext)) return ["extract"];
   if (SPC256.includes(ext)) return ["csv"];
   if (RNX255.includes(ext) || SP3255.includes(ext)) return ["csv"];
@@ -4872,12 +4937,27 @@ function voxelMesh36(file){
 }
 
 var cadQueue37=Promise.resolve();
+function fcstdMesh(shapes){
+  var job=cadQueue37.then(function(){
+    return new Promise(function(resolve,reject){
+      var worker=new Worker(new URL("cad-mesh-worker.js?v=2",location.href));
+      var timer=setTimeout(function(){finish(new Error("The CAD reader took too long to load or tessellate this project."));},90000);
+      function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve({pos:new Float32Array(value)});}
+      worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else finish(null,x.buffer);};
+      worker.onerror=function(e){e.preventDefault();finish(new Error("Could not start the on-device CAD reader."));};
+      try{worker.postMessage({shapes:shapes},shapes.map(function(s){return s.buffer;}));}catch(e){finish(e);}
+    });
+  });
+  cadQueue37=job.then(function(){},function(){});
+  return job;
+}
+
 function cadMesh37(file,ext){
   if(!file.size||file.size>8*1024*1024)return Promise.reject(new Error("CAD mesh input is limited to 8 MB."));
   var job=cadQueue37.then(async function(){
     var buffer=await file.arrayBuffer();
     return new Promise(function(resolve,reject){
-      var worker=new Worker(new URL("cad-mesh-worker.js?v=1",location.href));
+      var worker=new Worker(new URL("cad-mesh-worker.js?v=2",location.href));
       var timer=setTimeout(function(){finish(new Error("The CAD reader took too long to load or tessellate this file."));},45000);
       function finish(err,value){clearTimeout(timer);worker.terminate();if(err)reject(err);else resolve({pos:new Float32Array(value)});}
       worker.onmessage=function(e){var x=e.data;if(x.error)finish(new Error(x.error));else if(x.buffer instanceof ArrayBuffer)finish(null,x.buffer);else finish(new Error("The CAD reader returned no mesh."));};
@@ -4907,6 +4987,19 @@ async function convertFile(file, ext, target){
     var tabMidi=await window.ConvertGuitarPro(file,ext);
     if(target==="mid")return tabMidi;
     return convertFile(new File([tabMidi],"tab.mid"),"mid",target);
+  }
+  if(RTT274.includes(ext)){
+    await loadLib("rtttl-274","rtttl.js?v=4",function(){return !!window.ConvertRtttl;});
+    if(file.size>(ext==="mxmf"?8192:256)*1024) throw new Error("Ringtone files are limited to 256 KB (8 MB for MXMF).");
+    var rttMidi=ext==="mxmf"?window.ConvertMxmf(await file.arrayBuffer()):ext==="ota"?window.ConvertOta(await file.arrayBuffer()):(ext==="imy"?window.ConvertImelody:window.ConvertRtttl)(await file.text());
+    if(target==="mid")return rttMidi;
+    return convertFile(new File([rttMidi],"ringtone.mid"),"mid",target);
+  }
+  if(VRV269.includes(ext)){
+    await loadLib("verovio-269","verovio-score.js?v=1",function(){return !!window.ConvertVerovio;});
+    var vrvMidi=await window.ConvertVerovio(file,ext);
+    if(target==="mid")return vrvMidi;
+    return convertFile(new File([vrvMidi],"score.mid"),"mid",target);
   }
   if(SCORE_IN42.includes(ext)){
     await loadLib("musicxml-42","musicxml.js?v=1",function(){return !!window.ConvertMusicXML;});
@@ -4992,8 +5085,8 @@ async function convertFile(file, ext, target){
     return window.ConvertOfficeVariant(file,ext,target);
   }
   if (RECORDS49.includes(ext) && targetsFor(ext).includes(target)) {
-    if (ext === "pkpass") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
-    await loadLib("records-49","records.js?v=15a",function(){return !!window.ConvertRecords;});
+    if (["pkpass","sdlppx","sdlrpx","wsxz"].includes(ext)) await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("records-49","records.js?v=15f",function(){return !!window.ConvertRecords;});
     if (ext === "vcs" && target !== "ics") {
       var ics = await window.ConvertRecords(file,ext,"ics");
       return convertFile(new File([ics], file.name.replace(/[^.]*$/, "ics")), "ics", target);
@@ -5784,6 +5877,164 @@ async function convertFile(file, ext, target){
     var jc = window.ConvertJcamp(await file.text()), jcStem = file.name.replace(/\.[^.]+$/, "");
     return { multi: jc.map(function(o){ return { name: jcStem + "-" + o.name, blob: new Blob([o.text], { type: "text/csv" }) }; }), kind: "extract" };
   }
+  if (QVD257.includes(ext) && target === "csv") {
+    await loadLib("qvd-257","qvd.js?v=1",function(){return !!window.ConvertQvd;});
+    if (file.size > 64 * 1024 * 1024) throw new Error("QVD files are limited to 64 MB.");
+    return new Blob([window.ConvertQvd(await file.arrayBuffer()).text], { type: "text/csv" });
+  }
+  if (ULG258.includes(ext) && target === "extract") {
+    await loadLib("ulog-258","ulog.js?v=1",function(){return !!window.ConvertUlog;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("Flight logs are limited to 48 MB.");
+    return { multi: extractFiles(window.ConvertUlog(await file.arrayBuffer())), kind: "extract" };
+  }
+  if (FCS259.includes(ext) && (target === "obj" || target === "stl-binary")) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("fcstd-259","fcstd.js?v=1",function(){return !!window.ConvertFcstd;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("FreeCAD projects are limited to 48 MB.");
+    var fcMesh = await fcstdMesh(await window.ConvertFcstd(file, window.JSZip));
+    return new Blob([(target === "obj" ? Mesh.writeOBJ : Mesh.writeSTLbinary)(fcMesh)], {type: target === "obj" ? "text/plain" : "model/stl"});
+  }
+  if (MMD260.includes(ext) && target === "csv") {
+    await loadLib("mmdb-260","mmdb.js?v=1",function(){return !!window.ConvertMmdb;});
+    if (file.size > 96 * 1024 * 1024) throw new Error("Databases are limited to 96 MB.");
+    return new Blob([window.ConvertMmdb(await file.arrayBuffer()).text], { type: "text/csv" });
+  }
+  if (MLX261.includes(ext) && target === "extract") {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("mlx-261","mlx.js?v=1",function(){return !!window.ConvertMlx;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("Live scripts are limited to 48 MB.");
+    return { multi: extractFiles(await window.ConvertMlx(file, window.JSZip)), kind: "extract" };
+  }
+  if (PMT262.includes(ext) && target === "zip") {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("pmtiles-262","pmtiles.js?v=1",function(){return !!window.ConvertPmtiles;});
+    if (file.size > 96 * 1024 * 1024) throw new Error("Map archives are limited to 96 MB.");
+    var pmFiles = await window.ConvertPmtiles(await file.arrayBuffer(), 20000), pmZip = new window.JSZip();
+    pmFiles.forEach(function(f){ pmZip.file(f.name, f.data); });
+    return pmZip.generateAsync({ type: "blob" });
+  }
+  if (SAZ263.includes(ext) && (target === "har" || target === "csv")) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("saz-263","saz.js?v=1",function(){return !!window.ConvertSaz;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("Session archives are limited to 48 MB.");
+    return new Blob([await window.ConvertSaz(file, target, window.JSZip)], { type: target === "csv" ? "text/csv" : "application/json" });
+  }
+  if (OFD264.includes(ext) && target === "extract") {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("ofd-264","ofd.js?v=1",function(){return !!window.ConvertOfd;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("OFD documents are limited to 48 MB.");
+    return { multi: extractFiles(await window.ConvertOfd(file, window.JSZip)), kind: "extract" };
+  }
+  if (GDB265.includes(ext) && target === "gpx") {
+    await loadLib("gdb-265","gdb.js?v=1",function(){return !!window.ConvertGdb;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("GPS databases are limited to 48 MB.");
+    return new Blob([window.ConvertGdb(await file.arrayBuffer())], { type: "application/gpx+xml" });
+  }
+  if (USR266.includes(ext) && target === "gpx") {
+    await loadLib("usr-266","usr.js?v=1",function(){return !!window.ConvertUsr;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("GPS data files are limited to 48 MB.");
+    return new Blob([window.ConvertUsr(await file.arrayBuffer())], { type: "application/gpx+xml" });
+  }
+  if (GTM267.includes(ext) && target === "gpx") {
+    await loadLib("gtm-267","gtm.js?v=1",function(){return !!window.ConvertGtm;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("GPS data files are limited to 48 MB.");
+    return new Blob([window.ConvertGtm(await file.arrayBuffer())], { type: "application/gpx+xml" });
+  }
+  if (CDL268.includes(ext) && (target === "extract" || (ext === "cc" && target === "cube"))) {
+    await loadLib("cdl-268","cdl.js?v=1",function(){return !!window.ConvertCdl;});
+    if (file.size > 4 * 1024 * 1024) throw new Error("Color correction files are limited to 4 MB.");
+    var luts = window.ConvertCdl(await file.text());
+    if (target === "cube") {
+      if (luts.length !== 1) throw new Error("This .cc file holds several corrections. Rename it to .ccc to get one LUT for each.");
+      return new Blob([luts[0].data], { type: "text/plain" });
+    }
+    return { multi: extractFiles(luts), kind: "extract" };
+  }
+  if (SBX270.includes(ext) && target === "gpx") {
+    await loadLib("locosys-270","locosys.js?v=1",function(){return !!window.ConvertLocosys;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("GPS data files are limited to 48 MB.");
+    return new Blob([window.ConvertLocosys(await file.arrayBuffer(), ext)], { type: "application/gpx+xml" });
+  }
+  if (MML272.includes(ext) && target === "tex") {
+    await loadLib("mathml-272","mathml-tex.js?v=1",function(){return !!window.ConvertMathML;});
+    if (ext === "odf") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertMathML(file, ext);
+  }
+  if (SCR289.includes(ext) && targetsFor(ext).includes(target)) {
+    if (ext !== "trelby") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("screenplay-273","screenplay.js?v=3",function(){return !!window.ConvertScreenplayFile;});
+    return window.ConvertScreenplayFile(file,ext,target);
+  }
+  if (SCR273.includes(ext) && (target === "txt" || target === "fdx" || target === "fountain")) {
+    await loadLib("screenplay-273","screenplay.js?v=3",function(){return !!window.ConvertScreenplay;});
+    if (file.size > 8 * 1024 * 1024) throw new Error("Scripts are limited to 8 MB.");
+    return new Blob([window.ConvertScreenplay(await file.text(), ext, target)], { type: target === "fdx" ? "application/xml" : "text/plain" });
+  }
+  if (TXP277.includes(ext) && (target === "md" || target === "extract")) {
+    await loadLib("textpack-277","textpack.js?v=1",function(){return !!window.ConvertTextpack;});
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    if (file.size > 96 * 1024 * 1024) throw new Error("TextBundle archives are limited to 96 MB.");
+    var pack = await window.ConvertTextpack(await file.arrayBuffer(), target);
+    return target === "md" ? pack.markdown : { multi: extractFiles(pack.entries), kind: "extract" };
+  }
+  if (IPS280.includes(ext) && target === "txt") {
+    await loadLib("ips-280","ips.js?v=1",function(){return !!window.ConvertIps;});
+    if (file.size > 16 * 1024 * 1024) throw new Error("Crash reports are limited to 16 MB.");
+    return new Blob([window.ConvertIps(await file.text())], { type: "text/plain" });
+  }
+  if (PUB283.includes(ext) && (target === "txt" || (ext === "dita" && target === "md"))) {
+    await loadLib("publishdoc-283","publishdoc.js?v=2",function(){return !!window.ConvertMif;});
+    if (file.size > 48 * 1024 * 1024) throw new Error("These documents are limited to 48 MB.");
+    var pubBytes = new Uint8Array(await file.arrayBuffer());
+    var pubText = ext === "mif" ? window.ConvertMif(pubBytes) : ext === "dita" ? window.ConvertDita(pubBytes, target) : window.ConvertInCopy(pubBytes);
+    return new Blob([pubText], { type: target === "md" ? "text/markdown" : "text/plain" });
+  }
+  if (XOJ285.includes(ext) && (target === "pdf" || target === "extract")) {
+    await loadLib("xournal-285","xournal.js?v=1",function(){return !!window.ConvertXournal;});
+    await loadLib("PDF", SRC_PDFJS, function(){ return !!window.pdfjsLib; });
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = SRC_PDFJS_WORKER;
+    if (file.size > 96 * 1024 * 1024) throw new Error("Note files are limited to 96 MB.");
+    var notes = await window.ConvertXournal(await file.arrayBuffer(), target);
+    return target === "pdf" ? notes : { multi: extractFiles(notes), kind: "extract" };
+  }
+  if (LYX287.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("lyx-287","lyx.js?v=2",function(){return !!window.ConvertLyx;});
+    return window.ConvertLyx(file,ext,target);
+  }
+  if (NML290.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("nml-290","nml.js?v=1",function(){return !!window.ConvertNml;});
+    var traktor = await window.ConvertNml(file, target);
+    return target === "extract" ? { multi: extractFiles(traktor), kind: "extract" } : traktor;
+  }
+  if (FZZ291.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("fritzing-291","fritzing.js?v=2",function(){return !!window.ConvertFritzing;});
+    return window.ConvertFritzing(file, target);
+  }
+  if (SOR293.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("sor-293","sor.js?v=2",function(){return !!window.ConvertSor;});
+    return window.ConvertSor(file, target);
+  }
+  if (EPW294.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("epw-294","epw.js?v=2",function(){return !!window.ConvertEpw;});
+    return window.ConvertEpw(file, target);
+  }
+  if (TRX295.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("trx-295","trx.js?v=2",function(){return !!window.ConvertTrx;});
+    return window.ConvertTrx(file, target);
+  }
+  if (CUP296.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("cup-296","cup.js?v=1",function(){return !!window.ConvertCup;});
+    return window.ConvertCup(file, target);
+  }
+  if (CPU297.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("cpuprofile-297","cpuprofile.js?v=2",function(){return !!window.ConvertCpuprofile;});
+    return window.ConvertCpuprofile(file, target);
+  }
+  if (ABF298.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("abf-298","abf.js?v=2",function(){return !!window.ConvertAbf;});
+    return window.ConvertAbf(file, target);
+  }
   if (MSI227.includes(ext) && target === "extract") {
     await loadLib("XLSX", SRC_XLSX, function(){ return !!window.XLSX; });
     await loadLib("msi-227","msi.js?v=1",function(){return !!window.ConvertMsi;});
@@ -5903,8 +6154,8 @@ async function convertFile(file, ext, target){
     return window.ConvertAseprite(file,ext,target);
   }
   if ((MINDMAP56.includes(ext) || CITE56.includes(ext)) && targetsFor(ext).includes(target)) {
-    if (ext === "xmind" || ext === "mmap") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
-    await loadLib("outlines-56","outlines.js?v=1",function(){return !!window.ConvertOutline;});
+    if (ext === "xmind" || ext === "mmap" || ext === "smmx" || ext === "itmz") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("outlines-56","outlines.js?v=6",function(){return !!window.ConvertOutline;});
     return window.ConvertOutline(file,ext,target);
   }
   if (IWORK47.includes(ext) && targetsFor(ext).includes(target)) {
@@ -5931,7 +6182,7 @@ async function convertFile(file, ext, target){
     return pdfToImages(file,target,_progressCb,true);
   }
   if (LEGACY_OFFICE15[ext] && LEGACY_OFFICE15[ext].includes(target)) {
-    await loadLib("legacy-office-15","legacy-office.js?v=15g",function(){return !!window.LegacyOffice15;});
+    await loadLib("legacy-office-15","legacy-office.js?v=15h",function(){return !!window.LegacyOffice15;});
     if (ext[0] === "s" || ext === "vsdx" || ext === "odg") await loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;});
     return window.LegacyOffice15(file,ext,target);
   }

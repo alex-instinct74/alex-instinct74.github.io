@@ -124,6 +124,134 @@
     if(!people.size)throw Error('No people found in this family tree.');
     return {people:[...people.values()].map(p=>({...p,spouses:p.spouses.join('; ')})),families};
   }
+  // Xcode String Catalogs: one row per key, language and plural or device variant
+  function xcstrings(u8){
+    let cat;try{cat=JSON.parse(decode(u8).replace(/^\uFEFF/,''));}catch{throw Error('This .xcstrings file is not readable JSON.');}
+    if(!cat||typeof cat.strings!=='object'||!cat.strings)throw Error('This is not an Xcode String Catalog.');
+    const rows=[];
+    for(const [key,entry] of Object.entries(cat.strings)){
+      const comment=entry.comment||'',before=rows.length;
+      const walk=(node,language,path,depth)=>{
+        if(!node||typeof node!=='object'||depth>8)return;
+        if(node.stringUnit)rows.push({key,language,variation:path,state:node.stringUnit.state||'',value:node.stringUnit.value??'',comment});
+        if(node.stringSet)(node.stringSet.values||[]).forEach((v,i)=>rows.push({key,language,variation:(path?path+' ':'')+'phrase.'+(i+1),state:node.stringSet.state||'',value:v,comment}));
+        for(const [kind,group] of Object.entries(node.variations||{}))for(const [name,child] of Object.entries(group))walk(child,language,(path?path+' ':'')+kind+'.'+name,depth+1);
+        for(const [name,child] of Object.entries(node.substitutions||{}))walk(child,language,(path?path+' ':'')+'substitution.'+name,depth+1);
+      };
+      for(const [language,node] of Object.entries(entry.localizations||{}))walk(node,language,'',0);
+      if(rows.length===before)rows.push({key,language:cat.sourceLanguage||'',variation:'',state:'',value:'',comment});
+    }
+    return rows;
+  }
+  // Apple plural rule files
+  function stringsdict(u8){
+    if(decode(u8.subarray(0,6))==='bplist')throw Error('This is a compiled (binary) .stringsdict file. Rename it to .plist to convert it.');
+    const top=xml(u8).documentElement;
+    const dictOf=el=>{const out=[];const k=[...el.children];for(let i=0;i+1<k.length;i+=2){if(k[i].localName!=='key')throw Error('This .stringsdict file is damaged.');out.push([k[i].textContent,k[i+1]]);}return out;};
+    const root=top.localName==='plist'?top.firstElementChild:null;
+    if(!root||root.localName!=='dict')throw Error('This is not a .stringsdict file.');
+    const rows=[];
+    for(const [key,entry] of dictOf(root)){
+      if(entry.localName!=='dict')continue;
+      for(const [name,node] of dictOf(entry)){
+        if(name==='NSStringLocalizedFormatKey')rows.push({key,variable:'',category:'format',value:node.textContent});
+        else if(node.localName==='dict')for(const [category,v] of dictOf(node)){
+          if(!/^NSString(FormatSpecType|FormatValueType)Key$/.test(category))rows.push({key,variable:name,category,value:v.textContent});
+        }
+      }
+    }
+    return rows;
+  }
+  // Trados Studio bilingual files: one row per segment, with its confirmation status
+  function sdlxliff(u8){
+    const d=xml(u8);if(d.documentElement.localName!=='xliff')throw Error('This is not an SDL XLIFF file.');
+    const rows=[],units=all(d,'trans-unit'),locked=new Map();
+    for(const u of units){const id=u.getAttribute('id')||'';locked.set(id,child(u,'source'));}
+    // locked text is stored apart and referenced by <x xid>
+    const text=(node,depth)=>{
+      if(!node)return '';if(node.nodeType===3||node.nodeType===4)return node.nodeValue;if(node.nodeType!==1)return '';
+      const ref=node.localName==='x'&&node.getAttribute('xid');
+      if(ref)return depth<4&&locked.has(ref)?text(locked.get(ref),depth+1):'';
+      return Array.from(node.childNodes).map(c=>text(c,depth)).join('');
+    };
+    const marks=n=>n?all(n,'mrk').filter(m=>m.getAttribute('mtype')==='seg'):[];
+    for(const u of units){
+      if(u.getAttribute('translate')==='no')continue;
+      let file='';for(let p=u.parentNode;p&&p.localName;p=p.parentNode)if(p.localName==='file'){file=p.getAttribute('original')||'';break;}
+      const source=child(u,'seg-source')||child(u,'source'),target=child(u,'target'),defs=new Map(all(u,'seg').map(x=>[x.getAttribute('id'),x]));
+      const targets=new Map(marks(target).map(m=>[m.getAttribute('mid'),m])),segments=marks(source);
+      const push=(mid,src,tgt)=>{
+        if(!src.trim()&&!tgt.trim())return;
+        const def=defs.get(mid);
+        rows.push({file,unit:u.getAttribute('id')||'',segment:mid,source:src,target:tgt,status:def?def.getAttribute('conf')||'Not Translated':'',origin:def?def.getAttribute('origin')||'':'',match_percent:def?def.getAttribute('percent')||'':''});
+      };
+      if(segments.length)for(const m of segments){const mid=m.getAttribute('mid')||'';push(mid,text(m,0),text(targets.get(mid),0));}
+      else push('',text(source,0),text(target,0));
+    }
+    return rows;
+  }
+  // Trados Studio and WorldServer packages: every bilingual file inside, in one table
+  async function sdlpackage(u8){
+    let zip;try{zip=await window.JSZip.loadAsync(u8);}catch{throw Error('This package is not a readable ZIP archive.');}
+    const files=Object.values(zip.files).filter(f=>!f.dir&&/\.sdlxliff$/i.test(f.name)).sort((a,b)=>a.name<b.name?-1:1);
+    if(!files.length)throw Error('This package holds no .sdlxliff files.');
+    let total=0;for(const f of files){const n=f._data&&f._data.uncompressedSize;if(!Number.isSafeInteger(n))throw Error('This package cannot be measured safely.');total+=n;}
+    if(files.length>500||total>96*1024*1024)throw Error('This package is too big to read in the browser.');
+    const rows=[];
+    for(const f of files){
+      const bytes=await f.async('uint8array');
+      // packages also carry untranslated source-language copies, which have no target language
+      if(!/<file\b[^>]*\btarget-language=/.test(decode(bytes)))continue;
+      const name=f.name.replace(/\\/g,'/');
+      for(const r of sdlxliff(bytes)){rows.push({package_file:name,...r});if(rows.length>200000)throw Error('This package has more than 200,000 segments.');}
+    }
+    return rows;
+  }
+  // Wordfast Pro bilingual files
+  function txml(u8){
+    const d=xml(u8);if(d.documentElement.localName!=='txml')throw Error('This is not a Wordfast .txml file.');
+    // <ut> holds formatting codes, not text
+    const text=n=>!n?'':Array.from(n.childNodes).map(c=>c.nodeType===3||c.nodeType===4?c.nodeValue:c.nodeType===1&&c.localName!=='ut'?text(c):'').join('');
+    const rows=[];
+    for(const t of all(d,'translatable'))for(const s of all(t,'segment'))rows.push({block:t.getAttribute('blockId')||'',segment:s.getAttribute('segmentId')||'',source:text(child(s,'source')),target:text(child(s,'target')),confirmed:s.getAttribute('unconfirmed')==='true'||!child(s,'target')?'no':'yes'});
+    return rows;
+  }
+  // Trados TagEditor bilingual files
+  function ttx(u8){
+    const d=xml(u8);if(d.documentElement.localName!=='TRADOStag')throw Error('This is not a TagEditor .ttx file.');
+    const text=n=>!n?'':Array.from(n.childNodes).map(c=>c.nodeType===3||c.nodeType===4?c.nodeValue:c.nodeType===1&&c.localName!=='ut'?text(c):'').join('');
+    const units=all(d,'Tu');
+    if(!units.length)throw Error('This .ttx file has no translation segments yet. Pre-segment it in Trados first.');
+    return units.map((u,i)=>{const v=all(u,'Tuv');return {segment:String(i+1),source:text(v[0]),target:text(v[1]),origin:u.getAttribute('Origin')||'',match_percent:u.getAttribute('MatchPercent')||''};});
+  }
+  // Inno Setup installer translations
+  function isl(u8){
+    const page=Number(charsetOf(u8,/^LanguageCodePage=(\d+)/m)||0);
+    let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(u8);}catch{
+      const cs={932:'shift_jis',936:'gbk',949:'euc-kr',950:'big5',874:'windows-874'}[page]||(page>=1250&&page<=1258?'windows-'+page:'windows-1252');
+      s=new TextDecoder(cs).decode(u8);
+    }
+    const rows=[];let section='';
+    for(const line of s.replace(/^\uFEFF/,'').split(/\r\n|\r|\n/)){
+      const t=line.trim();if(!t||t.startsWith(';'))continue;
+      const head=/^\[([A-Za-z]+)\]$/.exec(t);if(head){section=head[1];continue;}
+      const eq=line.indexOf('=');if(eq<0||!section)continue;
+      rows.push({section,key:line.slice(0,eq).trim(),value:line.slice(eq+1)});
+    }
+    if(!rows.some(r=>/^(LangOptions|Messages|CustomMessages)$/i.test(r.section)))throw Error('This is not an Inno Setup .isl language file.');
+    return rows;
+  }
+  // Haiku translation catalogs: tab-separated source, context, comment, translation
+  function catkeys(u8){
+    const lines=decode(u8).replace(/^\uFEFF/,'').split(/\r\n|\n/);
+    const head=(lines.shift()||'').split('\t');
+    if(head[0]!=='1'||head.length<3)throw Error('This is not a Haiku .catkeys file.');
+    const unescape=v=>v.replace(/\\(.)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':c);
+    return lines.filter(Boolean).map((line,i)=>{
+      const f=line.split('\t');if(f.length!==4)throw Error('Line '+(i+2)+' of this .catkeys file is damaged.');
+      return {source:unescape(f[0]),context:unescape(f[1]),comment:unescape(f[2]),translation:unescape(f[3])};
+    });
+  }
   function csv(rows){
     const cols=Object.keys(rows[0]);
     const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
@@ -167,7 +295,8 @@
     if(ext==='pkpass')return out(await pkpass(u8,target),target==='json'?'application/json':'text/plain');
     let rows,json;
     if(ext==='ged'||ext==='gedcom'){const g=gedcom(u8);rows=g.people;json=g;}
-    else{rows={po,mo,xlf:xliff,xliff,resx,strings}[ext](u8);json=rows;}
+    else if(ext==='sdlppx'||ext==='sdlrpx'||ext==='wsxz'){rows=await sdlpackage(u8);json=rows;}
+    else{rows={po,mo,xlf:xliff,xliff,resx,resw:resx,xcstrings,stringsdict,sdlxliff,txml,ttx,isl,catkeys,strings}[ext](u8);json=rows;}
     if(!rows.length)throw Error('No entries found in this file.');
     return target==='json'?out(JSON.stringify(json,null,2)+'\n','application/json'):out(csv(rows),'text/csv');
   };

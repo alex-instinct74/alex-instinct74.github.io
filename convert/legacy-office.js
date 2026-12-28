@@ -2,7 +2,7 @@
   'use strict';
   const textNs='http://openoffice.org/2000/text', tableNs='http://openoffice.org/2000/table', drawNs='http://openoffice.org/2000/drawing';
   const manifestNs='http://openoffice.org/2001/manifest', officeNs='http://openoffice.org/2000/office';
-  const formats={sxw:'writer',sxc:'calc',sxi:'impress',sxd:'draw'};
+  const formats={sxw:'writer',stw:'writer.template',sxc:'calc',sxi:'impress',sxd:'draw'};
   const mb=1024*1024;
   function xml(s){
     if(/<!ENTITY\b/i.test(s)) throw Error('XML entities in office files are unsupported.');
@@ -370,7 +370,7 @@
     const z=await window.JSZip.loadAsync(await file.arrayBuffer());
     const man=xml(await entry(z,'META-INF/manifest.xml',1*mb));
     const root=Array.from(man.getElementsByTagNameNS(manifestNs,'file-entry')).find(e=>e.getAttributeNS(manifestNs,'full-path')==='/');
-    if(root?.getAttributeNS(manifestNs,'media-type')!=='application/vnd.sun.xml.'+formats[ext])throw Error('The Office package type does not match this file extension.');
+    if(root?.getAttributeNS(manifestNs,'media-type')!=='application/vnd.sun.xml.'+formats[ext]&&!(ext==='stw'&&root?.getAttributeNS(manifestNs,'media-type')==='application/vnd.sun.xml.writer'))throw Error('The Office package type does not match this file extension.');
     const content=xml(await entry(z,'content.xml',10*mb));
     const body=content.getElementsByTagNameNS(officeNs,'body')[0];
     if(!body)throw Error('No document body found.');
@@ -381,7 +381,7 @@
       return new Blob([delimited(t.rows,sep)],{type:target==='tsv'?'text/tab-separated-values':'text/csv'});
     }
     let out;
-    if(ext==='sxw')out=paras(body).join('\n\n');
+    if(ext==='sxw'||ext==='stw')out=paras(body).join('\n\n');
     else out=Array.from(body.getElementsByTagNameNS(drawNs,'page')).map((p,i)=>{
       const t=paras(p);return t.length?(ext==='sxi'?'Slide ':'Page ')+(i+1)+'\n'+t.join('\n'):'';
     }).filter(Boolean).join('\n\n');
