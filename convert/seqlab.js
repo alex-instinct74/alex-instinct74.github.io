@@ -1,4 +1,4 @@
-// Lab instrument files on device: flow cytometry (.fcs, .lmd) and Sanger traces (.ab1)
+// Lab instrument files on device: flow cytometry (.fcs, .lmd) Sanger traces (.ab1) and fragment analysis runs (.fsa)
 (function(){
   const fail=m=>{throw Error(m);};
   const cell=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
@@ -59,7 +59,7 @@
 
   function abif(b){
     const damaged='This trace file is damaged or cut off.';
-    if(b.length<128||ascii(b,0,4)!=='ABIF')fail('This is not an ABIF (.ab1) trace file.');
+    if(b.length<128||ascii(b,0,4)!=='ABIF')fail('This is not an ABIF (.ab1 or .fsa) trace file.');
     const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
     const count=d.getInt32(18),at=d.getInt32(26);
     if(!(count>0&&at>0&&at+count*28<=b.length))fail(damaged);
@@ -99,9 +99,25 @@
     }
     return blob(out.join('\n')+'\n','text/csv');
   }
+  // fragment analysis (.fsa): one column per dye, DATA1-4 and DATA105 raw, DATA9-12 and DATA205 analyzed
+  function fsa(b,target){
+    const f=abif(b);
+    const text=key=>{const r=f.raw(key);return r&&r.length>1?new TextDecoder('windows-1252').decode(r.subarray(1,1+r[0])):'';};
+    const channels=[],used=new Set();
+    for(const [set,label] of [[[1,2,3,4,105],''],[[9,10,11,12,205],' analyzed']])set.forEach((tag,i)=>{
+      const values=f.shorts('DATA'+tag);if(!values||!values.length)return;
+      let name=(text('DyeN'+(i+1))||'channel'+(i+1))+label;while(used.has(name))name+='_'+(i+1);used.add(name);
+      channels.push({name,data_tag:'DATA'+tag,values});
+    });
+    if(!channels.length)fail('This file has no fluorescence traces.');
+    if(target==='json')return blob(JSON.stringify({sample:text('SpNm1'),tube:text('TUBE1'),dye_set:text('DySN1'),instrument_model:text('MODL1')||undefined,channels})+'\n','application/json');
+    const n=Math.max(...channels.map(c=>c.values.length)),out=[['scan',...channels.map(c=>cell(c.name))].join(',')];
+    for(let p=0;p<n;p++)out.push(p+','+channels.map(c=>c.values[p]===undefined?'':c.values[p]).join(','));
+    return blob(out.join('\n')+'\n','text/csv');
+  }
   window.ConvertSeqLab=async function(file,ext,target){
     if(file.size>256*1024*1024)fail('This file is too large to open here.');
     const b=new Uint8Array(await file.arrayBuffer());
-    return ext==='ab1'?ab1(b,target,file.name):fcs(b,target);
+    return ext==='ab1'?ab1(b,target,file.name):ext==='fsa'?fsa(b,target):fcs(b,target);
   };
 })();
