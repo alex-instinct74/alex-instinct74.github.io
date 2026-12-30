@@ -331,7 +331,9 @@
         if(x.length!==1||!['Internal',null].includes(x[0].getAttribute('TargetMode')))throw Error('No matching internal Visio page relationship.');
         return localPart(part,x[0].getAttribute('Target'));
       }
-      const doc=need(target('',await links(''),'document'),'drawing.main');
+      const doc=target('',await links(''),'document');
+      // drawings and templates, with or without macros
+      if(!/^application\/vnd\.ms-visio\.(drawing|template)(\.macroEnabled)?\.main\+xml$/.test(mime.get(doc)||''))throw Error('The ZIP package does not contain a supported Visio drawing.');
       const index=need(target(doc,await links(doc),'pages'),'pages'), root=await read(index,2*mb);
       if(!is(root,visNs,'Pages'))throw Error('No Visio page index found.');
       const pages=direct(root,visNs,'Page');if(pages.length>200)throw Error('Up to 200 Visio pages are supported.');

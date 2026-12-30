@@ -1,4 +1,4 @@
-// Network captures (.pcap, .pcapng) to a packet list, read on this device
+// Network captures (.pcap, .pcapng, .cap) to a packet list, read on this device
 (function(){
   const LIMIT=60*1024*1024, MAX=200000;
   const bad=m=>{throw Error(m||'This capture file is damaged or cut off.');};
@@ -105,7 +105,39 @@
     }else if(type===0x0806&&d.length>=28){
       r.protocol='ARP';r.source=ip4(d,14);r.destination=ip4(d,24);
       r.info=u16(d,6)===1?'who has '+r.destination:u16(d,6)===2?r.source+' is at '+mac(d,8):'operation '+u16(d,6);
+    }else if(type===0x888e&&d.length>=4){r.protocol='EAPOL';r.info={0:'EAP packet',1:'Start',2:'Logoff',3:'Key'}[d[1]]||'type '+d[1];
     }else r.protocol='Ethertype 0x'+type.toString(16).padStart(4,'0');
+  }
+  const MGMT=['Association request','Association response','Reassociation request','Reassociation response','Probe request','Probe response','Timing advertisement','','Beacon','ATIM','Disassociation','Authentication','Deauthentication','Action','Action no ack'];
+  function ssid(d,o){
+    for(;o+2<=d.length;o+=2+d[o+1])if(d[o]===0){
+      const name=d.subarray(o+2,o+2+d[o+1]);
+      return name.some(c=>c)?'SSID '+new TextDecoder().decode(name).replace(/[\x00-\x1f\x7f]/g,'?'):'hidden SSID';
+    }
+    return '';
+  }
+  // Wi-Fi frames, as written by monitor-mode captures
+  function wifi(d,r){
+    r.protocol='802.11';
+    if(d.length<10){r.info='short frame';return;}
+    const type=d[0]>>2&3,sub=d[0]>>4,flags=d[1],addr=o=>d.length>=o+6?mac(d,o):'';
+    r.destination=addr(4);r.source=addr(10);
+    if(type===0){
+      const name=MGMT[sub]||'Management frame',fixed={0:4,2:10,4:0,5:12,8:12}[sub];
+      r.info=name+(fixed!==undefined&&!(flags&64)?' '+ssid(d,24+(flags&128?4:0)+fixed):'');r.info=r.info.trim();
+    }else if(type===1){
+      r.info={8:'Block ack request',9:'Block ack',10:'PS-Poll',11:'RTS',12:'CTS',13:'Ack',14:'CF-End'}[sub]||'Control frame';
+      if(sub===12||sub===13)r.source='';
+    }else if(type===2){
+      const ds=flags&3;
+      if(ds===1)r.destination=addr(16);else if(ds===2)r.source=addr(16);else if(ds===3){r.destination=addr(16);r.source=addr(24);}
+      let o=24+(ds===3?6:0);
+      if(sub&8){o+=2;if(flags&128)o+=4;}
+      if(sub&4){r.info='Null data';return;}
+      if(flags&64){r.info='Encrypted data';return;}
+      if(d.length>=o+8&&d[o]===0xaa&&d[o+1]===0xaa&&d[o+2]===3){r.protocol='';r.info='';network(u16(d,o+6),d.subarray(o+8),r);if(!r.protocol)r.protocol='802.11';}
+      else r.info='Data';
+    }else r.info='Extension frame';
   }
   function describe(p){
     const d=p.data,r={source:'',destination:'',protocol:'',sourcePort:'',destinationPort:'',info:''};
@@ -119,6 +151,9 @@
     else if(p.link===276&&d.length>=20)network(u16(d,0),d.subarray(20),r);
     else if(p.link===101||p.link===12||p.link===228||p.link===229){if(d.length)network(byVersion(d),d,r);}
     else if((p.link===0||p.link===108)&&d.length>=4)network(byVersion(d.subarray(4)),d.subarray(4),r);
+    else if(p.link===105)wifi(d,r);
+    else if(p.link===119&&d.length>=8){const skip=new DataView(d.buffer,d.byteOffset,d.byteLength).getUint32(4,d[0]!==0);if(skip>=8&&skip<=d.length)wifi(d.subarray(skip),r);}
+    else if(p.link===127&&d.length>=8){const skip=d[2]|d[3]<<8;if(skip>=8&&skip<=d.length)wifi(d.subarray(skip),r);}
     else r.protocol='link type '+p.link;
     return r;
   }

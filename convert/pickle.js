@@ -23,6 +23,12 @@
   function construct(f,args){
     const n=f instanceof Ref?f.name:'';
     const a=args||[];
+    if(/^torch\._utils\._rebuild_(tensor(_v2|_v3)?|qtensor)$/.test(n)&&a[0] instanceof Lit&&Array.isArray(a[2])){
+      const dtype=a[6] instanceof Ref?a[6].name.replace(/^torch\./,''):a[0].v.dtype;
+      return new Lit({'$tensor':{dtype,shape:a[2]}});
+    }
+    if(/^torch\._utils\._rebuild_parameter(_with_state)?$/.test(n)&&a.length)return a[0];
+    if(n==='torch.Size'&&Array.isArray(a[0]))return a[0].slice();
     if(n==='_codecs.encode'&&typeof a[0]==='string')return new Bytes(latinBytes(a[0]));
     if((n==='builtins.bytearray'||n==='__builtin__.bytearray'||n==='builtins.bytes'||n==='__builtin__.bytes')){if(a[0] instanceof Bytes)return a[0];if(typeof a[0]==='string')return new Bytes(latinBytes(a[0]));if(!a.length)return new Bytes(new Uint8Array(0));}
     if(/^(__builtin__|builtins)\.(set|frozenset|list|tuple)$/.test(n)&&(!a.length||Array.isArray(a[0])))return (a[0]||[]).slice();
@@ -77,8 +83,9 @@
     const build=(d,off)=>{if(++nodes>MAXNODES)bad('This array is too large to convert here.');if(d===shape.length)return flat[off];const o=[];for(let i=0;i<shape[d];i++)o.push(build(d+1,off+i*strides[d]));return o;};
     arr.data=build(0,0);
   }
-  function load(b){
-    let p=0;const stack=[],memo=new Map();let memoN=0,ops=0;
+  // persist resolves stored-elsewhere references (used for PyTorch); start and end allow reading several pickles in a row
+  function load(b,persist,start,end){
+    let p=start||0;const stack=[],memo=new Map();let memoN=0,ops=0;
     const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
     const take=n=>{if(n<0||p+n>b.length)bad('This pickle file is cut off.');const s=b.subarray(p,p+n);p+=n;return s;};
     const u1=()=>take(1)[0],u2=()=>{const s=p;take(2);return d.getUint16(s,true);},u4=()=>{const s=p;take(4);return d.getUint32(s,true);},i4=()=>{const s=p;take(4);return d.getInt32(s,true);},u8=()=>{const s=p;take(8);return Number(d.getBigUint64(s,true));};
@@ -93,7 +100,7 @@
       const op=String.fromCharCode(u1());
       switch(op){
         case '\x80':{const v=u1();if(v>5)bad('Pickle protocol '+v+' is not supported.');break;}
-        case '.':{const v=pop();return v;}
+        case '.':{const v=pop();if(end)end.at=p;return v;}
         case '\x95':take(8);break;
         case '(':stack.push(MARK);break;
         case '0':stack.pop();break;
@@ -156,7 +163,8 @@
           else if(t instanceof Dtype){if(Array.isArray(s)&&typeof s[1]==='string')t.order=s[1]==='>'?'>':'<';}
           else if(t instanceof Obj)t.state=s;
           break;}
-        case 'P':case 'Q':bad('This pickle refers to data stored outside the file.');break;
+        case 'Q':if(persist){stack.push(persist(pop()));break;}bad('This pickle refers to data stored outside the file.');break;
+        case 'P':bad('This pickle refers to data stored outside the file.');break;
         case '\x82':case '\x83':case '\x84':case '\x97':bad('This pickle refers to data stored outside the file.');break;
         default:bad();
       }
@@ -216,6 +224,8 @@
     }
     notTable();
   }
+  const readAt=(b,persist,start)=>{const end={at:0},v=load(b,persist,start,end);return {value:v,end:end.at};};
+  window.PickleData={read:readAt,toJSON,Lit};
   window.ConvertPickle=async function(file,target){
     if(file.size>LIMIT)bad('This pickle file is larger than 32 MB.');
     const b=new Uint8Array(await file.arrayBuffer());

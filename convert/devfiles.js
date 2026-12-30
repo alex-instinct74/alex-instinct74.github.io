@@ -69,7 +69,7 @@
   }
   async function certs(ext,u8,target){
     const der=unarmor(u8),root=node(der,0,0);
-    if(ext==='p7b'){
+    if(ext==='p7b'||ext==='p7c'){
       const set=signedData(root).find(k=>k.cls===2&&k.num===0);const list=(set?.kids||[]).filter(k=>k.cls===0&&k.num===16);
       if(!list.length)bad('There are no certificates inside this file.');
       if(target==='pem')return out(list.map(c=>pem(c.raw,'CERTIFICATE')).join(''),'application/x-pem-file');
@@ -333,7 +333,7 @@
     if(file.size>LIMIT)throw Error('These files are limited to 50 MB.');
     const u8=new Uint8Array(await file.arrayBuffer());
     try{
-      if(ext==='p7b'||ext==='csr'||ext==='crl')return await certs(ext,u8,target);
+      if(ext==='p7b'||ext==='p7c'||ext==='csr'||ext==='crl')return await certs(ext,u8,target);
       if(ext==='mobileprovision'||ext==='provisionprofile')return await provision(u8,target);
       if(ext==='mobileconfig')return await provision(u8,target,true);
       if(ext==='cbor')return json(cbor(u8));

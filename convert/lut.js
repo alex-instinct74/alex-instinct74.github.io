@@ -1,4 +1,4 @@
-// Color grading lookup tables (.cube, .3dl, .spi1d, .spi3d), read on this device
+// Color grading lookup tables (.cube, .itx, .3dl, .spi1d, .spi3d, .csp, .mga, .m3d, .spimtx), read on this device
 (function(){
   const LIMIT=60*1024*1024;
   const bad=m=>{throw Error(m||'This is not a readable lookup table.');};
@@ -64,6 +64,60 @@
     if(![1,3].includes(components)||inside)bad('This .spi1d file is incomplete or not supported.');
     return {dims:1,size,data,min:[from[0],from[0],from[0]],max:[from[1],from[1],from[1]],title:''};
   }
+  // cineSpace: a shaper curve per channel, then a 1D or 3D table
+  function csp(lines){
+    if(lines[0]!=='CSPLUTV100'||!['1D','3D'].includes(lines[1]))bad('This is not a cineSpace .csp lookup table.');
+    let i=2,title='';
+    if(lines[i]==='BEGIN METADATA'){const end=lines.indexOf('END METADATA',i);if(end<0)bad('This .csp file is incomplete.');title=lines.slice(i+1,end).join(' ').trim();i=end+1;}
+    const row=()=>(lines[i++]||'').split(/\s+/);
+    const pre=[0,1,2].map(()=>{
+      const n=Number(row()[0]);if(!Number.isInteger(n)||n<2||n>65536)bad('This .csp file has a damaged shaper curve.');
+      const x=nums(row(),n),y=nums(row(),n);
+      if(x.some((v,k)=>k&&!(v>x[k-1])))bad('This .csp file has a shaper curve that does not increase.');
+      return {x,y};
+    });
+    const sizes=row().map(Number),dims=lines[1]==='3D'?3:1,size=sizes[0];
+    if(sizes.length!==dims||sizes.some(v=>v!==size)||!(size>=2&&size<=(dims===3?129:65536)))bad('This page reads .csp tables with equal sides only.');
+    const data=[];for(;i<lines.length;i++)data.push(...nums(lines[i].split(/\s+/),3));
+    if(data.length!==3*size**dims)bad('This .csp file is incomplete.');
+    const table={dims,size,data,min:[0,0,0],max:[1,1,1],title};
+    // a shaper that only rescales the input is kept exactly, as the input range
+    if(pre.every(p=>p.x.length===2&&p.y[0]===0&&p.y[1]===1))return {...table,min:pre.map(p=>p.x[0]),max:pre.map(p=>p.x[1])};
+    const curve=(p,v)=>{let k=1;while(k<p.x.length-1&&v>p.x[k])k++;const t=Math.max(0,Math.min(1,(v-p.x[k-1])/(p.x[k]-p.x[k-1])));return p.y[k-1]+(p.y[k]-p.y[k-1])*t;};
+    const n=dims===3?65:4096,min=pre.map(p=>p.x[0]),max=pre.map(p=>p.x[p.x.length-1]),out=new Array(3*n**dims);
+    const at=(c,k)=>curve(pre[c],min[c]+(max[c]-min[c])*k/(n-1));
+    const shaped=[0,1,2].map(c=>Array.from({length:n},(_,k)=>at(c,k)));
+    if(dims===1)for(let k=0;k<n;k++){const v=lookup(table,[shaped[0][k],shaped[1][k],shaped[2][k]]);for(let c=0;c<3;c++)out[k*3+c]=v[c];}
+    else for(let b=0,o=0;b<n;b++)for(let g=0;g<n;g++)for(let r=0;r<n;r++){const v=lookup(table,[shaped[0][r],shaped[1][g],shaped[2][b]]);out[o++]=v[0];out[o++]=v[1];out[o++]=v[2];}
+    return {dims,size:n,data:out,min,max,title};
+  }
+  // Pandora .mga and .m3d: integer rows with blue changing fastest
+  function pandora(lines){
+    let out=0,started=false;const raw=[];
+    for(const l of lines){
+      const f=l.split(/\s+/),k=f[0].toLowerCase();
+      if(k==='channel'){if((f[1]||'').toLowerCase()!=='3d')bad('This page reads 3D Pandora tables only.');}
+      else if(k==='out')out=Number(f[1]);
+      else if(k==='values'){if(f.slice(1).join(' ').toLowerCase()!=='red green blue')bad('This Pandora table uses an unusual column order.');started=true;}
+      else if(k==='in'||k==='format'){}
+      else if(started)raw.push(...nums(f,4).slice(1));
+      else bad('This is not a Pandora lookup table.');
+    }
+    const size=Math.round(Math.cbrt(raw.length/3));
+    if(!(out>1)||size<2||size**3*3!==raw.length)bad('This Pandora table is incomplete.');
+    const data=new Array(raw.length);
+    for(let r=0,i=0;r<size;r++)for(let g=0;g<size;g++)for(let b=0;b<size;b++,i+=3){const o=(r+size*(g+size*b))*3;for(let c=0;c<3;c++)data[o+c]=raw[i+c]/(out-1);}
+    return {dims:3,size,data,min:[0,0,0],max:[1,1,1],title:''};
+  }
+  // Sony Imageworks matrix: three rows of three factors and an offset on a 16-bit scale
+  function spimtx(lines){
+    const m=nums(lines.join(' ').split(/\s+/),12),size=33,data=[];
+    for(let b=0;b<size;b++)for(let g=0;g<size;g++)for(let r=0;r<size;r++){
+      const v=[r/(size-1),g/(size-1),b/(size-1)];
+      for(let c=0;c<3;c++)data.push(m[c*4]*v[0]+m[c*4+1]*v[1]+m[c*4+2]*v[2]+m[c*4+3]/65535);
+    }
+    return {dims:3,size,data,min:[0,0,0],max:[1,1,1],title:''};
+  }
   function lookup(lut,rgb){
     const n=lut.size,d=lut.data;
     const t=rgb.map((v,c)=>Math.max(0,Math.min(1,(v-lut.min[c])/(lut.max[c]-lut.min[c])))*(n-1));
@@ -103,7 +157,7 @@
     if(bytes.includes(0))bad();
     const lines=new TextDecoder().decode(bytes).replace(/^\uFEFF/,'').split(/\r\n|\r|\n/).map(l=>l.trim()).filter(l=>l&&l[0]!=='#');
     if(!lines.length)bad();
-    const lut={cube,'3dl':threeDl,spi3d,spi1d}[ext](lines);
+    const lut={cube,'3dl':threeDl,spi3d,spi1d,csp,itx:cube,mga:pandora,m3d:pandora,spimtx}[ext](lines);
     if(!Number.isInteger(lut.size)||lut.size<2||lut.size>(lut.dims===3?129:65536)||lut.data.length!==3*lut.size**lut.dims)bad('This lookup table is incomplete or its size is out of range.');
     if(lut.min.some((v,c)=>!(lut.max[c]>v)))bad('This lookup table has an empty input range.');
     if(target==='png')return preview(lut);

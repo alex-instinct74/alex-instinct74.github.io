@@ -5,13 +5,15 @@
     const u=new Uint8Array(buf),v=new DataView(buf);
     if(u.length<16)bad();
     const le=u[0]!==0,version=v.getInt16(0,le);
-    if(![1,2,3,5].includes(version))bad();
+    if(![1,2,3,5,7].includes(version))bad();
+    // version 7 (Igor Pro 8 long names) is the version 5 layout with the full name appended
+    const five=version===5||version===7;
     const i16=p=>v.getInt16(p,le),i32=p=>v.getInt32(p,le),u32=p=>v.getUint32(p,le),f64=p=>v.getFloat64(p,le);
     const decode=bytes=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){return new TextDecoder(le?'windows-1252':'macintosh').decode(bytes);}};
     const cstr=(p,n)=>{const s=u.subarray(p,p+n),end=s.indexOf(0);return decode(end<0?s:s.subarray(0,end));};
     const block=(p,n)=>{if(n<0||p+n>u.length)bad('This wave file is cut off or damaged.');return u.subarray(p,p+n);};
     const w={labels:[[],[],[],[]],note:''};let head,type,data,dims,steps,starts,units,sizes={};
-    if(version===5){
+    if(five){
       head=64;sizes={wfm:i32(4),formula:i32(8),note:i32(12),eunits:i32(16),dimUnits:[0,1,2,3].map(i=>i32(20+4*i)),labels:[0,1,2,3].map(i=>i32(36+4*i)),indices:i32(52)};
       const n=i32(head+12);type=i16(head+16);w.name=cstr(head+28,32);
       dims=[0,1,2,3].map(i=>i32(head+68+4*i)).filter(x=>x>0);if(!dims.length)dims=[n];
@@ -26,8 +28,8 @@
     }
     if(w.points<0||dims.reduce((a,b)=>a*b,1)!==w.points)bad('The wave size does not match its header.');
     if(w.points>6e6)bad('This wave is too large to convert here.');
-    let after=version===5?head+sizes.wfm:head+sizes.wfm;
-    if(version===5){
+    let after=head+sizes.wfm;
+    if(five){
       let p=after+sizes.formula;
       w.note=decode(block(p,sizes.note)).replace(/\r\n?/g,'\n');p+=sizes.note;
       if(sizes.eunits)w.value_units=decode(block(p,sizes.eunits));p+=sizes.eunits;
@@ -35,12 +37,14 @@
       // each labelled dimension stores 32-byte names: one for the dimension, then one per index
       sizes.labels.forEach((n,i)=>{for(let k=32;k+32<=n;k+=32)w.labels[i].push(cstr(p+k,32));p+=n;});
       after=p;
+      const longName=version===7?i32(56):0;
+      if(longName>0)w.name=decode(block(p+Math.max(0,sizes.indices),longName));
     }else if(sizes.note){
       // versions 2 and 3 pad the wave data with 16 bytes before the note
       w.note=decode(block(Math.min(u.length-sizes.note,head+sizes.wfm),sizes.note)).replace(/\r\n?/g,'\n').replace(/^\0+|\0+$/g,'');
     }
     if(type===0){
-      if(version!==5||sizes.indices<w.points*4)bad('This text wave has no string index and cannot be read here.');
+      if(!five||sizes.indices<w.points*4)bad('This text wave has no string index and cannot be read here.');
       w.text=true;let from=0;w.values=[];
       for(let i=0;i<w.points;i++){const to=u32(after+4*i);w.values.push(decode(block(data+from,to-from)));from=to;}
     }else{
