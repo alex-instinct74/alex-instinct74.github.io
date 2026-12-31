@@ -2,7 +2,7 @@
   'use strict';
   const textNs='http://openoffice.org/2000/text', tableNs='http://openoffice.org/2000/table', drawNs='http://openoffice.org/2000/drawing';
   const manifestNs='http://openoffice.org/2001/manifest', officeNs='http://openoffice.org/2000/office';
-  const formats={sxw:'writer',stw:'writer.template',sxc:'calc',sxi:'impress',sxd:'draw'};
+  const formats={sxw:'writer',stw:'writer.template',sxc:'calc',sxi:'impress',sxd:'draw',sxg:'writer.global',stc:'calc.template',sti:'impress.template',std:'draw.template'};
   const mb=1024*1024;
   function xml(s){
     if(/<!ENTITY\b/i.test(s)) throw Error('XML entities in office files are unsupported.');
@@ -15,9 +15,24 @@
     if(!f || !Number.isSafeInteger(size) || size>max) throw Error('Missing or oversized '+path+' in the document package.');
     return f.async('string');
   }
+  // the text of one paragraph, keeping the line breaks, tabs and repeated spaces it stores as elements
+  function paraText(e){
+    let out='';
+    (function walk(n){
+      for(const c of n.childNodes){
+        if(c.nodeType===3||c.nodeType===4)out+=c.nodeValue.replace(/[\t\r\n ]+/g,' ');
+        else if(c.nodeType!==1)continue;
+        else if(c.namespaceURI===textNs&&c.localName==='line-break')out+='\n';
+        else if(c.namespaceURI===textNs&&c.localName==='tab-stop')out+='\t';
+        else if(c.namespaceURI===textNs&&c.localName==='s')out+=' '.repeat(Math.min(Number(c.getAttributeNS(textNs,'c'))||1,1000));
+        else if(!(c.namespaceURI===textNs&&(c.localName==='p'||c.localName==='h')))walk(c);
+      }
+    })(e);
+    return out.replace(/ *\n */g,'\n').trim();
+  }
   function paras(root){
     return Array.from(root.getElementsByTagName('*')).filter(e=>e.namespaceURI===textNs&&(e.localName==='p'||e.localName==='h'))
-      .map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(Boolean);
+      .map(paraText).filter(Boolean);
   }
   function count(n, ns, key){
     const s=n.getAttributeNS(ns,key);
@@ -212,11 +227,12 @@
     }
     return parts.join('\n\n');
   }
-  async function odgText(file){
+  async function odgText(file,ext){
+    const kind='application/vnd.oasis.opendocument.graphics'+(ext==='otg'?'-template':'');
     if(file.size>16*mb)throw Error('OpenDocument drawings are limited to 16 MB.');
     const z=await window.JSZip.loadAsync(await file.arrayBuffer());
     const mime=new TextDecoder('utf-8',{fatal:true}).decode(await boundedEntry(z,'mimetype',96,'OpenDocument Draw')).trim();
-    if(mime!=='application/vnd.oasis.opendocument.graphics')throw Error('Not an OpenDocument Draw package.');
+    if(mime!==kind)throw Error('Not an OpenDocument Draw package.');
     const man=xmlText(await boundedEntry(z,'META-INF/manifest.xml',1*mb,'OpenDocument Draw'));
     const odfman='urn:oasis:names:tc:opendocument:xmlns:manifest:1.0';
     if(!is(man,odfman,'manifest'))throw Error('Invalid OpenDocument package manifest.');
@@ -364,7 +380,7 @@
   }
   window.LegacyOffice15=async function(file,ext,target){
     if(ext==='doc')return legacyWord(file);
-    if(ext==='odg')return odgText(file);
+    if(ext==='odg'||ext==='otg')return odgText(file,ext);
     if(ext==='vdx'||ext==='vsdx')return visioText(file,ext);
     if(ext==='abw'||ext==='zabw')return abiText(file,ext);
     if(Object.hasOwn(flat,ext))return flatOffice(file,ext,target);
@@ -376,16 +392,16 @@
     const content=xml(await entry(z,'content.xml',10*mb));
     const body=content.getElementsByTagNameNS(officeNs,'body')[0];
     if(!body)throw Error('No document body found.');
-    if(ext==='sxc'){
+    if(ext==='sxc'||ext==='stc'){
       const t=calcRows(body);
       if(target==='json')return new Blob([JSON.stringify(t,null,2)+'\n'],{type:'application/json'});
       const sep=target==='tsv'?'\t':',';
       return new Blob([delimited(t.rows,sep)],{type:target==='tsv'?'text/tab-separated-values':'text/csv'});
     }
     let out;
-    if(ext==='sxw'||ext==='stw')out=paras(body).join('\n\n');
+    if(ext==='sxw'||ext==='stw'||ext==='sxg')out=paras(body).join('\n\n');
     else out=Array.from(body.getElementsByTagNameNS(drawNs,'page')).map((p,i)=>{
-      const t=paras(p);return t.length?(ext==='sxi'?'Slide ':'Page ')+(i+1)+'\n'+t.join('\n'):'';
+      const t=paras(p);return t.length?(ext==='sxi'||ext==='sti'?'Slide ':'Page ')+(i+1)+'\n'+t.join('\n'):'';
     }).filter(Boolean).join('\n\n');
     if(!out)throw Error('No readable text in this document. Images and drawing shapes are not converted to text.');
     return new Blob([out+'\n'],{type:'text/plain'});

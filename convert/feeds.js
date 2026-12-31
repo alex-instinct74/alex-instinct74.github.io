@@ -114,10 +114,11 @@
     const u8=new Uint8Array(await file.arrayBuffer());
     const s=new TextDecoder(u8[0]===255&&u8[1]===254?'utf-16le':'utf-8').decode(u8);let p=0,depth=0;
     const token=()=>{
-      for(;;){while(p<s.length&&/[\s\uFEFF]/.test(s[p]))p++;if(s.startsWith('//',p)){while(p<s.length&&s[p]!=='\n')p++;continue;}if(s[p]==='['){while(p<s.length&&s[p]!==']')p++;p++;continue;}break;} // [$WIN32]-style conditions are ignored
+      for(;;){while(p<s.length&&/[\s\uFEFF]/.test(s[p]))p++;if(s.startsWith('//',p)){while(p<s.length&&s[p]!=='\n')p++;continue;}if(s[p]==='['&&/^\[\s*!?\$/.test(s.slice(p,p+8))){while(p<s.length&&s[p]!==']')p++;p++;continue;}break;} // [$WIN32]-style conditions are ignored
       if(p>=s.length)return null;const c=s[p];
       if(c==='{'||c==='}'){p++;return {brace:c};}
       let t='';if(c==='"'){for(p++;;p++){if(p>=s.length)bad('This VDF file ends early.');if(s[p]==='"'){p++;break;}if(s[p]==='\\'&&p+1<s.length){const n=s[++p];t+=n==='n'?'\n':n==='t'?'\t':n==='"'||n==='\\'?n:'\\'+n;}else t+=s[p];}}
+      else if(c==='['){while(p<s.length&&s[p]!==']'&&s[p]!=='\n')t+=s[p++];if(s[p]===']')t+=s[p++];} // unquoted vectors in .vmt files
       else{while(p<s.length&&!/[\s{}"]/.test(s[p]))t+=s[p++];}
       return {text:t};
     };
@@ -203,7 +204,7 @@
       if(ext==='pub')return await sshKey(file);
       if(ext==='jks')return await jks(file,target);
       if(ext==='mbtiles')return await mbtiles(file,SQL);
-      if(ext==='vdf')return await vdf(file);
+      if(ext==='vdf'||ext==='acf'||ext==='vmt')return await vdf(file);
       if(ext==='opf')return await opf(file,target);
       if(ext==='ncx')return await ncx(file,target);
       return await gem(file);
