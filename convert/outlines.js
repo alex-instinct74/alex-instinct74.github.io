@@ -91,6 +91,28 @@
     const root=kid(kid(xml(s),'OneTopic'),'Topic');if(!root)bad();
     return [walk(root,0)];
   }
+  async function vym(file){
+    let s;
+    const head=new Uint8Array(await file.slice(0,2).arrayBuffer());
+    if(head[0]===0x50&&head[1]===0x4b){
+      const z=await zip(file),xmls=z.file(/^[^\/]+\.xml$/);if(!xmls.length)bad('This is not a VYM map (no map XML inside the package).');
+      s=await entry(z,xmls[0].name);
+    }else s=await file.text();
+    const root=xml(s.replace(/^\uFEFF/,'').trimStart());if(root.localName!=='vymmap')bad('This is not a VYM (View Your Mind) map.');
+    // headings and notes are plain text, or Qt rich text stored either as escaped HTML or as child elements
+    const value=el=>{
+      if(!el)return '';
+      if(el.children.length)return richText(el);
+      const v=el.getAttribute('text')??el.textContent;
+      if(el.getAttribute('textMode')==='richText'||/^\s*<(!DOCTYPE HTML|html[\s>])/i.test(v))return richText(new DOMParser().parseFromString(v,'text/html').body);
+      return v.replace(/\r\n?/g,'\n').trim();
+    };
+    const walk=(t,d)=>{deep(d);const h=value(kid(t,'heading'));
+      return node(h||(kid(t,'floatimage')?'[Image]':''),value(kid(t,'vymnote')||kid(t,'htmlnote')||kid(t,'note')),t.getAttribute('url')||t.getAttribute('vymLink')||'',kids(t,'branch').map(c=>walk(c,d+1)));};
+    const maps=kids(root,'mapcenter').map(t=>walk(t,0));
+    if(!maps.length)bad('This mind map has no topics.');
+    return maps;
+  }
   const line=s=>s.replace(/\s*\r?\n\s*/g,' ');
   const md=s=>line(s).replace(/[\\`*_\[\]<>]/g,'\\$&').replace(/^(\s*)([#+\-]|\d+[.)])(?=\s)/,'$1\\$2');
   function markdown(maps){
@@ -195,7 +217,7 @@
       if(target==='bib')return out(bibtex(records),'application/x-bibtex');
       return out(csv(records),'text/csv');
     }
-    const maps=await ({mm:freemind,xmind,mmap:mindmanager,smmx:simplemind,mup:mindmup,km:kityminder,itmz:ithoughts})[ext](file);
+    const maps=await ({mm:freemind,xmind,mmap:mindmanager,smmx:simplemind,mup:mindmup,km:kityminder,itmz:ithoughts,vym})[ext](file);
     if(!maps.length)bad('No topics found in this mind map.');
     if(target==='json')return out(JSON.stringify(maps,null,2)+'\n','application/json');
     if(target==='opml')return out(opml(maps,maps[0].text),'text/x-opml');

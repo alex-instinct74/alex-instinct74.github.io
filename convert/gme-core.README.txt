@@ -1,0 +1,45 @@
+gme-core.js and gme-core.wasm are libgme (Game Music Emu), licensed LGPL-2.1-or-later (see LICENSE.libgme.txt).
+Source: https://github.com/libgme/game-music-emu at commit 579fc3b64ae20fe3c1adbd4561c44c9f222136b9, built unmodified
+with Emscripten 7.0.5 using the Nuked (LGPL) YM2612 core. The only added code is the wrapper below; build with:
+
+  emcmake cmake -S . -B bw -DCMAKE_BUILD_TYPE=Release -DGME_BUILD_SHARED=OFF -DGME_BUILD_TESTING=OFF -DGME_BUILD_EXAMPLES=OFF -DGME_ZLIB=OFF -DGME_YM2612_EMU=Nuked
+  cmake --build bw
+
+  emcc -O3 wrap.c -I$G -I$G/bw $G/bw/gme/libgme.a -sDEFAULT_TO_CXX -o gme-core.js -sMODULARIZE -sEXPORT_NAME=createGmeCore -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=512MB -sFILESYSTEM=0 \
+    -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString
+
+----- wrap.c -----
+/* Small wrapper around libgme for the browser converter. */
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <gme/gme.h>
+#include <emscripten.h>
+static Music_Emu* emu; static gme_info_t* info;
+EMSCRIPTEN_KEEPALIVE const char* w_open(const void* data, long size, int rate) {
+  if (info) { gme_free_info(info); info = 0; }
+  if (emu) { gme_delete(emu); emu = 0; }
+  const char* e = gme_open_data(data, size, &emu, rate);
+  return e;
+}
+EMSCRIPTEN_KEEPALIVE int w_tracks(void) { return gme_track_count(emu); }
+EMSCRIPTEN_KEEPALIVE int w_info(int track) {
+  if (info) { gme_free_info(info); info = 0; }
+  return gme_track_info(emu, &info, track) ? 0 : 1;
+}
+/* 0 length, 1 intro, 2 loop, 3 play_length (ms) */
+EMSCRIPTEN_KEEPALIVE int w_ms(int which) {
+  return which == 0 ? info->length : which == 1 ? info->intro_length : which == 2 ? info->loop_length : info->play_length;
+}
+EMSCRIPTEN_KEEPALIVE const char* w_text(int which) {
+  const char* t[] = { info->system, info->game, info->song, info->author, info->copyright, info->comment, info->dumper };
+  return t[which];
+}
+EMSCRIPTEN_KEEPALIVE const char* w_start(int track, int fade_at_ms) {
+  const char* e = gme_start_track(emu, track);
+  if (!e && fade_at_ms > 0) gme_set_fade(emu, fade_at_ms);
+  return e;
+}
+EMSCRIPTEN_KEEPALIVE const char* w_play(short* out, int count) { return gme_play(emu, count, out); }
+EMSCRIPTEN_KEEPALIVE int w_ended(void) { return gme_track_ended(emu); }
+EMSCRIPTEN_KEEPALIVE const char* w_warning(void) { return gme_warning(emu); }

@@ -1,4 +1,4 @@
-// Color grading lookup tables (.cube, .itx, .3dl, .spi1d, .spi3d, .csp, .mga, .m3d, .spimtx), read on this device
+// Color grading lookup tables (.cube, .itx, .3dl, .spi1d, .spi3d, .csp, .mga, .m3d, .spimtx, .lut, .look), read on this device
 (function(){
   const LIMIT=60*1024*1024;
   const bad=m=>{throw Error(m||'This is not a readable lookup table.');};
@@ -118,6 +118,57 @@
     }
     return {dims:3,size,data,min:[0,0,0],max:[1,1,1],title:''};
   }
+  // Houdini .lut: a key/value header, then { } blocks. Types C (curves) and 3D
+  function houdini(lines){
+    const head={},blocks={};let i=0;
+    for(;i<lines.length;i++){
+      const m=/^(Version|Format|Type|From|To|Black|White|Length)\s+(.*)$/i.exec(lines[i]);
+      if(!m)break;head[m[1].toLowerCase()]=m[2].trim();
+    }
+    if(!head.version||!head.type)bad('This is not a Houdini .lut file (other programs also use that ending).');
+    const tokens=lines.slice(i).join(' ').replace(/^LUT:/i,'').replace(/([{}])/g,' $1 ').split(/\s+/).filter(Boolean);
+    for(let t=0;t<tokens.length;){
+      const name=tokens[t]==='{'?'3D':tokens[t++];
+      if(tokens[t++]!=='{')bad('This .lut file has a damaged block.');
+      const end=tokens.indexOf('}',t);if(end<0)bad('This .lut file is cut off.');
+      const values=tokens.slice(t,end);if(!values.every(v=>NUM.test(v)))bad('This .lut file has a damaged value.');
+      blocks[name.toUpperCase()]=values.map(Number);t=end+1;
+    }
+    const type=head.type.toUpperCase(),from=nums((head.from||'0 1').split(/\s+/),2),length=nums((head.length||'').split(/\s+/),1)[0];
+    const range={min:[from[0],from[0],from[0]],max:[from[1],from[1],from[1]],title:''};
+    if(type==='3D'){
+      const d=blocks['3D'];
+      if(!d||!(length>=2&&length<=129)||d.length!==3*length**3)bad('This 3D .lut table is incomplete.');
+      return {dims:3,size:length,data:d,...range};
+    }
+    if(type==='C'){
+      const rgb=blocks.RGB?[blocks.RGB,blocks.RGB,blocks.RGB]:[blocks.R,blocks.G,blocks.B];
+      if(!(length>=2&&length<=65536)||rgb.some(c=>!c||c.length!==length))bad('This .lut curve is incomplete.');
+      const data=new Array(3*length);for(let k=0;k<length;k++)for(let c=0;c<3;c++)data[k*3+c]=rgb[c][k];
+      return {dims:1,size:length,data,...range};
+    }
+    bad('This page reads Houdini .lut files of type C or 3D only (this one is '+head.type+').');
+  }
+  // IRIDAS/SpeedGrade .look: XML holding a baked 3D table as little-endian floats written in hex
+  function look(lines){
+    const text=lines.join('\n');
+    if(/<!DOCTYPE/i.test(text))bad('.look files with a DTD are not read.');
+    const doc=new DOMParser().parseFromString(text,'application/xml'),root=doc.documentElement;
+    if(doc.getElementsByTagName('parsererror').length||root.nodeName!=='look')bad('This is not an IRIDAS/SpeedGrade .look file (other programs also use that ending).');
+    const mask=root.getElementsByTagName('mask')[0];
+    if(mask&&(mask.children.length||mask.textContent.trim()))bad('This .look uses a mask, which a lookup table cannot hold.');
+    const table=root.getElementsByTagName('LUT')[0],get=n=>((table&&table.getElementsByTagName(n)[0]||{}).textContent||'').replace(/["'\s]/g,'');
+    const size=Number(get('size')),hex=get('data');
+    if(!Number.isInteger(size)||size<2||size>129)bad('This .look file has no baked lookup table.');
+    if(hex.length!==size**3*24||/[^0-9a-fA-F]/.test(hex))bad('This .look table is incomplete or damaged.');
+    const view=new DataView(new ArrayBuffer(4)),data=new Array(size**3*3);
+    for(let i=0;i<data.length;i++){
+      for(let k=0;k<4;k++)view.setUint8(k,parseInt(hex.substr(i*8+k*2,2),16));
+      data[i]=view.getFloat32(0,true);
+      if(!Number.isFinite(data[i]))bad('This .look table has a damaged value.');
+    }
+    return {dims:3,size,data,min:[0,0,0],max:[1,1,1],title:''};
+  }
   function lookup(lut,rgb){
     const n=lut.size,d=lut.data;
     const t=rgb.map((v,c)=>Math.max(0,Math.min(1,(v-lut.min[c])/(lut.max[c]-lut.min[c])))*(n-1));
@@ -157,7 +208,7 @@
     if(bytes.includes(0))bad();
     const lines=new TextDecoder().decode(bytes).replace(/^\uFEFF/,'').split(/\r\n|\r|\n/).map(l=>l.trim()).filter(l=>l&&l[0]!=='#');
     if(!lines.length)bad();
-    const lut={cube,'3dl':threeDl,spi3d,spi1d,csp,itx:cube,mga:pandora,m3d:pandora,spimtx}[ext](lines);
+    const lut={cube,'3dl':threeDl,spi3d,spi1d,csp,itx:cube,mga:pandora,m3d:pandora,spimtx,lut:houdini,look}[ext](lines);
     if(!Number.isInteger(lut.size)||lut.size<2||lut.size>(lut.dims===3?129:65536)||lut.data.length!==3*lut.size**lut.dims)bad('This lookup table is incomplete or its size is out of range.');
     if(lut.min.some((v,c)=>!(lut.max[c]>v)))bad('This lookup table has an empty input range.');
     if(target==='png')return preview(lut);

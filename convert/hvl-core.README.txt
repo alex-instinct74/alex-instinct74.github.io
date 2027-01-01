@@ -1,0 +1,32 @@
+hvl-core.js and hvl-core.wasm are the HivelyTracker replayer (BSD-3-Clause, see LICENSE.hivelytracker.txt), built unmodified with Emscripten 7.0.5 from
+https://github.com/pete-gordon/hivelytracker at f393ca7c6416f00bcb574b334a7e8b57dcb19eb2. Build script and the only added code (a wrapper):
+
+# Rebuild convert/hvl-core.{js,wasm}: HivelyTracker replayer (BSD-3-Clause) https://github.com/pete-gordon/hivelytracker
+# at f393ca7c6416f00bcb574b334a7e8b57dcb19eb2 (hvl2wav/replay.c), Emscripten 7.0.5
+H=${1:?path to hivelytracker checkout}/hvl2wav
+emcc -O3 wrap.c $H/replay.c -I$H -o hvl-core.js -sMODULARIZE -sEXPORT_NAME=createHvlCore -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=256MB -sFILESYSTEM=0 \
+  -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString
+/* Small wrapper around the HivelyTracker replayer for the browser converter. */
+#include <stdlib.h>
+#include <string.h>
+#include <emscripten.h>
+#include "types.h"
+#include "replay.h"
+static struct hvl_tune* ht; static int ready;
+EMSCRIPTEN_KEEPALIVE int w_open(const uint8* data, int len, int rate) {
+  if (!ready) { hvl_InitReplayer(); ready = 1; }
+  if (ht) { hvl_FreeTune(ht); ht = 0; }
+  uint8* buf = calloc(len + 256, 1); memcpy(buf, data, len);
+  ht = hvl_reset(buf, len, 2, rate, 0);
+  free(buf);
+  return ht ? 1 : 0;
+}
+EMSCRIPTEN_KEEPALIVE int w_channels(void) { return ht->ht_Channels; }
+EMSCRIPTEN_KEEPALIVE int w_subsongs(void) { return ht->ht_SubsongNr; }
+EMSCRIPTEN_KEEPALIVE int w_instruments(void) { return ht->ht_InstrumentNr; }
+EMSCRIPTEN_KEEPALIVE const char* w_name(void) { return ht->ht_Name; }
+EMSCRIPTEN_KEEPALIVE const char* w_instrument(int i) { return ht->ht_Instruments[i].ins_Name; }
+EMSCRIPTEN_KEEPALIVE int w_start(int sub) { return hvl_InitSubsong(ht, sub); }
+EMSCRIPTEN_KEEPALIVE int w_ended(void) { return ht->ht_SongEndReached; }
+/* one 1/50 s frame of interleaved 16-bit stereo */
+EMSCRIPTEN_KEEPALIVE void w_frame(int8* out) { hvl_DecodeFrame(ht, out, out + 2, 4); }

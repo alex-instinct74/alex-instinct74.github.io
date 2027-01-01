@@ -2463,6 +2463,7 @@ function extOf(name){
   if (compound) return "tar." + compound[1].toLowerCase();
   if (/\.nii\.gz$/i.test(name || "")) return "nii.gz";
   if (/\.jpk-qi-image$/i.test(name || "")) return "jpk-qi-image";
+  if (/\.phd\.\d+$/i.test(name || "")) return "phd.1";
   var kicad = /\.kicad_(pcb|sch|mod|sym)$/i.exec(name || "");
   if (kicad) return "kicad_" + kicad[1].toLowerCase();
   var m = /\.([a-z0-9]+)$/i.exec(name || "");
@@ -2607,7 +2608,7 @@ var DICOM51 = ["dcm","dicom"];
 var GEO52 = ["gpkg","kmz","crx"];
 var STATS53 = ["sav","zsav","dta"];
 var DATA54 = ["mat","xpt","avro"];
-var MINDMAP56 = ["mm","xmind","mmap","smmx","mup","km","itmz"];
+var MINDMAP56 = ["mm","xmind","mmap","smmx","mup","km","itmz","vym"];
 var CITE56 = ["nbib","enw","ciw"];
 var SPRITE57 = ["aseprite"];
 var HWP61 = ["hwp"];
@@ -2627,7 +2628,7 @@ var ONNX75 = ["onnx"];
 var IIF76 = ["iif"];
 var ARROW77 = ["arrow","arrows","feather"];
 var SRC_ARROW = "https://cdn.jsdelivr.net/npm/apache-arrow@21.2.0/Arrow.es2015.min.js";
-var LUT78 = { cube:["png","3dl"], "3dl":["png","cube"], spi1d:["png","cube"], spi3d:["png","cube"], csp:["png","cube"], itx:["png","cube"], mga:["png","cube"], m3d:["png","cube"], spimtx:["png","cube"] };
+var LUT78 = { cube:["png","3dl"], "3dl":["png","cube"], spi1d:["png","cube"], spi3d:["png","cube"], csp:["png","cube"], itx:["png","cube"], mga:["png","cube"], m3d:["png","cube"], spimtx:["png","cube"], lut:["png","cube"], look:["png","cube"] };
 var PRESET79 = ["xmp","lrtemplate"];
 var RDATA80 = ["rds","rdata","rda"];
 var HDF581 = ["h5","hdf5","he5","nc","nc4"];
@@ -2726,7 +2727,7 @@ var FFA176="vqf vag mp1 paf dtshd".split(" "), FFAV176="nuv lxf dxa 4xm yop xmv"
 FFA113.push.apply(FFA113,FFA176); FFAV113.push.apply(FFAV113,FFAV176); FFV110.push.apply(FFV110,FFV176);
 var FFA177=["rso"], FFAV177="ogm vp7 smv vdr vp5 cdxl bmv pss sfd duk".split(" "), FFV177="vqa anm cdg h263 vid hnm".split(" "), FFI177=["sun"];
 FFA113.push.apply(FFA113,FFA177); FFAV113.push.apply(FFAV113,FFAV177); FFV110.push.apply(FFV110,FFV177); FFI112.push.apply(FFI112,FFI177);
-var GNUM178=["gnumeric"], ALIAS178={lha:"lzh",appx:"apk",msix:"apk",appxbundle:"apk",msixbundle:"apk",egg:"whl",mpl2:"mpl",sylk:"slk",itt:"ttml",m3u8:"m3u",im1:"sun",im8:"sun",im24:"sun"}, ALIASK178=Object.keys(ALIAS178);
+var GNUM178=["gnumeric"], ALIAS178={lha:"lzh",appx:"apk",msix:"apk",appxbundle:"apk",msixbundle:"apk",egg:"whl",mpl2:"mpl",sylk:"slk",itt:"ttml",m3u8:"m3u",imscc:"zip",ewkb:"wkb",thm:"jpg",jps:"jpg",insp:"jpg",pns:"png",abi:"ab1",ffn:"fasta",frn:"fasta",tre:"nwk",treefile:"nwk",clw:"aln",phylip:"phy",im1:"sun",im8:"sun",im24:"sun"}, ALIASK178=Object.keys(ALIAS178);
 var DCX179=["dcx"], MSP179=["msp"];
 IMAGE_IN.push.apply(IMAGE_IN, MSP179);
 var ATARI180=["pi2","pc1","pc2","pc3","neo"], SCREEN182=["tny","tn1","tn2","tn3","spu","scr"];
@@ -2968,6 +2969,53 @@ var FBS451=["fbs"];
 var SUM452=["sfv","md5","sha1","sha256","sha512"];
 var MWB453=["mwb"];
 var PRM454=["prom","openmetrics"];
+var IPC455=["ipc","d356","356"];
+var SLX456=["slx"];
+var CPN457=["capnp"];
+var SEC458=["cef","leef"];
+var CLZ459=["htmlz","txtz"];
+var QMG460=["gjf","com","fchk","fch","molden","pqr"];
+var SNG461=["dna"];
+var ATM462=["vasp","poscar","contcar","xsf","axsf","pdbqt","cell","gen"];
+var SHX464=["res","ins"];
+var KVL466=["logfmt","ltsv"];
+var LVP467=["livp"];
+var FLM470=["ale","mhl"];
+var OC471=["contact","vmg"];
+var SL473=["b4s","tgf"];
+var EVT474=["evt"];
+var WXL475=["wxl"];
+var SML476=["smile"];
+var KT2477=["ktx2"];
+var DIM478=["col","clq"];
+var QBSP479=["bsp"];
+var USF480=["usf"];
+var XRAW481=["xraw"];
+var BCF482=["bcf"];
+var A3M483=["a3m","a2m"];
+var MBZ484=["mbz"];
+var CAMT485=["camt","c52","c53","c54"];
+var ISF486=["isf"];
+var GIFT487=["gift"];
+var TZX488=["tzx"];
+var BBC489=["ssd","dsd"];
+var NES490=["nes"];
+var OLM491=["olm"];
+var ZX492=["trd","scl"];
+var D88493=["d88","88d","d77"];
+var HFE494=["hfe"];
+var TAB495=["twb","tds","twbx","tdsx"];
+var MAF496=["maf"];
+var SCF497=["scf"];
+var DFU499=["dfu"];
+var APKS500=["xapk","apks","apkm"];
+var SR501=["sr"];
+var RXN502=["rxn"];
+var PHD503=["phd","phd1","phd.1"];
+var MAE504=["mae","maegz"];
+var GME505=["vgm","vgz","nsf","nsfe","ay","hes","sap","gym"];
+var YM507=["ym"];
+var HVL508=["ahx","hvl"];
 var TRK195=["mtm","med","mt2","ams","dsym","dtm","symmod","umx","gt2","gtk","xmf","cba","667","c67","fmt","mus","rtm","stp","puma","mms","sfx","sfx2","ice"]; TRACKER_AUDIO30.push.apply(TRACKER_AUDIO30, TRK195);
 var FEED60 = { rss:["csv","json"], atom:["csv","json"], ldif:["csv","json"], pub:["json"], jks:["pem","json"], mbtiles:["zip"], vdf:["json"], acf:["json"], vmt:["json"], gem:["zip"], opf:["csv","json"], ncx:["md","json"] };
 var DEV59 = { p7b:["pem","json"], p7c:["pem","json"], csr:["json"], crl:["csv","json"], mobileprovision:["json","plist"], provisionprofile:["json","plist"], mobileconfig:["json","plist"], cbor:["json"], ubj:["json"], edn:["json"], lnk:["json"], warc:["zip","csv"], reg:["json"], inf:["json"], desktop:["json"], rdp:["json"], arb:["csv","json"], tmx:["csv","json"] };
@@ -3044,6 +3092,53 @@ function targetsFor(ext){
   if (QVD257.includes(ext)) return ["csv"];
   if (ULG258.includes(ext)) return ["extract"];
   if (GTM267.includes(ext)) return ["gpx"];
+  if (HVL508.includes(ext)) return ["wav","json"];
+  if (YM507.includes(ext)) return ["wav","json"];
+  if (GME505.includes(ext)) return ["wav","zip","json"];
+  if (MAE504.includes(ext)) return ["sdf"];
+  if (PHD503.includes(ext)) return ["fasta","fastq","csv"];
+  if (RXN502.includes(ext)) return ["sdf"];
+  if (SR501.includes(ext)) return ["csv","vcd"];
+  if (APKS500.includes(ext)) return ["apk","zip","json"];
+  if (DFU499.includes(ext)) return ["bin","hex","zip"];
+  if (SCF497.includes(ext)) return ["fasta","fastq","csv"];
+  if (MAF496.includes(ext)) return ["csv","fasta"];
+  if (TAB495.includes(ext)) return /x$/.test(ext) ? ["csv","json","zip"] : ["csv","json"];
+  if (HFE494.includes(ext)) return ["img","csv"];
+  if (D88493.includes(ext)) return ["img","csv"];
+  if (ZX492.includes(ext)) return ["zip","csv"];
+  if (OLM491.includes(ext)) return ["mbox","csv"];
+  if (NES490.includes(ext)) return ["png","json"];
+  if (BBC489.includes(ext)) return ["zip","csv"];
+  if (TZX488.includes(ext)) return ["tap","csv"];
+  if (GIFT487.includes(ext)) return ["csv","json"];
+  if (ISF486.includes(ext)) return ["csv","png"];
+  if (CAMT485.includes(ext)) return ["csv","json"];
+  if (MBZ484.includes(ext)) return ["zip","csv"];
+  if (A3M483.includes(ext)) return ["fasta","aln"];
+  if (BCF482.includes(ext)) return ["vcf","csv"];
+  if (XRAW481.includes(ext)) return ["ply","obj","stl"];
+  if (USF480.includes(ext)) return ["srt","vtt","json"];
+  if (QBSP479.includes(ext)) return ["obj","stl"];
+  if (DIM478.includes(ext)) return ["graphml","dot","csv"];
+  if (KT2477.includes(ext)) return ["png","zip"];
+  if (SML476.includes(ext)) return ["json"];
+  if (WXL475.includes(ext)) return ["csv","json"];
+  if (EVT474.includes(ext)) return ["csv","json"];
+  if (SL473.includes(ext)) return ext==="tgf"?["dot","graphml","csv"]:["m3u","csv","json"];
+  if (OC471.includes(ext)) return ext==="vmg"?["csv","json","txt"]:["vcf","csv","json"];
+  if (FLM470.includes(ext)) return ["csv","json"];
+  if (LVP467.includes(ext)) return ["jpeg","mp4","zip"];
+  if (KVL466.includes(ext)) return ["csv","json"];
+  if (SHX464.includes(ext)) return ["cif","xyz","csv"];
+  if (ATM462.includes(ext)) return ext === "pdbqt" ? ["pdb","xyz","csv"] : ["xyz","cif","csv"];
+  if (SNG461.includes(ext)) return ["fasta","gb"];
+  if (QMG460.includes(ext)) return ["xyz","csv"];
+  if (CLZ459.includes(ext)) return ext === "txtz" ? ["txt"] : ["html","txt"];
+  if (SEC458.includes(ext)) return ["csv","json"];
+  if (CPN457.includes(ext)) return ["csv","json"];
+  if (SLX456.includes(ext)) return ["csv","json"];
+  if (IPC455.includes(ext)) return ["csv","json"];
   if (PRM454.includes(ext)) return ["csv","json"];
   if (MWB453.includes(ext)) return ["sql","csv","json"];
   if (SUM452.includes(ext)) return ["csv","json"];
@@ -3080,6 +3175,7 @@ function targetsFor(ext){
   if (SMP413.includes(ext)) return ["csv","json"];
   if (H2411.includes(ext)) return ["mid","csv"];
   if (MAN408.includes(ext)) return ["html","txt"];
+  if (ext === "gbs") return ["svg","png","wav","zip","json"];
   if (GBR407.includes(ext)) return ["svg","png"];
   if (XB406.includes(ext)) return ["png","txt"];
   if (QM405.includes(ext)) return ["csv","json","ts"];
@@ -3218,7 +3314,8 @@ function targetsFor(ext){
   if (MMD260.includes(ext)) return ["csv"];
   if (FCS259.includes(ext)) return ["stl-binary","obj"];
   if (JDX256.includes(ext)) return ["extract"];
-  if (SPC256.includes(ext)) return ["csv"];
+  // .spc is also SNES music and .gbs is also Game Boy music; the file list narrows these by content
+  if (SPC256.includes(ext)) return ["csv","wav","zip","json"];
   if (RNX255.includes(ext) || SP3255.includes(ext)) return ["csv"];
   if (TLE254.includes(ext)) return ["csv"];
   if (VOT253.includes(ext)) return ["extract"];
@@ -5412,6 +5509,12 @@ async function convertFile(file, ext, target){
     await Promise.all([loadLib("ZIP",SRC_JSZIP,function(){return !!window.JSZip;}),loadLib("layered-raster-18","layered-raster.js?v=13h",function(){return !!window.ConvertLayeredRaster;})]);
     return window.ConvertLayeredRaster(file,ext,target);
   }
+  if ((ext === "spc" || ext === "gbs") && (target === "wav" || target === "zip" || target === "json")) {
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("gme-core","gme-core.js?v=1",function(){return !!window.createGmeCore;});
+    await loadLib("gme-505","gme.js?v=2",function(){return !!window.ConvertGme;});
+    return window.ConvertGme(file, target, ext);
+  }
   if (SAME48[ext] && targetsFor(ext).includes(target)) {
     return convertFile(new File([file], file.name.replace(/[^.]*$/, SAME48[ext]), { type: file.type }), SAME48[ext], target);
   }
@@ -5537,7 +5640,7 @@ async function convertFile(file, ext, target){
     return window.ConvertArrow(file, target, window.Arrow, zstd77.decompress);
   }
   if (Object.prototype.hasOwnProperty.call(LUT78, ext) && targetsFor(ext).includes(target)) {
-    await loadLib("lut-78","lut.js?v=3",function(){return !!window.ConvertLut;});
+    await loadLib("lut-78","lut.js?v=5",function(){return !!window.ConvertLut;});
     return window.ConvertLut(file, ext, target);
   }
   if (PRESET79.includes(ext) && targetsFor(ext).includes(target)) {
@@ -6803,7 +6906,7 @@ async function convertFile(file, ext, target){
     return window.ConvertSvgaAnim(file, target, gifQuantize);
   }
   if (CLF401.includes(ext) && targetsFor(ext).includes(target)) {
-    await loadLib("lut-78","lut.js?v=3",function(){return !!window.ConvertLut;});
+    await loadLib("lut-78","lut.js?v=5",function(){return !!window.ConvertLut;});
     await loadLib("clf-401","clf.js?v=1",function(){return !!window.ConvertClf;});
     return window.ConvertClf(file, target);
   }
@@ -6812,7 +6915,7 @@ async function convertFile(file, ext, target){
     return window.ConvertAnnot(file, target);
   }
   if (ACV404.includes(ext) && targetsFor(ext).includes(target)) {
-    await loadLib("lut-78","lut.js?v=3",function(){return !!window.ConvertLut;});
+    await loadLib("lut-78","lut.js?v=5",function(){return !!window.ConvertLut;});
     await loadLib("acv-404","acv.js?v=1",function(){return !!window.ConvertAcv;});
     return window.ConvertAcv(file, target);
   }
@@ -6980,6 +7083,210 @@ async function convertFile(file, ext, target){
     await loadLib("prom-metrics-454","prom-metrics.js?v=1",function(){return !!window.ConvertPromMetrics;});
     return window.ConvertPromMetrics(file, target);
   }
+  if (IPC455.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ipc356-455","ipc356.js?v=1",function(){return !!window.ConvertIpc356;});
+    return window.ConvertIpc356(file, target);
+  }
+  if (SLX456.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("slx-456","slx.js?v=1",function(){return !!window.ConvertSlx;});
+    return window.ConvertSlx(file, target);
+  }
+  if (CPN457.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("capnp-schema-457","capnp-schema.js?v=1",function(){return !!window.ConvertCapnp;});
+    return window.ConvertCapnp(file, target);
+  }
+  if (SEC458.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("security-events-458","security-events.js?v=1",function(){return !!window.ConvertSecurityEvents;});
+    return window.ConvertSecurityEvents(file, target);
+  }
+  if (CLZ459.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("calibre-zip-459","calibre-zip.js?v=1",function(){return !!window.ConvertCalibreZip;});
+    return window.ConvertCalibreZip(file, target);
+  }
+  if (QMG460.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("quantum-geometry-460","quantum-geometry.js?v=1",function(){return !!window.ConvertQuantumGeometry;});
+    return window.ConvertQuantumGeometry(file, target);
+  }
+  if (SNG461.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("snapgene-461","snapgene.js?v=1",function(){return !!window.ConvertSnapGene;});
+    return window.ConvertSnapGene(file, target);
+  }
+  if (ATM462.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("atomistic-462","atomistic.js?v=2",function(){return !!window.ConvertAtomistic;});
+    return window.ConvertAtomistic(file, target);
+  }
+  if (SHX464.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("shelx-464","shelx.js?v=1",function(){return !!window.ConvertShelx;});
+    return window.ConvertShelx(file, target);
+  }
+  if (KVL466.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("keyvalue-logs-466","keyvalue-logs.js?v=1",function(){return !!window.ConvertKeyValueLogs;});
+    return window.ConvertKeyValueLogs(file, target);
+  }
+  if (LVP467.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("livephoto-467","livephoto.js?v=1",function(){return !!window.ConvertLivePhoto;});
+    return window.ConvertLivePhoto(file, target, convertFile);
+  }
+  if (FLM470.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("filmlog-470","filmlog.js?v=1",function(){return !!window.ConvertFilmLog;});
+    return window.ConvertFilmLog(file, target);
+  }
+  if (OC471.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("oldcontacts-471","oldcontacts.js?v=1",function(){return !!window.ConvertOldContacts;});
+    return window.ConvertOldContacts(file, target);
+  }
+  if (SL473.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("smalllists-473","smalllists.js?v=1",function(){return !!window.ConvertSmallLists;});
+    return window.ConvertSmallLists(file, target);
+  }
+  if (EVT474.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("evtlog-474","evtlog.js?v=1",function(){return !!window.ConvertEvtLog;});
+    return window.ConvertEvtLog(file, target);
+  }
+  if (WXL475.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("wxl-475","wxl.js?v=1",function(){return !!window.ConvertWxl;});
+    return window.ConvertWxl(file, target);
+  }
+  if (SML476.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("smile-476","smile.js?v=1",function(){return !!window.ConvertSmile;});
+    return window.ConvertSmile(file, target);
+  }
+  if (KT2477.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ktx2-477","ktx2.js?v=1",function(){return !!window.ConvertKtx2;});
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertKtx2(file, target);
+  }
+  if (DIM478.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("dimacs-478","dimacs.js?v=1",function(){return !!window.ConvertDimacs;});
+    return window.ConvertDimacs(file, target);
+  }
+  if (QBSP479.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("quakebsp-479","quakebsp.js?v=1",function(){return !!window.ConvertQuakeBsp;});
+    return window.ConvertQuakeBsp(file, target);
+  }
+  if (USF480.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("usf-480","usf.js?v=1",function(){return !!window.ConvertUsf;});
+    return window.ConvertUsf(file, target);
+  }
+  if (XRAW481.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("xraw-481","xraw.js?v=1",function(){return !!window.ConvertXraw;});
+    return window.ConvertXraw(file, target);
+  }
+  if (BCF482.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("bcf-482","bcf.js?v=1",function(){return !!window.ConvertBcf;});
+    return window.ConvertBcf(file, target);
+  }
+  if (A3M483.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("a3m-483","a3m.js?v=1",function(){return !!window.ConvertA3m;});
+    return window.ConvertA3m(file, target);
+  }
+  if (MBZ484.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("mbz-484","mbz.js?v=1",function(){return !!window.ConvertMbz;});
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertMbz(file, target);
+  }
+  if (CAMT485.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("camt-485","camt.js?v=1",function(){return !!window.ConvertCamt;});
+    return window.ConvertCamt(file, target);
+  }
+  if (ISF486.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("isf-486","isf.js?v=1",function(){return !!window.ConvertIsf;});
+    return window.ConvertIsf(file, target);
+  }
+  if (GIFT487.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("quizgift-487","quizgift.js?v=1",function(){return !!window.ConvertQuizGift;});
+    return window.ConvertQuizGift(file, target);
+  }
+  if (TZX488.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("tzx-488","tzx.js?v=1",function(){return !!window.ConvertTzx;});
+    return window.ConvertTzx(file, target);
+  }
+  if (BBC489.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("beebdisc-489","beebdisc.js?v=1",function(){return !!window.ConvertBeebDisc;});
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertBeebDisc(file, target);
+  }
+  if (NES490.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("nesrom-490","nesrom.js?v=1",function(){return !!window.ConvertNesRom;});
+    return window.ConvertNesRom(file, target);
+  }
+  if (OLM491.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("olm-491","olm.js?v=1",function(){return !!window.ConvertOlm;});
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertOlm(file, target);
+  }
+  if (ZX492.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("zxdisk-492","zxdisk.js?v=1",function(){return !!window.ConvertZxDisk;});
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    return window.ConvertZxDisk(file, target);
+  }
+  if (D88493.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("d88-493","d88.js?v=1",function(){return !!window.ConvertD88;});
+    return window.ConvertD88(file, target);
+  }
+  if (HFE494.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("hfe-494","hfe.js?v=1",function(){return !!window.ConvertHfe;});
+    return window.ConvertHfe(file, target);
+  }
+  if (TAB495.includes(ext) && targetsFor(ext).includes(target)) {
+    if (/x$/.test(ext)) await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("tableau-495","tableau.js?v=1",function(){return !!window.ConvertTableau;});
+    return window.ConvertTableau(file, target);
+  }
+  if (MAF496.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("maf-496","maf.js?v=1",function(){return !!window.ConvertMaf;});
+    return window.ConvertMaf(file, target);
+  }
+  if (SCF497.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("scf-497","scf.js?v=1",function(){return !!window.ConvertScf;});
+    return window.ConvertScf(file, target);
+  }
+  if (DFU499.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("dfu-499","dfu.js?v=1",function(){return !!window.ConvertDfu;});
+    return window.ConvertDfu(file, target);
+  }
+  if (APKS500.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("apkset-500","apkset.js?v=1",function(){return !!window.ConvertApkSet;});
+    return window.ConvertApkSet(file, target);
+  }
+  if (SR501.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("sigrok-501","sigrok.js?v=1",function(){return !!window.ConvertSigrok;});
+    return window.ConvertSigrok(file, target);
+  }
+  if (RXN502.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("rxn-502","rxn.js?v=1",function(){return !!window.ConvertRxn;});
+    return window.ConvertRxn(file, target);
+  }
+  if (PHD503.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("phd-503","phd.js?v=1",function(){return !!window.ConvertPhd;});
+    return window.ConvertPhd(file, target);
+  }
+  if (MAE504.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("mae-504","mae.js?v=1",function(){return !!window.ConvertMae;});
+    return window.ConvertMae(file, target);
+  }
+  if (GME505.includes(ext) && targetsFor(ext).includes(target)) {
+    if (target === "zip") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("gme-core","gme-core.js?v=1",function(){return !!window.createGmeCore;});
+    await loadLib("gme-505","gme.js?v=2",function(){return !!window.ConvertGme;});
+    return window.ConvertGme(file, target, ext);
+  }
+  if (YM507.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("ym-core","ym-core.js?v=1",function(){return !!window.createYmCore;});
+    await loadLib("ym-507","ym.js?v=1",function(){return !!window.ConvertYm;});
+    return window.ConvertYm(file, target);
+  }
+  if (HVL508.includes(ext) && targetsFor(ext).includes(target)) {
+    await loadLib("hvl-core","hvl-core.js?v=1",function(){return !!window.createHvlCore;});
+    await loadLib("hvl-508","hvl.js?v=1",function(){return !!window.ConvertHvl;});
+    return window.ConvertHvl(file, target);
+  }
   if (MSI227.includes(ext) && target === "extract") {
     await loadLib("XLSX", SRC_XLSX, function(){ return !!window.XLSX; });
     await loadLib("msi-227","msi.js?v=1",function(){return !!window.ConvertMsi;});
@@ -7099,8 +7406,8 @@ async function convertFile(file, ext, target){
     return window.ConvertAseprite(file,ext,target);
   }
   if ((MINDMAP56.includes(ext) || CITE56.includes(ext)) && targetsFor(ext).includes(target)) {
-    if (ext === "xmind" || ext === "mmap" || ext === "smmx" || ext === "itmz") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
-    await loadLib("outlines-56","outlines.js?v=6",function(){return !!window.ConvertOutline;});
+    if (ext === "xmind" || ext === "mmap" || ext === "smmx" || ext === "itmz" || ext === "vym") await loadLib("ZIP", SRC_JSZIP, function(){ return !!window.JSZip; });
+    await loadLib("outlines-56","outlines.js?v=7",function(){return !!window.ConvertOutline;});
     return window.ConvertOutline(file,ext,target);
   }
   if (IWORK47.includes(ext) && targetsFor(ext).includes(target)) {
@@ -7491,6 +7798,12 @@ function addFiles(fileList){
     li.appendChild(arrow); li.appendChild(sel); li.appendChild(btn); li.appendChild(status);
     list.appendChild(li);
 
+    if (ext === "spc" || ext === "gbs") file.slice(0, 4).text().then(function(head){
+      var music = head === (ext === "spc" ? "SNES" : "GBS\u0001");
+      var keep = music ? ["wav","zip","json"] : ext === "spc" ? ["csv"] : ["svg","png"];
+      Array.prototype.slice.call(sel.options).forEach(function(o){ if (keep.indexOf(o.value) < 0) o.remove(); });
+      btn.textContent = "Convert";
+    });
     var item = { file: file, ext: ext, sel: sel, btn: btn, status: status, li: li, done: false };
     items.push(item);
     btn.addEventListener("click", function(){ runItem(item); });

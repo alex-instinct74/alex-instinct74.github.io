@@ -1,0 +1,29 @@
+ym-core.js and ym-core.wasm are the ST-Sound library by Arnaud Carre (see LICENSE.stsound.txt), built unmodified with Emscripten 7.0.5 from
+https://github.com/arnaud-carre/StSound at a27c29339bed5076cd3342cae8270d2e813b914c. Build script and the only added code (a wrapper):
+
+# Rebuild convert/ym-core.{js,wasm}: ST-Sound (MIT/BSD) https://github.com/arnaud-carre/StSound at a27c29339bed5076cd3342cae8270d2e813b914c, Emscripten 7.0.5
+S=${1:?path to StSound checkout}/StSoundLibrary
+em++ -O3 wrap.cpp $S/*.cpp $S/LZH/*.cpp -I$S -o ym-core.js -sMODULARIZE -sEXPORT_NAME=createYmCore -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=256MB -sFILESYSTEM=0 \
+  -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString
+// Small wrapper around the ST-Sound library for the browser converter.
+#include <emscripten.h>
+#include "StSoundLibrary.h"
+static YMMUSIC* m; static ymMusicInfo_t info;
+extern "C" {
+EMSCRIPTEN_KEEPALIVE int w_open(void* data, int size, int rate) {
+  if (m) ymMusicDestroy(m);
+  m = ymMusicCreateWithRate(rate);
+  if (!ymMusicLoadMemory(m, data, size)) return 0;
+  ymMusicGetInfo(m, &info);
+  ymMusicSetLoopMode(m, YMFALSE);
+  ymMusicPlay(m);
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE const char* w_error(void) { return ymMusicGetLastError(m); }
+EMSCRIPTEN_KEEPALIVE int w_ms(void) { return info.musicTimeInMs; }
+EMSCRIPTEN_KEEPALIVE const char* w_text(int which) {
+  const char* t[] = { info.pSongName, info.pSongAuthor, info.pSongComment, info.pSongType, info.pSongPlayer };
+  return t[which];
+}
+EMSCRIPTEN_KEEPALIVE int w_play(short* out, int samples) { return ymMusicCompute(m, out, samples) ? 1 : 0; }
+}
